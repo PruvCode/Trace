@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 MEMORY_TOOL_NAMES = {
     "find_definition",
     "find_callers",
+    "find_change_impact",
     "search_symbols",
     "record_event",
     "search_events",

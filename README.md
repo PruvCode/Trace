@@ -592,6 +592,27 @@ The graph stores resolved static links and reads unresolved observations from
 the selected file's parser cache. It records working-tree generations, source file
 hashes and one-based line and UTF-8 byte column locations for definitions.
 
+Use impact analysis to find files that may be affected by a change and
+identify tests to inspect or rerun. It follows resolved static dependencies
+and includes the source location of each step.
+
+```text
+trace graph --impact src/auth/tokens.ts --depth 2 --limit 20
+```
+
+Coding agents can call the same query with the `find_change_impact` MCP tool.
+Targets can be repository-relative files, exact symbol names, or graph IDs.
+For an ambiguous name, retry with a returned ID. Results are bounded and
+include a `truncated` flag. Python `test_*.py` and `*_test.py` files and
+JavaScript/TypeScript `*.test.*`, `*.spec.*`, and `__tests__/` files are marked
+with `is_test`. These links describe static dependencies. They do not measure
+runtime test coverage or account for unresolved dynamic references.
+
+TypeScript imports can resolve through the nearest `tsconfig.json` using
+`compilerOptions.paths` and `baseUrl`, including local relative `extends`
+and JSON comments and trailing commas. This is a static subset of TypeScript
+resolution. Package-provided configs and project references are outside it.
+
 Automatic context uses task scope, exact indexed code entities and lexical
 search. It prioritizes relevant decisions and linked evidence. It excludes
 superseded events and transcript messages referenced only by superseded

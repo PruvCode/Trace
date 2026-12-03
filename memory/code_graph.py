@@ -9,8 +9,9 @@ from collections import defaultdict
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
+from memory import typescript_config
 from memory.graph_model import Fragment, Observation
-from memory.web_structure import WEB_SUFFIXES
+from memory.web_structure import TS_SUFFIXES, WEB_SUFFIXES
 
 # Source file, target file, relationship, source line, target symbol and definition line.
 Link = tuple[str, str, str, int, str, int]
@@ -78,10 +79,7 @@ def _package_exports(packages: dict[str, dict]) -> dict[str, str]:
     return {name: targets[0] for name, targets in exported.items() if len(targets) == 1}
 
 
-def _web_module(path: str, module: str, files: set[str], packages: dict[str, str]) -> str | None:
-    stem = posixpath.join(posixpath.dirname(path), module) if module.startswith(("./", "../")) else packages.get(module)
-    if not stem:
-        return None
+def _web_target(stem: str, files: set[str]) -> str | None:
     stem = posixpath.normpath(stem)
     target = _file(stem, files, WEB_SUFFIXES, "index")
     extensions = {".js": (".ts", ".tsx"), ".mjs": (".mts",), ".cjs": (".cts",)}
@@ -90,6 +88,18 @@ def _web_module(path: str, module: str, files: set[str], packages: dict[str, str
         present = [stem[:-len(ext)] + suffix for suffix in extensions[ext] if stem[:-len(ext)] + suffix in files]
         target = present[0] if len(present) == 1 else None
     return target
+
+
+def _web_module(path: str, module: str, files: set[str], packages: dict[str, str],
+                config: typescript_config.Config | None) -> str | None:
+    if module.startswith(("./", "../")):
+        return _web_target(posixpath.join(posixpath.dirname(path), module), files)
+    if config is not None:
+        for stem in config.candidates(module):
+            if target := _web_target(stem, files):
+                return target
+    stem = packages.get(module)
+    return _web_target(stem, files) if stem else None
 
 
 def _python_module(path: str, module: str, level: int, files: set[str]) -> str | None:
@@ -174,13 +184,16 @@ def python_facts(tree: ast.Module) -> tuple[dict[str, list[tuple[str, int]]], li
     return dict(definitions), observations
 
 
-def resolve(fragments: dict[str, Fragment], packages: dict[str, dict]) -> list[Resolution]:
+def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
+            ts_configs: dict[str, typescript_config.Config] | None = None) -> list[Resolution]:
     python_files = {file for file in fragments if file.lower().endswith(".py")}
     web_files = set(fragments) - python_files
     exports = _package_exports(packages)
     result = []
     for path, fragment in fragments.items():
         targets = {}
+        config = (typescript_config.nearest(path, ts_configs)
+                  if ts_configs and PurePosixPath(path).suffix.lower() in TS_SUFFIXES else None)
         for observation in fragment.observations:
             module, symbol, level = observation.module, observation.symbol, observation.level
             if module is None:
@@ -193,7 +206,7 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict]) -> list[R
                 elif path in python_files:
                     targets[key] = _python_module(path, module, level, python_files)
                 else:
-                    targets[key] = _web_module(path, module, web_files, exports)
+                    targets[key] = _web_module(path, module, web_files, exports, config)
             target = targets[key]
             if target is not None and symbol is not None:
                 if not module and not level:

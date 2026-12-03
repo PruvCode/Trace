@@ -156,6 +156,8 @@ def build_parser() -> argparse.ArgumentParser:
     selector.add_argument("--node", help="focus an entity by its graph ID")
     selector.add_argument("--find", help="match an exact name, qualified name, or relative path")
     selector.add_argument("--event", type=int, help="inspect one graph history event by ID")
+    selector.add_argument("--impact", help="find files potentially affected by a node, symbol or relative file path")
+    p.add_argument("--depth", type=int, help="maximum dependency steps for --impact (1–5, default 2)")
     p.add_argument("--offset", type=int, default=0, help="start each result page at this offset")
     p.set_defaults(func=cmd_graph)
 
@@ -629,7 +631,14 @@ def cmd_graph(args) -> int:
                                          "Use an offset from 0 through 1000000.")
     try:
         project = _resolve(args)
-        if args.event is not None:
+        if args.impact is not None:
+            if args.offset:
+                raise ValueError("--offset is unavailable with --impact")
+            depth = 2 if args.depth is None else args.depth
+            result = project_mod.code_impact(project, args.impact, depth, args.limit)
+        elif args.depth is not None:
+            raise ValueError("--depth requires --impact")
+        elif args.event is not None:
             from contextlib import closing
             from memory import entity_history, store
 
@@ -641,7 +650,7 @@ def cmd_graph(args) -> int:
             result = project_mod.code_graph(project, args.node, args.find, args.limit, args.offset)
     except ValueError as exc:
         raise project_mod.TraceUserError("could not read the code graph", str(exc),
-                                         "Run trace graph to browse the root or search with --find.") from exc
+                                         "Run trace graph --help for available options.") from exc
     print(json.dumps(redact_mod.redact_value(result), sort_keys=True))
     return EXIT_OK
 
