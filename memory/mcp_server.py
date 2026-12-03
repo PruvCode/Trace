@@ -24,6 +24,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from memory import change_impact
 from memory import episodic as episodic_mod
 from memory import evidence as evidence_mod
 from memory import git_events as git_events_mod
@@ -128,6 +129,21 @@ def search_symbols(query: str, limit: int = 10) -> list[dict]:
         return store_mod.search_symbols(conn, query, limit)
     finally:
         conn.close()
+
+
+@server.tool(annotations={"readOnlyHint": True, "openWorldHint": False})
+def find_change_impact(target: str, depth: int = 2, limit: int = 10) -> dict:
+    """Find potentially affected files and tests from a node ID, exact symbol, or relative file path.
+
+    Returns resolved static dependency chains with source locations. Depth is 1–5.
+    If the target is ambiguous, retry with a candidate node ID.
+    """
+    try:
+        with closing(_connect()) as conn:
+            conn.execute("BEGIN")
+            return redact_mod.redact_value(change_impact.query(conn, target, depth, limit))
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
 
 
 @server.tool()

@@ -18,7 +18,7 @@ import zlib
 import tree_sitter_python
 from tree_sitter import Language, Parser, Query, QueryCursor
 
-from memory import code_graph, entity_graph, source_files, web_structure
+from memory import code_graph, entity_graph, source_files, typescript_config, web_structure
 from memory import store as store_mod
 from memory.graph_model import Definition, Fragment
 
@@ -170,20 +170,23 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
     return found
 
 
-INDEX_VERSION = "trace-entity-graph-2"
+INDEX_VERSION = "trace-entity-graph-3"
 PARSER_VERSION = 2
 CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES)
 
 
 def _fingerprint(root: Path, files, observed: dict[str, str | None] | None = None) -> str:
+    if observed is None:
+        _, config_sources = typescript_config.read_configs(root, files)
+        observed = {path: hashlib.sha256(data).hexdigest() if data is not None else None
+                    for path, data in config_sources.items()}
     inputs = []
     for name in files:
-        if Path(name).suffix.lower() in CODE_SUFFIXES or Path(name).name == "package.json":
-            if observed is not None:
-                digest = observed[name]
-            else:
-                source = source_files.read_source(root, name)
-                digest = hashlib.sha256(source).hexdigest() if source is not None else None
+        if name in observed:
+            inputs.append((name, observed[name]))
+        elif Path(name).suffix.lower() in CODE_SUFFIXES or Path(name).name == "package.json":
+            source = source_files.read_source(root, name)
+            digest = hashlib.sha256(source).hexdigest() if source is not None else None
             inputs.append((name, digest))
         else:
             inputs.append((name,))
@@ -281,11 +284,12 @@ def index_workspace(root: Path, db_path: Path) -> dict:
             fragments[name] = _parse(name, source, suffix)
             reparsed.add(name)
         manifests = {path: source_files.read_source(root, path) for path in files if Path(path).name == "package.json"}
+        ts_configs, config_sources = typescript_config.read_configs(root, files)
         observed.update({path: hashlib.sha256(data).hexdigest() if data is not None else None
-                         for path, data in manifests.items()})
+                         for path, data in (manifests | config_sources).items()})
         fingerprint = _fingerprint(root, files, observed)
         packages = code_graph.read_packages(manifests)
-        resolutions = code_graph.resolve(fragments, packages)
+        resolutions = code_graph.resolve(fragments, packages, ts_configs)
         links = code_graph.legacy_links(resolutions)
         nodes, edges, unresolved = entity_graph.build(list(files), fragments, packages, resolutions)
         with conn:

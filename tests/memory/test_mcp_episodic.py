@@ -14,6 +14,7 @@ from memory import episodic, store, task_library
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 EXPECTED_TOOLS = [
     "find_callers",
+    "find_change_impact",
     "find_definition",
     "get_git_history",
     "get_rules",
@@ -192,7 +193,7 @@ async def _exercise(db_path: Path, repo: Path, root: Path) -> dict:
 
 
 def test_mcp_episodic_round_trip(tmp_path, seeded_fixture, seeded_history):
-    """Proves the exact 9-tool surface end to end with clean shutdown."""
+    """Proves the default tool surface end to end with clean shutdown."""
     fixture_dir, _head = seeded_fixture
     history_dir, _shas = seeded_history
     db_path = tmp_path / ".agent-memory" / "memory.db"

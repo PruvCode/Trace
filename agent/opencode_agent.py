@@ -43,6 +43,7 @@ MEMORY_TOOL_NAMES = frozenset(
     {
         "find_definition",
         "find_callers",
+        "find_change_impact",
         "search_symbols",
         "record_event",
         "search_events",

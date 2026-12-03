@@ -21,7 +21,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
-from memory import captured_outcomes
+from memory import captured_outcomes, change_impact
 from memory import entity_graph
 from memory import episodic as episodic_mod
 from memory import evidence as evidence_mod
@@ -407,6 +407,14 @@ def code_graph(project: Path, node_id: str | None, name: str | None, limit: int,
 
             result["history"] = entity_history.neighborhood(conn, project, result["node"]["id"])
         return result
+
+
+def code_impact(project: Path, target: str, depth: int, limit: int) -> dict:
+    project = project.resolve()
+    ensure_structural_memory(project)
+    with closing(store_mod.connect(require_db(project))) as conn:
+        conn.execute("BEGIN")
+        return change_impact.query(conn, target, depth, limit)
 
 
 def find_callers_of(project: Path, name: str, limit: int = 10) -> list[dict]:
