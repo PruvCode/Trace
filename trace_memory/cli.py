@@ -144,9 +144,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_find)
 
     p = sub.add_parser("callers", help="find call sites of a symbol")
-    p.add_argument("name", help="symbol name, e.g. refresh_token")
+    p.add_argument("name", help="symbol name, qualified name, or graph ID")
     _project_arg(p)
     _limit_arg(p)
+    p.add_argument("--offset", type=int, default=0, help="skip this many resolved call sites")
+    p.add_argument("--include-unresolved", action="store_true", help="also show possible name matches on stderr")
     p.set_defaults(func=cmd_callers)
 
     p = sub.add_parser("graph", help="browse the canonical code graph")
@@ -158,6 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     selector.add_argument("--event", type=int, help="inspect one graph history event by ID")
     selector.add_argument("--impact", help="find files potentially affected by a node, symbol or relative file path")
     p.add_argument("--depth", type=int, help="maximum dependency steps for --impact (1–5, default 2)")
+    p.add_argument("--format", choices=("text", "json"), help="format for --impact (text in a terminal)")
     p.add_argument("--offset", type=int, default=0, help="start each result page at this offset")
     p.set_defaults(func=cmd_graph)
 
@@ -397,31 +400,22 @@ def cmd_status(args) -> int:
         breakdown = ", ".join(f"{k}={v}" for k, v in sorted(info["events_by_source"].items()))
         print(f"    by source: {breakdown}")
 
-    # Integration status
-    from memory import opencode_service as svc_mod
-    svc = svc_mod.get_service(project)
-    svc_status = svc.status()
-    print()
-    print("Integration (OpenCode):")
-    print(f"  capture service: {svc_status.get('status', 'unknown')}")
-    if svc_status.get('status') == 'running':
-        print(f"  service pid:     {svc_status.get('pid')}")
-        print(f"  cursors:         session={svc_status.get('cursors', {}).get('session')} message={svc_status.get('cursors', {}).get('message')} part={svc_status.get('cursors', {}).get('part')}")
+    from trace_memory import integrations
 
-    from memory import opencode_plugin as opencode_plugin_mod
-
-    plugin_path = opencode_plugin_mod.plugin_path(project)
-    if plugin_path.exists():
-        print(f"  plugin:          installed at {plugin_path}")
-    else:
-        print("  plugin:          not installed (run 'trace setup opencode --transparent')")
-
-    if svc_status.get('status') == 'stopped' and not plugin_path.exists():
-        print()
-        print("Diagnostics:")
-        print("  - Run 'trace setup opencode --transparent' to enable automatic capture")
-        print("  - Run 'trace service start' to start the capture service")
-        print("  - If status shows 'stopped' but PID file exists, the service crashed; run 'trace service restart'")
+    print("\nIntegrations:")
+    labels = {"codex": "Codex", "claude": "Claude Code", "antigravity": "Antigravity", "opencode": "OpenCode"}
+    configured = False
+    for host in integrations.HOSTS:
+        info = integrations.integration_status(project, host)
+        if info["status"] == "absent":
+            continue
+        configured = True
+        capture = info.get("capture")
+        state = f"{info['status']} (capture {capture})" if capture else info["status"]
+        print(f"  {labels[host]}: {state}")
+    if not configured:
+        print("  No integrations configured. Run trace install to configure a local agent.")
+    print("  Run trace doctor for integration details.")
     return EXIT_OK
 
 
@@ -619,10 +613,59 @@ def cmd_find(args) -> int:
 
 def cmd_callers(args) -> int:
     project = _resolve(args)
-    return _print_rows(
-        project_mod.find_callers_of(project, args.name, args.limit),
-        f"no callers found for {args.name!r}",
-    )
+    try:
+        page = project_mod.callers_page(project, args.name, args.limit, args.offset,
+                                        include_unresolved=args.include_unresolved)
+    except ValueError as exc:
+        raise project_mod.TraceUserError("could not list callers", str(exc), "Use trace callers --help.") from exc
+    if page["status"] == "ambiguous":
+        matches = redact_mod.redact_value(page["matches"])
+        print("Several definitions match. Retry with one of these graph IDs.", file=sys.stderr)
+        for match in matches:
+            print(f"  {match['qualified_name']} ({match['path']}:{match['line']})  {match['id']}", file=sys.stderr)
+        if page["matches_truncated"]:
+            print("Use trace graph --find to browse more definitions.", file=sys.stderr)
+        return EXIT_USAGE
+    count = len(page["callers"])
+    if page["next_offset"] is not None or args.offset:
+        print(f"Showing {count} of {page['total']} resolved callers (offset {args.offset}).", file=sys.stderr)
+    uncertain = redact_mod.redact_value(page.get("unresolved_name_matches", []))
+    if uncertain:
+        print("Unresolved name matches (target unconfirmed):", file=sys.stderr)
+        for row in uncertain:
+            print(f"  {row['file']}:{row['line']}  {row['caller']}", file=sys.stderr)
+        if page["unresolved_truncated"]:
+            print("More unresolved matches exist. Increase --limit to see more.", file=sys.stderr)
+    return _print_rows(page["callers"], f"no callers found for {args.name!r}")
+
+
+def _print_impact(result: dict) -> None:
+    status = result["status"]
+    if status == "ambiguous":
+        print("Several definitions match. Retry with a graph ID.")
+        for match in result["matches"]:
+            print(f"  {match['qualified_name']}  {match['id']}")
+        if result["truncated"]:
+            print("Use trace graph --find to browse more definitions.")
+        return
+    if status == "not_found":
+        print("No matching file or symbol.")
+        return
+    target = result["target"]
+    if status == "not_indexed":
+        print(f"No indexed dependencies for {target['path']}.")
+        return
+    print(f"Potential impact for {target['qualified_name']} (depth {result['depth']})")
+    if not result["affected"]:
+        print("No affected files found in the resolved graph.")
+    for row in result["affected"]:
+        test_label = " [test]" if row["is_test"] else ""
+        print(f"  {row['path']}{test_label} ({row['distance']} steps)")
+        for edge in row["via"]:
+            location = f"{edge['path']}:{edge['line']}" if edge["line"] else edge["path"]
+            print(f"    {edge['kind'].lower().replace('_', ' ')} {edge['label']} at {location}")
+    if result["truncated"]:
+        print("Results are limited. Narrow the target or increase --limit.")
 
 
 def cmd_graph(args) -> int:
@@ -636,8 +679,8 @@ def cmd_graph(args) -> int:
                 raise ValueError("--offset is unavailable with --impact")
             depth = 2 if args.depth is None else args.depth
             result = project_mod.code_impact(project, args.impact, depth, args.limit)
-        elif args.depth is not None:
-            raise ValueError("--depth requires --impact")
+        elif args.depth is not None or args.format is not None:
+            raise ValueError("--depth and --format require --impact")
         elif args.event is not None:
             from contextlib import closing
             from memory import entity_history, store
@@ -651,7 +694,11 @@ def cmd_graph(args) -> int:
     except ValueError as exc:
         raise project_mod.TraceUserError("could not read the code graph", str(exc),
                                          "Run trace graph --help for available options.") from exc
-    print(json.dumps(redact_mod.redact_value(result), sort_keys=True))
+    result = redact_mod.redact_value(result)
+    if args.impact is not None and (args.format == "text" or (args.format is None and sys.stdout.isatty())):
+        _print_impact(result)
+    else:
+        print(json.dumps(result, sort_keys=True))
     return EXIT_OK
 
 

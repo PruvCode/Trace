@@ -170,8 +170,8 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
     return found
 
 
-INDEX_VERSION = "trace-entity-graph-3"
-PARSER_VERSION = 2
+INDEX_VERSION = "trace-entity-graph-4"
+PARSER_VERSION = 3
 CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES)
 
 
@@ -289,7 +289,7 @@ def index_workspace(root: Path, db_path: Path) -> dict:
                          for path, data in (manifests | config_sources).items()})
         fingerprint = _fingerprint(root, files, observed)
         packages = code_graph.read_packages(manifests)
-        resolutions = code_graph.resolve(fragments, packages, ts_configs)
+        resolutions = code_graph.resolve(fragments, packages, ts_configs, typescript_config.output_mappings(config_sources))
         links = code_graph.legacy_links(resolutions)
         nodes, edges, unresolved = entity_graph.build(list(files), fragments, packages, resolutions)
         with conn:

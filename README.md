@@ -592,6 +592,16 @@ The graph stores resolved static links and reads unresolved observations from
 the selected file's parser cache. It records working-tree generations, source file
 hashes and one-based line and UTF-8 byte column locations for definitions.
 
+Use `trace callers src/auth/tokens.ts.refreshToken` for resolved call sites.
+If the name is ambiguous, choose a qualified name or graph ID. The CLI reports
+truncation on stderr and supports `--offset` for the next page. Add
+`--include-unresolved` to see unconfirmed name matches separately. With MCP,
+pass `detailed: true` to `find_callers` for totals, `next_offset`, and
+disambiguation candidates. The default MCP result is a list of resolved callers.
+Web call resolution follows named and star re-exports, respects lexical
+shadowing, and can map a package's build output back to source when a local
+TypeScript config declares a unique `rootDir` and `outDir` mapping.
+
 Use impact analysis to find files that may be affected by a change and
 identify tests to inspect or rerun. It follows resolved static dependencies
 and includes the source location of each step.
@@ -599,6 +609,9 @@ and includes the source location of each step.
 ```text
 trace graph --impact src/auth/tokens.ts --depth 2 --limit 20
 ```
+
+Impact results are formatted for people in a terminal and emitted as JSON
+when piped. Use `--format text` or `--format json` to choose explicitly.
 
 Coding agents can call the same query with the `find_change_impact` MCP tool.
 Targets can be repository-relative files, exact symbol names, or graph IDs.
@@ -614,10 +627,16 @@ and JSON comments and trailing commas. This is a static subset of TypeScript
 resolution. Package-provided configs and project references are outside it.
 
 Automatic context uses task scope, exact indexed code entities and lexical
-search. It prioritizes relevant decisions and linked evidence. It excludes
+search. Memory search also matches common variants and split identifiers such
+as `SignatureExpired`. It prioritizes relevant decisions and linked evidence. It excludes
 superseded events and transcript messages referenced only by superseded
 events in the active task. Stale findings carry a revalidation flag. The
 original evidence remains available through `trace evidence`.
+
+Agents can record a finding with `record_event` by supplying its `type` and
+`message`. The repository defaults to the configured project, and existing
+`payload` objects remain supported. Agent findings can be `hypothesis` or
+`observed`. Verification requires the trusted CLI or captured test evidence.
 
 When recording a verified decision with a transcript or Git reference, add
 one `--acceptance "Expected behavior"` flag per requirement that an agent

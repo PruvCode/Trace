@@ -118,15 +118,14 @@ def record_message(conn: sqlite3.Connection, autocommit: bool = True, **fields) 
         ).fetchone()
         return row[0]
     msg_id = cursor.lastrowid
-    conn.execute(
-        "INSERT INTO transcript_messages_fts (rowid, session_id, role, content)"
-        " VALUES (?, ?, ?, ?)",
+    store_mod.index_memory_text(
+        conn, "transcript_messages_fts", "session_id, role, content",
         (
             msg_id,
             msg["session_id"],
             msg["role"],
             msg["content"],
-        ),
+        ), aliases=store_mod.has_search_aliases(conn, "transcript_messages_fts"),
     )
     if autocommit:
         conn.commit()
@@ -203,7 +202,10 @@ def search_messages(
     if query is not None and query.strip():
         join = " JOIN transcript_messages_fts ON transcript_messages_fts.rowid = tm.id"
         clauses.append("transcript_messages_fts MATCH ?")
-        match, tier, ranking = store_mod.fts_search(query, "transcript_messages_fts", natural=natural)
+        match, tier, ranking = store_mod.fts_search(
+            query, "transcript_messages_fts", natural=natural,
+            aliases=store_mod.search_aliases(conn, "transcript_messages_fts", natural=natural),
+        )
         if decision_only:
             cues = store_mod.fts_query(" OR ".join(DECISION_WORDS))
             match = f"({match}) AND content : ({cues})"

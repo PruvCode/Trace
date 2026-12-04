@@ -274,3 +274,48 @@ def query(conn, node_id: str | None = None, name: str | None = None, limit: int 
         result[direction] = [dict(item) for item in rows[:limit]]
         result[f"{direction}_has_more"] = len(rows) > limit
     return result
+
+
+def callers(conn, selector: str, limit: int = 10, offset: int = 0, *, include_unresolved: bool = False) -> dict:
+    """Page through resolved call sites for one exact graph definition."""
+    if not 0 <= offset <= 1_000_000:
+        raise ValueError("caller offset must be between 0 and 1000000")
+    limit = store.clamp_limit(limit)
+    selector = selector.strip().replace("\\", "/")
+    rows = conn.execute(
+        "SELECT id, name, qualified_name, path, line FROM graph_nodes "
+        "WHERE line IS NOT NULL AND (id=? OR qualified_name=?) "
+        "ORDER BY path, line, byte_column, id LIMIT 11", (selector, selector),
+    ).fetchall()
+    if not rows:
+        rows = conn.execute(
+            "SELECT id, name, qualified_name, path, line FROM graph_nodes WHERE line IS NOT NULL AND name=? "
+            "ORDER BY path, line, byte_column, id LIMIT 11", (selector,),
+        ).fetchall()
+    page = {"status": "ok", "callers": [], "total": 0, "offset": offset, "limit": limit, "next_offset": None}
+    if not rows:
+        return {**page, "status": "not_found"}
+    if len(rows) > 1:
+        return {**page, "status": "ambiguous", "matches": [dict(row) for row in rows[:10]],
+                "matches_truncated": len(rows) > 10}
+    target = dict(rows[0])
+    total = conn.execute(
+        "SELECT count(*) FROM graph_edges WHERE target_id=? AND kind='CALLS'", (target["id"],),
+    ).fetchone()[0]
+    sites = conn.execute(
+        "SELECT n.name AS caller, e.path AS file, e.line FROM graph_edges e "
+        "JOIN graph_nodes n ON n.id=e.source_id WHERE e.target_id=? AND e.kind='CALLS' "
+        "ORDER BY e.path, e.line, e.byte_column, e.id LIMIT ? OFFSET ?", (target["id"], limit, offset),
+    )
+    page.update(target=target, callers=[dict(row) for row in sites], total=total,
+                next_offset=offset + limit if offset + limit < total else None)
+    if include_unresolved:
+        uncertain = conn.execute(
+            "SELECT DISTINCT src AS caller, file, line FROM relationships "
+            "WHERE rel='calls' AND dst=? AND (file, line) NOT IN ("
+            "SELECT path, line FROM graph_edges WHERE kind='CALLS' AND label=? AND line IS NOT NULL) "
+            "ORDER BY file, line, src LIMIT ?", (target["name"], target["name"], limit + 1),
+        ).fetchall()
+        page["unresolved_name_matches"] = [dict(row) for row in uncertain[:limit]]
+        page["unresolved_truncated"] = len(uncertain) > limit
+    return page

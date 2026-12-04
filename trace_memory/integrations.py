@@ -223,7 +223,7 @@ def _edit_json(raw: str | None, host: str, kind: str, before: dict | None, after
     return raw if config == _object(raw or "") else _json(config)
 
 
-def _plan(project: Path, host: str, before: dict, after: dict) -> list:
+def _plan(project: Path, host: str, before: dict, after: dict, created: set[str] | None = None) -> list:
     edits = []
     for kind, name in zip(("hooks", "mcp"), _paths(host), strict=True):
         path = project / name
@@ -234,6 +234,10 @@ def _plan(project: Path, host: str, before: dict, after: dict) -> list:
                 updated = _edit_toml(raw, old, new)
             else:
                 updated = _edit_json(raw, host, kind, old, new)
+            if not after and name in (created or ()) and updated is not None:
+                empty = not updated.strip() if path.suffix == ".toml" else not _object(updated)
+                if empty:
+                    updated = None
         except ValueError as exc:
             raise ValueError(f"{path}: {exc}") from exc
         edits.append((path, raw, updated))
@@ -245,11 +249,13 @@ def _receipt(project: Path, host: str) -> dict:
     if raw is None:
         return {}
     data = _object(raw)
+    created = data.get("created_files", [])
     if (data.get("host") != host or data.get("project") != str(project)
             or data.get("phase") not in ("installed", "pending")
             or not isinstance(data.get("entries"), dict)
             or not isinstance(data.get("target"), dict)
-            or not isinstance(data.get("previous"), dict)):
+            or not isinstance(data.get("previous"), dict)
+            or not isinstance(created, list) or any(name not in _paths(host) for name in created)):
         raise ValueError(f"invalid or moved TRACE {host} receipt")
     return data
 
@@ -259,29 +265,35 @@ def _apply(project: Path, edits: list) -> None:
         if original != updated:
             if _read(project, path) != original:
                 raise ValueError(f"{path} changed during setup. Retry after closing the host.")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            atomic_write_text(path, updated)
+            if updated is None:
+                path.unlink()
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                atomic_write_text(path, updated)
 
 
-def _save(project: Path, host: str, phase: str, entries: dict, target: dict, previous: dict) -> None:
+def _save(project: Path, host: str, phase: str, entries: dict, target: dict, previous: dict,
+          created: set[str]) -> None:
     path = receipt_path(project, host)
     require_local_paths(project, path)
     atomic_write_text(path, _json({
         "host": host, "project": str(project), "phase": phase,
-        "entries": entries, "target": target, "previous": previous,
+        "entries": entries, "target": target, "previous": previous, "created_files": sorted(created),
     }))
 
 
 def _reconcile(project: Path, host: str, action: str) -> dict:
     receipt = _receipt(project, host)
+    created = set(receipt.get("created_files", []))
     if receipt.get("phase") == "pending":
         # Resume a partially applied change, then apply the requested operation.
-        _apply(project, _plan(project, host, receipt["entries"], receipt["target"]))
+        _apply(project, _plan(project, host, receipt["entries"], receipt["target"], created))
         if not receipt["target"]:
             receipt_path(project, host).unlink()
         else:
-            _save(project, host, "installed", receipt["target"], {}, receipt["previous"])
+            _save(project, host, "installed", receipt["target"], {}, receipt["previous"], created)
         receipt = _receipt(project, host)
+        created = set(receipt.get("created_files", []))
     before = receipt.get("entries", {})
     if action != "install" and not before:
         return {"status": "absent"}
@@ -289,7 +301,7 @@ def _reconcile(project: Path, host: str, action: str) -> dict:
         after = receipt["previous"]
     else:
         after = {} if action == "uninstall" else _entries(host, project)
-    edits = _plan(project, host, before, after)
+    edits = _plan(project, host, before, after, created)
     same = before == after and all(old == new for _, old, new in edits)
     if same:
         if after and not require_local_db(project).is_file():
@@ -297,15 +309,17 @@ def _reconcile(project: Path, host: str, action: str) -> dict:
         return {"status": "unchanged", "files": list(_paths(host))}
     if after:
         _initialize(project)
+        created.update(path.relative_to(project).as_posix() for path, old, new in edits
+                       if old is None and new is not None)
     previous = before if action in ("install", "update") and before != after else receipt.get("previous", {})
     if action == "rollback":
         previous = {}
-    _save(project, host, "pending", before, after, previous)
+    _save(project, host, "pending", before, after, previous, created)
     _apply(project, edits)
     if not after:
         receipt_path(project, host).unlink()
     else:
-        _save(project, host, "installed", after, {}, previous)
+        _save(project, host, "installed", after, {}, previous, created)
     return {"status": "configured" if after else "removed", "files": list(_paths(host))}
 
 
@@ -423,6 +437,13 @@ def _doctor(project: Path, host: str) -> dict:
             **privacy_state(project, host)}
 
 
+def integration_status(project: Path, host: str) -> dict:
+    try:
+        return _doctor(project, host)
+    except (OSError, ValueError, KeyError, TypeError, projects.TraceUserError) as exc:
+        return {"status": "error", "detail": str(exc)}
+
+
 def cli(args) -> int:
     project = projects.resolve_project(args.project)
     action = args.command
@@ -440,7 +461,7 @@ def cli(args) -> int:
         for host in hosts:
             try:
                 if action == "doctor":
-                    result = _doctor(project, host)
+                    result = integration_status(project, host)
                 elif (not args.agent and action == "install" and not agent_binary(host)
                       and not (_opencode_installed(project) if host == "opencode" else _receipt(project, host))):
                     result = {"status": "not-detected"}

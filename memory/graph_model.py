@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from typing import NamedTuple
 import zlib
@@ -36,6 +36,7 @@ class Fragment:
     relationships: list[tuple[str, str, str, int]]
     exports: dict[str, list[tuple[str, int]]]
     observations: list[Observation]
+    reexports: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
 
     def encode(self) -> bytes:
         # A caller name can recur at every call site in a large function.
@@ -57,4 +58,5 @@ class Fragment:
         return cls(
             [Definition(*row) for row in record["definitions"]], record["symbols"], relationships,
             record["exports"], [Observation(*row) for row in record["observations"]],
+            {name: [tuple(row) for row in rows] for name, rows in record.get("reexports", {}).items()},
         )

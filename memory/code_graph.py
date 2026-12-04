@@ -6,6 +6,7 @@ import ast
 import json
 import posixpath
 from collections import defaultdict
+from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
@@ -61,7 +62,8 @@ def read_packages(manifests: dict[str, bytes | None]) -> dict[str, dict]:
     return packages
 
 
-def _package_exports(packages: dict[str, dict]) -> dict[str, str]:
+def _package_exports(packages: dict[str, dict], files: set[str],
+                     output_mappings: dict[str, set[tuple[str, str]]]) -> dict[str, str]:
     exported = defaultdict(list)
     for path, manifest in packages.items():
         package = manifest["name"]
@@ -75,8 +77,24 @@ def _package_exports(packages: dict[str, dict]) -> dict[str, str]:
             if entry and (key == "." or key.startswith("./")) and "*" not in key + entry:
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(path), entry))
                 if PurePosixPath(target).is_relative_to(PurePosixPath(path).parent) and ".." not in target.split("/"):
-                    exported[package if key == "." else package + key[1:]].append(target)
-    return {name: targets[0] for name, targets in exported.items() if len(targets) == 1}
+                    exported[package if key == "." else package + key[1:]].append((target, posixpath.dirname(path)))
+    resolved = {}
+    for name, entries in exported.items():
+        if len(entries) != 1:
+            continue
+        stem, directory = entries[0]
+        if target := _web_target(stem, files):
+            resolved[name] = target
+            continue
+        matches = {
+            target for out, root in output_mappings.get(directory, ())
+            if stem.startswith(out + "/") and (
+                target := _web_target(posixpath.join(root, stem[len(out) + 1:]), files)
+            )
+        }
+        if len(matches) == 1:
+            resolved[name] = matches.pop()
+    return resolved
 
 
 def _web_target(stem: str, files: set[str]) -> str | None:
@@ -98,8 +116,7 @@ def _web_module(path: str, module: str, files: set[str], packages: dict[str, str
         for stem in config.candidates(module):
             if target := _web_target(stem, files):
                 return target
-    stem = packages.get(module)
-    return _web_target(stem, files) if stem else None
+    return packages.get(module)
 
 
 def _python_module(path: str, module: str, level: int, files: set[str]) -> str | None:
@@ -112,7 +129,11 @@ def _python_module(path: str, module: str, level: int, files: set[str]) -> str |
         parts = []
     if module:
         parts.extend(module.split("."))
-    return _file("/".join(parts), files, (".py",), "__init__")
+    stem = "/".join(parts)
+    target = _file(stem, files, (".py",), "__init__")
+    if target is None and level == 0 and stem:
+        target = _file(f"src/{stem}", files, (".py",), "__init__")
+    return target
 
 
 _PY_DEFINITION = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -185,15 +206,50 @@ def python_facts(tree: ast.Module) -> tuple[dict[str, list[tuple[str, int]]], li
 
 
 def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
-            ts_configs: dict[str, typescript_config.Config] | None = None) -> list[Resolution]:
+            ts_configs: dict[str, typescript_config.Config] | None = None,
+            output_mappings: dict[str, set[tuple[str, str]]] | None = None) -> list[Resolution]:
     python_files = {file for file in fragments if file.lower().endswith(".py")}
     web_files = set(fragments) - python_files
-    exports = _package_exports(packages)
+    exports = _package_exports(packages, web_files, output_mappings or {})
+
+    @lru_cache(maxsize=None)
+    def web_target(path, module):
+        config = (typescript_config.nearest(path, ts_configs)
+                  if ts_configs and PurePosixPath(path).suffix.lower() in TS_SUFFIXES else None)
+        return _web_module(path, module, web_files, exports, config)
+
+    @lru_cache(maxsize=None)
+    def web_export(path, symbol):
+        """Follow re-exports to one definition, including aliases and bounded star chains."""
+        pending = [(path, symbol)]
+        seen = set()
+        matches = set()
+        while pending:
+            current, member = pending.pop()
+            if (current, member) in seen:
+                continue
+            if len(seen) == 256:
+                return None
+            seen.add((current, member))
+            fragment = fragments[current]
+            definitions = fragment.exports.get(member, ())
+            explicit = fragment.reexports.get(member, ())
+            matches.update((current, name, line) for name, line in definitions)
+            if len(matches) > 1:
+                return None
+            links = explicit
+            if not definitions and not explicit and member != "default":
+                links = fragment.reexports.get("*", ())
+            for module, original in links:
+                target = web_target(current, module)
+                if target is None:
+                    return None
+                pending.append((target, member if original == "*" else original))
+        return next(iter(matches), None)
+
     result = []
     for path, fragment in fragments.items():
         targets = {}
-        config = (typescript_config.nearest(path, ts_configs)
-                  if ts_configs and PurePosixPath(path).suffix.lower() in TS_SUFFIXES else None)
         for observation in fragment.observations:
             module, symbol, level = observation.module, observation.symbol, observation.level
             if module is None:
@@ -206,13 +262,18 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
                 elif path in python_files:
                     targets[key] = _python_module(path, module, level, python_files)
                 else:
-                    targets[key] = _web_module(path, module, web_files, exports, config)
+                    targets[key] = web_target(path, module)
             target = targets[key]
             if target is not None and symbol is not None:
                 if not module and not level:
                     definitions = [(item.name, item.line) for item in fragments[target].definitions if item.name == symbol]
-                else:
+                elif target in python_files:
                     definitions = fragments[target].exports.get(symbol, [])
+                else:
+                    definition = web_export(target, symbol)
+                    result.append(Resolution(path, observation, *definition) if definition
+                                  else Resolution(path, observation, None))
+                    continue
                 if len(definitions) == 1:
                     result.append(Resolution(path, observation, target, *definitions[0]))
                     continue

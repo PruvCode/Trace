@@ -32,6 +32,7 @@ class WebFile:
     calls: list[tuple[str, str, int]] = field(default_factory=list)
     definitions: list[Definition] = field(default_factory=list)
     observations: list[Observation] = field(default_factory=list)
+    reexports: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
 
 
 @lru_cache(maxsize=4)
@@ -147,6 +148,18 @@ def _position(point, offset, first_column):
     return row + offset + 1, column + (first_column if row == 0 else 0) + 1
 
 
+def _export_names(statement):
+    if any(child.type == "type" for child in statement.children):
+        return
+    clause = next((node for node in statement.named_children if node.type == "export_clause"), None)
+    if clause is not None:
+        for item in clause.named_children:
+            if item.type == "export_specifier" and not any(child.type == "type" for child in item.children):
+                name = _text(item.child_by_field_name("name"))
+                if name:
+                    yield _text(item.child_by_field_name("alias")) or name, name
+
+
 def _statement_bindings(tree, result: WebFile, offset: int, first_column: int):
     imports = {}
     type_imports = {}
@@ -178,19 +191,49 @@ def _statement_bindings(tree, result: WebFile, offset: int, first_column: int):
                 if binding[1] != "*":
                     location = _position(token.start_point, offset, first_column)
                     result.observations.append(Observation("references", alias, *location, *binding))
+            if statement.type == "export_statement":
+                for public, name in _export_names(statement):
+                    result.reexports.setdefault(public, []).append((module, name))
+                direct = {child.type for child in statement.children}
+                if "*" in direct and "type" not in direct:
+                    result.reexports.setdefault("*", []).append((module, "*"))
         elif statement.type == "export_statement":
-            clause = next((node for node in statement.named_children if node.type == "export_clause"), None)
-            if clause is not None:
-                for item in clause.named_children:
-                    if item.type == "export_specifier":
-                        name = _text(item.child_by_field_name("name"))
-                        pending.append((_text(item.child_by_field_name("alias")) or name, name))
+            pending.extend(_export_names(statement))
+            value = statement.child_by_field_name("value")
+            if value is not None and value.type == "identifier" and any(c.type == "default" for c in statement.children):
+                pending.append(("default", _text(value)))
     for public, name in pending:
-        result.exports.setdefault(public, []).extend((name, row) for row in top_level.get(name, []))
+        if name in top_level:
+            result.exports.setdefault(public, []).extend((name, row) for row in top_level[name])
+        elif len(imports.get(name, ())) == 1 and imports[name][0][1] != "*":
+            result.reexports.setdefault(public, []).append(imports[name][0])
     return imports, type_imports, top_level
 
 
-def _call_target(node, imports, shadowed):
+_FUNCTION_SCOPES = {"function_declaration", "generator_function_declaration", "function_expression",
+                    "generator_function", "arrow_function", "method_definition"}
+_BLOCK_SCOPES = {"statement_block", "for_statement", "for_in_statement", "switch_body", "internal_module"}
+
+
+def _declaration_scope(node):
+    parent = node.parent
+    scopes = _FUNCTION_SCOPES | {"program"}
+    if node.type != "variable_declarator" or (parent is not None and parent.type != "variable_declaration"):
+        scopes |= _BLOCK_SCOPES
+    while parent is not None and parent.type not in scopes:
+        parent = parent.parent
+    return parent
+
+
+def _is_shadowed(name, node, scoped):
+    while node is not None:
+        if name in scoped.get(node, ()):
+            return True
+        node = node.parent
+    return False
+
+
+def _call_target(node, imports, scoped):
     if node is None:
         return "", None
     if node.type == "identifier":
@@ -202,7 +245,7 @@ def _call_target(node, imports, shadowed):
     else:
         return "", None
     bindings = imports.get(base, ())
-    if base in shadowed or len(bindings) != 1:
+    if len(bindings) != 1 or _is_shadowed(base, node, scoped):
         return name, None
     module, imported = bindings[0]
     if node.type == "member_expression":
@@ -238,13 +281,17 @@ def extract(source: bytes, suffix: str) -> Fragment:
         root = tree.root_node
         imports, type_imports, local = _statement_bindings(root, result, offset, first_column)
         shadowed: Counter[str] = Counter()
+        scoped = {}
         for node in _walk(root):
             kind = DECLARATIONS.get(node.type)
             if kind:
                 name = node.child_by_field_name("name")
                 if name is not None and name.type in ("identifier", "type_identifier", "property_identifier"):
                     if node.type != "method_definition":
-                        shadowed[_text(name)] += 1
+                        declared = _text(name)
+                        shadowed[declared] += 1
+                        if declared in imports:
+                            scoped.setdefault(_declaration_scope(node), set()).add(declared)
                     if node.type == "variable_declarator":
                         value = node.child_by_field_name("value")
                         if value is not None and value.type in ("arrow_function", "function_expression"):
@@ -253,7 +300,11 @@ def extract(source: bytes, suffix: str) -> Fragment:
                     result.definitions.append(Definition(_text(name), kind,
                         *_position(name.start_point, offset, first_column), *_position(node.end_point, offset, first_column)))
                 elif node.type == "variable_declarator":
-                    shadowed.update(_binding_names(name))
+                    names = list(_binding_names(name))
+                    shadowed.update(names)
+                    imported = imports.keys() & set(names)
+                    if imported:
+                        scoped.setdefault(_declaration_scope(node), set()).update(imported)
             elif node.type == "internal_module":
                 name = node.child_by_field_name("name")
                 if name is not None and name.type in ("identifier", "nested_identifier"):
@@ -261,16 +312,20 @@ def extract(source: bytes, suffix: str) -> Fragment:
                         *_position(name.start_point, offset, first_column), *_position(node.end_point, offset, first_column)))
             if node.type in ("formal_parameters", "catch_clause", "arrow_function", "function_expression"):
                 param = node if node.type == "formal_parameters" else node.child_by_field_name("parameter")
-                shadowed.update(_binding_names(param))
+                names = list(_binding_names(param))
                 if node.type == "function_expression":
-                    shadowed.update(_binding_names(node.child_by_field_name("name")))
-        # shortcut: a shadow anywhere in the script suppresses that resolved name, until lexical scoping is needed.
+                    names.extend(_binding_names(node.child_by_field_name("name")))
+                shadowed.update(names)
+                imported = imports.keys() & set(names)
+                if imported:
+                    scope = node.parent if node.type == "formal_parameters" else node
+                    scoped.setdefault(scope, set()).update(imported)
         for node in _walk(root):
             result.observations.extend(_heritage(node, type_imports, local, shadowed, offset, first_column))
             if node.type != "call_expression":
                 continue
             callee = node.child_by_field_name("function")
-            name, binding = _call_target(callee, imports, shadowed)
+            name, binding = _call_target(callee, imports, scoped)
             if not name:
                 continue
             caller = "<module>"
@@ -294,5 +349,5 @@ def extract(source: bytes, suffix: str) -> Fragment:
         result.definitions, [(name, kind, line, "") for name, kind, line in result.symbols],
         [("", kind, module, line) for kind, module, line in result.imports]
         + [(caller, "calls", name, line) for caller, name, line in result.calls],
-        result.exports, result.observations,
+        result.exports, result.observations, result.reexports,
     )
