@@ -239,16 +239,15 @@ def _insert_event(
             raise ValueError("source ID already belongs to an event with a different task scope")
         return row["id"], False
     event_id = cursor.lastrowid
-    conn.execute(
-        "INSERT INTO events_fts (rowid, type, symbol, file, payload_text)"
-        " VALUES (?, ?, ?, ?, ?)",
+    store_mod.index_memory_text(
+        conn, "events_fts", "type, symbol, file, payload_text",
         (
             event_id,
             event["type"],
             event["symbol"] or "",
             event["file"] or "",
             event["payload_text"],
-        ),
+        ), aliases=store_mod.has_search_aliases(conn, "events_fts"),
     )
     if links:
         conn.executemany(
@@ -417,7 +416,9 @@ def search_events(
     if query is not None and query.strip():
         join = " JOIN events_fts ON events_fts.rowid = e.id"
         clauses.append("events_fts MATCH ?")
-        match, tier, ranking = store_mod.fts_search(query, "events_fts", natural=natural)
+        match, tier, ranking = store_mod.fts_search(
+            query, "events_fts", natural=natural, aliases=store_mod.search_aliases(conn, "events_fts", natural=natural),
+        )
         params.append(match)
         order = "search_tier, bm25(events_fts), e.id DESC"
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""

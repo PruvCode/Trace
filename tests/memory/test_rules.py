@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from mcp.server.mcpserver.exceptions import ToolError
 
 from memory import rule_checks, rules, synthetic
 
@@ -162,7 +163,7 @@ def test_mcp_get_rules_renders_scoped_rules(repo, monkeypatch):
     text = mcp_server.get_rules("pkg/limits.py", "clamp_limit")
     assert "Reject fractional floats" in text and "Check: clamp_limit(8.5) == DEFAULT_LIMIT" in text
     assert mcp_server.get_rules("elsewhere.py") == "No approved or proposed rules for this scope."
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError, match="repository-relative file path"):
         mcp_server.get_rules("../outside.py")
 
 

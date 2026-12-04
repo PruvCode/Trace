@@ -183,7 +183,8 @@ def search_context(conn: sqlite3.Connection, query: str, limit: int = 10) -> lis
         for order, event in enumerate(events) if not _is_captured_tool_activity(event.payload)
     ]
     candidates.extend(
-        (msg.search_tier, order, {**msg.as_record(), "kind": "transcript"})
+        (msg.search_tier + (3 if events and msg.role == "user" and msg.content.rstrip().endswith("?") else 0),
+         order, {**msg.as_record(), "kind": "transcript"})
         for order, msg in enumerate(messages) if _usable_message(conn, msg)
     )
     results = []

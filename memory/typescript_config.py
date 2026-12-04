@@ -63,12 +63,19 @@ def read_configs(root: Path, files: Collection[str]) -> tuple[dict[str, Config],
     sources: dict[str, bytes | None] = {}
     loaded: dict[str, Config | None] = {}
 
+    for path in files:
+        name = posixpath.basename(path)
+        if name.startswith("tsconfig.") and name.endswith(".json"):
+            sources[path] = source_files.read_source(root, path)
+
     def load(path: str, chain: tuple[str, ...] = ()) -> Config | None:
         if path in chain or len(chain) >= 32:
             return None
         if path in loaded:
             return loaded[path]
-        source = sources[path] = source_files.read_source(root, path)
+        if path not in sources:
+            sources[path] = source_files.read_source(root, path)
+        source = sources[path]
         try:
             document = _jsonc(source) if source is not None else None
         except (ValueError, RecursionError):
@@ -112,6 +119,31 @@ def read_configs(root: Path, files: Collection[str]) -> tuple[dict[str, Config],
     configs = {posixpath.dirname(path): load(path) or Config()
                for path in files if posixpath.basename(path) == "tsconfig.json"}
     return configs, sources
+
+
+def output_mappings(sources: dict[str, bytes | None]) -> dict[str, set[tuple[str, str]]]:
+    """Use explicit rootDir/outDir pairs to map packaged output back to local source."""
+    mappings = {}
+    for path, source in sources.items():
+        name = posixpath.basename(path)
+        if source is None or not (name.startswith("tsconfig.") and name.endswith(".json")):
+            continue
+        try:
+            document = _jsonc(source)
+        except (ValueError, RecursionError):
+            continue
+        options = document.get("compilerOptions") if isinstance(document, dict) else None
+        if not isinstance(options, dict) or options.get("noEmit") is True:
+            continue
+        root, out = options.get("rootDir"), options.get("outDir")
+        if isinstance(root, str) and isinstance(out, str):
+            directory = posixpath.dirname(path)
+            root, out = _local_path(directory, root), _local_path(directory, out)
+            package = PurePosixPath(directory)
+            if (root is not None and out is not None and out != "." and root != out
+                    and all(PurePosixPath(x).is_relative_to(package) for x in (root, out))):
+                mappings.setdefault(directory, set()).add((out, root))
+    return mappings
 
 
 def nearest(path: str, configs: dict[str, Config]) -> Config | None:

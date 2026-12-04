@@ -18,6 +18,7 @@ FTS5 is an implementation detail of this backend; callers only see dicts.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import stat
 from itertools import combinations
@@ -115,7 +116,7 @@ CREATE INDEX IF NOT EXISTS idx_events_type ON events(type);
 CREATE INDEX IF NOT EXISTS idx_events_symbol ON events(symbol);
 CREATE INDEX IF NOT EXISTS idx_events_graph_file ON events(replace(file, char(92), '/'), id);
 CREATE VIRTUAL TABLE IF NOT EXISTS events_fts USING fts5(
-    type, symbol, file, payload_text
+    type, symbol, file, payload_text, aliases
 );
 CREATE TABLE IF NOT EXISTS transcript_messages (
     id INTEGER PRIMARY KEY,
@@ -129,7 +130,7 @@ CREATE TABLE IF NOT EXISTS transcript_messages (
 CREATE INDEX IF NOT EXISTS idx_transcript_session ON transcript_messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_transcript_timestamp ON transcript_messages(timestamp);
 CREATE VIRTUAL TABLE IF NOT EXISTS transcript_messages_fts USING fts5(
-    session_id, role, content
+    session_id, role, content, aliases
 );
 CREATE TABLE IF NOT EXISTS structural_fingerprint (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -226,6 +227,46 @@ def init_schema(conn: sqlite3.Connection) -> None:
                 UPDATE event_evidence SET reference = 'ev_' || lower(hex(randomblob(16))) WHERE id = NEW.id;
             END
         """)
+        _upgrade_search_indexes(conn)
+
+
+def _upgrade_search_indexes(conn: sqlite3.Connection) -> None:
+    for index, columns, source in (
+        ("events_fts", "type, symbol, file, payload_text",
+         "SELECT id, type, coalesce(symbol, ''), coalesce(file, ''), payload FROM events"),
+        ("transcript_messages_fts", "session_id, role, content",
+         "SELECT id, session_id, role, content FROM transcript_messages"),
+    ):
+        if "aliases" in _table_columns(conn, index):
+            continue
+        conn.execute(f"DROP TABLE {index}")
+        conn.execute(f"CREATE VIRTUAL TABLE {index} USING fts5({columns}, aliases)")
+        for row in conn.execute(source):
+            index_memory_text(conn, index, columns, tuple(row), aliases=True)
+
+
+def has_search_aliases(conn: sqlite3.Connection, index: str) -> bool:
+    return "aliases" in _table_columns(conn, index)
+
+
+def search_aliases(conn: sqlite3.Connection, index: str, *, natural: bool) -> bool:
+    """Upgrade search for existing projects without changing legacy literal readers."""
+    if has_search_aliases(conn, index):
+        return True
+    if not natural or conn.in_transaction or not has_task_schema(conn):
+        return False
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        _upgrade_search_indexes(conn)
+    return True
+
+
+def index_memory_text(conn, index: str, columns: str, values: tuple, *, aliases: bool) -> None:
+    if aliases:
+        columns += ", aliases"
+        values += (_identifier_aliases(*values[1:]),)
+    placeholders = ", ".join("?" for _ in values)
+    conn.execute(f"INSERT INTO {index} (rowid, {columns}) VALUES ({placeholders})", values)
 
 
 def has_task_schema(conn: sqlite3.Connection) -> bool:
@@ -580,40 +621,82 @@ def _word_forms(word: str) -> tuple[str, str]:
     return word, word + ("es" if word.endswith(("s", "x", "z", "ch", "sh")) else "s")
 
 
-def fts_search(query: str, table: str, *, natural: bool) -> tuple[str, str, tuple[str, ...]]:
-    """Build a bounded match and score tiers for episodic and transcript search."""
-    exact = fts_query(query)
-    words = [word.strip(".,!?") for word in query.split(maxsplit=8) if any(ch.isalnum() for ch in word)]
-    if (not natural or len(query) > 512 or not 2 <= len(words) <= 8
-            or not all(all(part.isalpha() for part in word.split("-"))
-                       and word not in {"AND", "OR", "NOT"} for word in words)):
+_IDENTIFIER = re.compile(r"[^\W\d][\w]*")
+_CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_LOOKUP_VERBS = {"find", "recall", "show", "locate", "retrieve"}
+_QUERY_STOP = _LOOKUP_VERBS | {
+    "about", "after", "and", "are", "can", "could", "did", "does", "for", "from", "had", "has",
+    "have", "how", "into", "our", "please", "that", "the", "their", "this", "was", "were", "what",
+    "when", "where", "which", "who", "why", "will", "with", "would",
+}
+_CONCEPTS = (
+    ("old", "expired", "expire", "expiration", "stale"),
+    ("fail", "failed", "failure", "reject", "rejected", "raise", "raised"),
+    ("keep", "kept", "retain", "retained", "preserve", "preserved"),
+)
+
+
+def _identifier_parts(word: str) -> list[str]:
+    return _CAMEL_BOUNDARY.sub(" ", word.replace("_", " ").replace("-", " ")).split()
+
+
+def _identifier_aliases(*texts: str) -> str:
+    aliases = dict.fromkeys(
+        " ".join(parts).casefold()
+        for text in texts for word in _IDENTIFIER.findall(text)
+        if len(parts := _identifier_parts(word)) > 1
+    )
+    # Separators prevent adjacent identifiers from manufacturing a phrase match.
+    return " tracealiasboundary ".join(aliases)
+
+
+def fts_search(query: str, table: str, *, natural: bool, aliases: bool = False) -> tuple[str, str, tuple[str, ...]]:
+    """Use exact phrases first and bounded groups of meaningful lookup terms second."""
+    raw_exact = fts_query(query)
+    exact = f"-aliases : ({raw_exact})" if aliases else raw_exact
+    phrase_words = [word.strip(".,!?;:()") for word in query.split() if any(ch.isalnum() for ch in word)]
+    if (not natural or len(query) > 512 or any(word in {"AND", "OR", "NOT"} for word in phrase_words)
+            or not all(re.fullmatch(r"[\w-]+", word) for word in phrase_words)):
         return exact, "0", ()
+
+    terms = {}
+    identifiers = []
+    for word in phrase_words:
+        lower = word.casefold()
+        if len(lower) < 3 or lower in _QUERY_STOP:
+            continue
+        parts = _identifier_parts(word)
+        concept = next((group for group in _CONCEPTS if lower in group), ())
+        variants = (*_word_forms(lower), *concept) if len(parts) == 1 else (lower, " ".join(parts).casefold())
+        key = concept[0] if concept else min(_word_forms(lower), key=len)
+        terms.setdefault(key, "(" + " OR ".join(fts_query(value) if " " not in value else f'"{value}"'
+                                               for value in dict.fromkeys(variants)) + ")")
+        if len(parts) > 1:
+            identifiers.append(terms[key])
+        if len(terms) == 8:
+            break
+
+    groups = list(terms.values())
+    if not groups:
+        return exact, "0", ()
+    if len(groups) == 1:
+        if len(phrase_words) > 1 and not (identifiers or phrase_words[0].casefold() in _LOOKUP_VERBS):
+            return exact, "0", ()
+        relaxed = groups[0]
+    else:
+        pairs = [f"({left} AND {right})" for left, right in combinations(groups, 2)]
+        relaxed = " OR ".join([*identifiers, *pairs])
+
+    phrase = '"' + " ".join(phrase_words) + '"'
+    if aliases:
+        phrase = f"-aliases : ({phrase})"
+    full = " AND ".join(groups)
     tier = (
         f"CASE WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN 0 "
-        f"WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN 1 ELSE 2 END"
+        f"WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN 1 "
+        f"WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN 2 ELSE 3 END"
     )
-    phrase = '"' + " ".join(words) + '"'
-    if len(words) == 2 and words[0].casefold() in {"find", "recall", "show", "locate", "retrieve"}:
-        # A lookup verb plus one name explicitly asks for that name.
-        return f"({exact}) OR ({fts_query(words[1])})", tier, (phrase, exact)
-
-    stop = {"about", "and", "can", "for", "how", "into", "that", "the", "this", "was", "what", "with"}
-    forms = []
-    seen = set()
-    for word in " ".join(words).replace("-", " ").casefold().split():
-        if len(word) >= 3 and word not in stop:
-            variants = _word_forms(word)
-            if not seen.intersection(variants):
-                forms.append("(" + " OR ".join(fts_query(part) for part in variants) + ")")
-                seen.update(variants)
-                if len(forms) == 8:
-                    break
-    if len(forms) < 2:
-        return exact, "0", ()
-
-    partial = " OR ".join(f"({left} AND {right})" for left, right in combinations(forms, 2))
-    return f"({exact}) OR ({partial})", tier, (phrase, exact)
-
+    return f"({exact}) OR ({relaxed})", tier, (phrase, exact, full)
 
 def search_symbols(conn: sqlite3.Connection, query: str, limit: int = 10) -> list[dict]:
     """Lexical search over name/kind/file/signature, best match first.

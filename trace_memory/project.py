@@ -417,15 +417,17 @@ def code_impact(project: Path, target: str, depth: int, limit: int) -> dict:
         return change_impact.query(conn, target, depth, limit)
 
 
-def find_callers_of(project: Path, name: str, limit: int = 10) -> list[dict]:
+def callers_page(project: Path, name: str, limit: int = 10, offset: int = 0,
+                 *, include_unresolved: bool = False) -> dict:
     project = project.resolve()
     structural_mod.ensure_structural_memory(project)
-    db = require_db(project)
-    conn = store_mod.connect(db)
-    try:
-        return store_mod.find_callers(conn, name, limit)
-    finally:
-        conn.close()
+    with closing(store_mod.connect(require_db(project))) as conn:
+        conn.execute("BEGIN")
+        return entity_graph.callers(conn, name, limit, offset, include_unresolved=include_unresolved)
+
+
+def find_callers_of(project: Path, name: str, limit: int = 10) -> list[dict]:
+    return callers_page(project, name, limit)["callers"]
 
 
 def search_project_symbols(project: Path, query: str, limit: int = 10) -> list[dict]:
