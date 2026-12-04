@@ -570,10 +570,18 @@ class SearchQueryError(ValueError):
     """A search query that cannot be run (as opposed to one with no hits)."""
 
 
+_FTS_ATOM = re.compile(r'"(?:[^"]|"")*"\*?|\S+')
+_FTS_OPERATORS = {"AND", "OR", "NOT"}
+
+
+def _fts_literal(value: str) -> str:
+    return '"' + value.replace('"', '""') + '"'
+
+
 def fts_query(query: str) -> str:
     """Turn user text into a literal FTS5 query: every term must match.
 
-    Each whitespace-separated term is quoted, so identifiers such as
+    Each whitespace-separated term or quoted phrase stays together, so identifiers such as
     ``refresh-token``, ``v1.2.3`` or ``foo.bar()`` match literally instead of
     being parsed as FTS5 syntax. Uppercase ``AND``/``OR``/``NOT`` between
     terms stay operators; a trailing ``*`` keeps prefix search. Raises
@@ -582,26 +590,27 @@ def fts_query(query: str) -> str:
     query with no results.
     """
     terms = []
-    for raw in (query or "").split():
-        if raw in ("AND", "OR", "NOT"):
+    for raw in _FTS_ATOM.findall(query or ""):
+        if raw in _FTS_OPERATORS:
             terms.append(raw)
             continue
         prefix = raw.endswith("*") and len(raw) > 1
         term = raw[:-1] if prefix else raw
+        if len(term) >= 2 and term.startswith('"') and term.endswith('"'):
+            term = term[1:-1].replace('""', '"')
         if not any(ch.isalnum() for ch in term):
             continue
-        quoted = '"' + term.replace('"', '""') + '"'
-        if terms and terms[-1] not in ("AND", "OR", "NOT"):
+        quoted = _fts_literal(term)
+        if terms and terms[-1] not in _FTS_OPERATORS:
             terms.append("AND")
         terms.append(quoted + ("*" if prefix else ""))
     # Dangling operators (leading, trailing, doubled) are noise, not syntax.
-    ops = ("AND", "OR", "NOT")
     cleaned: list[str] = []
     for term in terms:
-        if term in ops and (not cleaned or cleaned[-1] in ops):
+        if term in _FTS_OPERATORS and (not cleaned or cleaned[-1] in _FTS_OPERATORS):
             continue
         cleaned.append(term)
-    while cleaned and cleaned[-1] in ops:
+    while cleaned and cleaned[-1] in _FTS_OPERATORS:
         cleaned.pop()
     if not cleaned:
         raise SearchQueryError(f"search query {query!r} has no searchable terms")
@@ -623,11 +632,21 @@ def _word_forms(word: str) -> tuple[str, str]:
 
 _IDENTIFIER = re.compile(r"[^\W\d][\w]*")
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_NATURAL_ATOM = re.compile(r"[\w./\\'’-]+")
+_DURATION = re.compile(r"\d+(?:ms|s|m|h)?")
 _LOOKUP_VERBS = {"find", "recall", "show", "locate", "retrieve"}
+_QUESTION_OPENERS = {
+    "can", "could", "did", "do", "does", "how", "is", "should", "what", "when", "where", "which", "who", "why",
+    "will", "would",
+}
+_GENERIC_SINGLE_TOPICS = {
+    "change", "check", "continue", "explain", "fix", "happen", "help", "mean", "need", "run", "thing", "use", "work",
+}
 _QUERY_STOP = _LOOKUP_VERBS | {
     "about", "after", "and", "are", "can", "could", "did", "does", "for", "from", "had", "has",
-    "have", "how", "into", "our", "please", "that", "the", "their", "this", "was", "were", "what",
-    "when", "where", "which", "who", "why", "will", "with", "would",
+    "have", "here", "how", "into", "just", "not", "now", "our", "please", "should", "that", "the",
+    "their", "then", "there", "this", "was", "were", "what", "when", "where", "which", "who", "why",
+    "will", "with", "would", "you", "your",
 }
 _CONCEPTS = (
     ("old", "expired", "expire", "expiration", "stale"),
@@ -650,53 +669,87 @@ def _identifier_aliases(*texts: str) -> str:
     return " tracealiasboundary ".join(aliases)
 
 
+def _natural_word(word: str) -> str:
+    word = word.replace("’", "'")
+    lower = word.casefold()
+    if lower.endswith(("n't", "'d", "'ll", "'m", "'re", "'ve")):
+        return ""
+    if lower.endswith("'s"):
+        return word[:-2]
+    return word.rstrip("'")
+
+
 def fts_search(query: str, table: str, *, natural: bool, aliases: bool = False) -> tuple[str, str, tuple[str, ...]]:
     """Use exact phrases first and bounded groups of meaningful lookup terms second."""
     raw_exact = fts_query(query)
     exact = f"-aliases : ({raw_exact})" if aliases else raw_exact
-    phrase_words = [word.strip(".,!?;:()") for word in query.split() if any(ch.isalnum() for ch in word)]
-    if (not natural or len(query) > 512 or any(word in {"AND", "OR", "NOT"} for word in phrase_words)
-            or not all(re.fullmatch(r"[\w-]+", word) for word in phrase_words)):
+    words = [word.strip(",!?;()").rstrip(".") for word in query.split() if any(ch.isalnum() for ch in word)]
+    if (not natural or len(query) > 512 or any(mark in query for mark in '"*:')
+            or any(word in _FTS_OPERATORS or not _NATURAL_ATOM.fullmatch(word) for word in words)):
         return exact, "0", ()
 
+    opener = _natural_word(words[0]).casefold() if words else ""
+    question = opener in _QUESTION_OPENERS or query.rstrip().endswith("?")
     terms = {}
     identifiers = []
-    for word in phrase_words:
+    paths = {}
+    numbers = {}
+    for raw in words:
+        if len(terms) + len(paths) == 8:
+            break
+        word = _natural_word(raw)
         lower = word.casefold()
+        if _DURATION.fullmatch(lower):
+            if len(numbers) < 4:
+                numbers.setdefault(lower, _fts_literal(lower))
+            continue
         if len(lower) < 3 or lower in _QUERY_STOP:
+            continue
+        if "/" in word or "\\" in word:
+            path = lower.replace("\\", "/")
+            paths.setdefault(path, _fts_literal(path))
             continue
         parts = _identifier_parts(word)
         concept = next((group for group in _CONCEPTS if lower in group), ())
-        variants = (*_word_forms(lower), *concept) if len(parts) == 1 else (lower, " ".join(parts).casefold())
-        key = concept[0] if concept else min(_word_forms(lower), key=len)
-        terms.setdefault(key, "(" + " OR ".join(fts_query(value) if " " not in value else f'"{value}"'
-                                               for value in dict.fromkeys(variants)) + ")")
+        forms = _word_forms(lower) if word.isalpha() else (lower,)
+        variants = (*forms, *concept) if len(parts) == 1 else (lower, " ".join(parts).casefold())
+        key = concept[0] if concept else min(forms, key=len)
+        if question and key in _GENERIC_SINGLE_TOPICS:
+            continue
+        terms.setdefault(key, "(" + " OR ".join(map(_fts_literal, dict.fromkeys(variants))) + ")")
         if len(parts) > 1:
             identifiers.append(terms[key])
-        if len(terms) == 8:
-            break
 
     groups = list(terms.values())
-    if not groups:
+    if not groups and not paths:
         return exact, "0", ()
-    if len(groups) == 1:
-        if len(phrase_words) > 1 and not (identifiers or phrase_words[0].casefold() in _LOOKUP_VERBS):
+    if paths:
+        required = list(paths.values())
+        if groups:
+            required.append("(" + " OR ".join(groups) + ")")
+        relaxed = " AND ".join(required)
+    elif len(groups) == 1:
+        if len(words) > 1 and not (identifiers or opener in _LOOKUP_VERBS or question):
             return exact, "0", ()
         relaxed = groups[0]
     else:
         pairs = [f"({left} AND {right})" for left, right in combinations(groups, 2)]
         relaxed = " OR ".join([*identifiers, *pairs])
 
-    phrase = '"' + " ".join(phrase_words) + '"'
+    phrase = _fts_literal(" ".join(words))
     if aliases:
         phrase = f"-aliases : ({phrase})"
-    full = " AND ".join(groups)
-    tier = (
-        f"CASE WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN 0 "
-        f"WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN 1 "
-        f"WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN 2 ELSE 3 END"
-    )
-    return f"({exact}) OR ({relaxed})", tier, (phrase, exact, full)
+    full = " AND ".join([*paths.values(), *groups])
+    ranking = [phrase, exact]
+    if numbers:
+        ranking.append(" AND ".join([full, *numbers.values()]))
+    ranking.append(full)
+    tier = "CASE " + " ".join(
+        f"WHEN {table}.rowid IN (SELECT rowid FROM {table} WHERE {table} MATCH ?) THEN {index}"
+        for index in range(len(ranking))
+    ) + f" ELSE {len(ranking)} END"
+    return f"({exact}) OR ({relaxed})", tier, tuple(ranking)
+
 
 def search_symbols(conn: sqlite3.Connection, query: str, limit: int = 10) -> list[dict]:
     """Lexical search over name/kind/file/signature, best match first.

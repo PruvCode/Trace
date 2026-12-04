@@ -432,7 +432,7 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
         return []
     options = {"task_id": task_id, "unassigned_only": task_id is None, "limit": 25, "file": file, "normalize_file": True}
     hits = episodic_mod.search_events(conn, query=match, natural=True, **options) if match and not exact_only else []
-    matched = {event.id for event in hits}
+    match_tiers = {event.id: event.search_tier for event in hits}
     candidates = episodic_mod.search_events(conn, ids=list(exact), **{**options, "file": None, "limit": 30}) if exact else []
     if match and not exact_only:
         candidates += episodic_mod.search_events(conn, query=match, natural=True, decision_only=True, **options)
@@ -519,8 +519,9 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
             supported_decisions.add(event.id)
         if failed:
             item["previously_failed_checks"] = failed
-        priorities[event.id] = relevance.priority(event, exact=event.id in exact, matched=event.id in matched,
-                                                   freshness=freshness, has_evidence=bool(refs))
+        priority = relevance.priority(event, exact=event.id in exact, matched=event.id in match_tiers,
+                                      freshness=freshness, has_evidence=bool(refs))
+        priorities[event.id] = (*priority[:-1], match_tiers.get(event.id, 0), priority[-1])
         items.append(item)
     items.sort(key=lambda item: priorities[item["event_id"]])
     # Once exact source evidence answers the task, generic status updates add

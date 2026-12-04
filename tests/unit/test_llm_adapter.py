@@ -2,7 +2,7 @@
 
 import pytest
 
-from agent.interface import Budget
+from agent.interface import Budget, ToolDef
 from agent.llm_agent import (
     LLMAgent,
     LLMClient,
@@ -13,7 +13,7 @@ from agent.llm_agent import (
     LLMAuthError,
     OpenAICompatibleClient,
 )
-from agent.tools import build_core_tools
+from agent.tools import build_core_tools, call_tool, hash_args
 
 
 class FakeListClient(LLMClient):
@@ -101,6 +101,24 @@ def test_unknown_tool_fed_back_then_done(tmp_path):
     assert "unknown tool" in (result.tool_log[0].error or "")
     # The error text went back to the model.
     assert "unknown tool" in agent._client.sent[1][0][-1]["content"]
+
+
+def test_model_tool_argument_is_logged_without_crashing_the_run(tmp_path):
+    args = {"tool": "x"}
+    echo = ToolDef(name="x", description="", json_schema={}, handler=lambda **kwargs: kwargs)
+    ok, value, record = call_tool(echo, **args)
+    assert ok and value == args and record.args_hash == hash_args(args)
+
+    responses = [
+        LLMResponse(tool_calls=[LLMToolCall(id="1", name="read_file", args=args)]),
+        LLMResponse(tool_calls=[LLMToolCall(id="2", name="done", args={"summary": "recovered"})]),
+    ]
+    agent = LLMAgent(FakeListClient(responses), model="fake")
+    result = agent.run(tmp_path, "do it", build_core_tools(tmp_path), Budget(10, 20, 60.0))
+    assert result.status == "completed"
+    assert [entry.ok for entry in result.tool_log] == [False, True]
+    assert result.tool_log[0].args_hash == hash_args(args)
+    assert "unexpected keyword argument 'tool'" in result.tool_log[0].error
 
 
 def test_budget_turns_exhausted(tmp_path):

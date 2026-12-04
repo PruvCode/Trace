@@ -80,7 +80,7 @@ def build_core_tools(workspace: Path) -> list[ToolDef]:
     ]
 
 
-def call_tool(tool: ToolDef, **args) -> tuple[bool, object, ToolCallRecord]:
+def call_tool(tool: ToolDef, /, **args) -> tuple[bool, object, ToolCallRecord]:
     """Invoke one tool, capturing latency and a hashed log record."""
     started = time.perf_counter()
     try:
