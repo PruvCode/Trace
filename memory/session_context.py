@@ -163,19 +163,30 @@ def _usable_message(conn: sqlite3.Connection, msg: transcript_mod.TranscriptMess
                 and not transcript_mod.session_parent(conn, msg.session_id))
 
 
-def search_context(conn: sqlite3.Connection, query: str, limit: int = 10) -> list[dict]:
+def search_context(conn: sqlite3.Connection, query: str, limit: int = 10, *, semantic: bool = False) -> list[dict]:
     """Rank active unassigned findings and conversations for explicit lookup."""
     if not query.strip():
         return []
     query = query[:2000]
     events = episodic_mod.search_events(conn, query=query, limit=store_mod.MAX_LIMIT, natural=True,
                                        unassigned_only=True, active_only=True)
+    hybrid_ranks = {}
+    if semantic:
+        from memory.semantic import rank_events
+
+        ranked, _ = rank_events(conn, query, [event.id for event in events])
+        if ranked:
+            # Preserve verbatim matches and retrieve canonical provenance for any new candidates.
+            exact = [event.id for event in events if event.search_tier == 0]
+            ids = list(dict.fromkeys([*exact, *ranked]))[:store_mod.MAX_LIMIT]
+            events = episodic_mod.search_events(conn, ids=ids, limit=len(ids), unassigned_only=True, active_only=True)
+            hybrid_ranks = {event_id: rank for rank, event_id in enumerate(ids)}
     messages = transcript_mod.search_messages(
         conn, query=query, limit=store_mod.MAX_LIMIT, natural=True, unassigned_only=True,
         conversation_only=True, exclude_superseded=list(episodic_mod.superseded_map(conn)),
     )
     candidates = [
-        (event.search_tier, order, {
+        (0 if hybrid_ranks else event.search_tier, hybrid_ranks.get(event.id, order), {
             "kind": "event", "id": event.id, "type": event.type, "timestamp": event.timestamp,
             "source": event.source, "file": event.file, "symbol": event.symbol,
             "evidence_refs": event.evidence_refs, "content": _finding_text(event.payload),
@@ -183,7 +194,8 @@ def search_context(conn: sqlite3.Connection, query: str, limit: int = 10) -> lis
         for order, event in enumerate(events) if not _is_captured_tool_activity(event.payload)
     ]
     candidates.extend(
-        (msg.search_tier + (3 if events and msg.role == "user" and msg.content.rstrip().endswith("?") else 0),
+        (msg.search_tier + (1 if hybrid_ranks else 0)
+         + (3 if events and msg.role == "user" and msg.content.rstrip().endswith("?") else 0),
          order, {**msg.as_record(), "kind": "transcript"})
         for order, msg in enumerate(messages) if _usable_message(conn, msg)
     )

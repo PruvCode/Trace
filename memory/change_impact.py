@@ -18,7 +18,9 @@ def _is_test(path: str) -> bool:
     if file.suffix == ".py":
         return file.stem == "test" or file.stem.startswith("test_") or file.stem.endswith("_test")
     if file.suffix in (*JS_SUFFIXES, *TS_SUFFIXES):
-        return file.stem.endswith((".test", ".spec")) or "__tests__" in file.parts[:-1]
+        return file.stem.endswith((".test", ".spec")) or any(
+            part in {"test", "tests", "__tests__"} for part in file.parts[:-1]
+        )
     return False
 
 

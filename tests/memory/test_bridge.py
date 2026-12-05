@@ -12,6 +12,7 @@ from memory import structural as structural_mod
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 MEMORY_TOOL_NAMES = {
     "find_definition",
+    "lookup_code",
     "find_callers",
     "find_change_impact",
     "search_symbols",

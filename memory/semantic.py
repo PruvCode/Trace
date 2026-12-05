@@ -1,0 +1,244 @@
+"""Optional offline MiniLM retrieval over derived vectors in the project database."""
+
+from functools import lru_cache
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+
+from memory import episodic, lookup, redact
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    version: str
+    dimension: int
+    model_path: str
+    model_digest: str
+    tokenizer_digest: str
+    query_prefix: str = ""
+
+
+MINILM = ModelSpec(
+    "minilm-1110a24-format-1",
+    384,
+    "model_quint8_avx2.onnx",
+    "b941bf19f1f1283680f449fa6a7336bb5600bdcd5f84d10ddc5cd72218a0fd21",
+    "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
+)
+CODERANK = ModelSpec(
+    "coderank-151669b-format-1",
+    768,
+    "onnx/model.onnx",
+    "a5454ae55b5ee6888b8f59f30c645c9da1c6ac887627b84dc62b30064bce9546",
+    "91f1def9b9391fdabe028cd3f3fcc4efd34e5d1f08c3bf2de513ebb5911a1854",
+    "Represent this query for searching relevant code: ",
+)
+MAX_DOCUMENTS = 10_000
+MIN_SIMILARITY = {"code": 0.23, "event": 0.34}
+_EVENT_ROWS = (
+    "SELECT e.* FROM events e WHERE e.task_id IS NULL AND e.source <> 'capture' "
+    "AND e.type IN ('decision','investigation','observation','attempt') "
+    "AND e.id NOT IN (SELECT value FROM json_each(?))"
+)
+
+
+class LocalModel:
+    def __init__(self, folder: Path, spec: ModelSpec):
+        try:
+            import numpy as np
+            import onnxruntime as ort
+            from tokenizers import Tokenizer
+        except ImportError as exc:
+            raise ValueError("Install TRACE with the semantic extra to use local embeddings.") from exc
+
+        for name, expected in ((spec.model_path, spec.model_digest), ("tokenizer.json", spec.tokenizer_digest)):
+            try:
+                with (folder / name).open("rb") as handle:
+                    digest = hashlib.file_digest(handle, "sha256").hexdigest()
+            except OSError as exc:
+                raise ValueError(f"Missing local semantic model file: {name}.") from exc
+            if digest != expected:
+                raise ValueError(f"Local semantic model file failed checksum verification: {name}.")
+        self.np = np
+        self.spec = spec
+        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self.tokenizer.enable_truncation(max_length=128)
+        self.tokenizer.enable_padding()
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(
+            str(folder / spec.model_path),
+            options,
+            providers=["CPUExecutionProvider"],
+        )
+        self.inputs = {entry.name for entry in self.session.get_inputs()}
+
+    def encode(self, texts):
+        np = self.np
+        tokens = self.tokenizer.encode_batch(texts)
+        arrays = {
+            "input_ids": np.array([token.ids for token in tokens], dtype="int64"),
+            "attention_mask": np.array([token.attention_mask for token in tokens], dtype="int64"),
+            "token_type_ids": np.array([token.type_ids for token in tokens], dtype="int64"),
+        }
+        fed = {name: value for name, value in arrays.items() if name in self.inputs}
+        if self.spec == CODERANK:
+            pooled = self.session.run(["sentence_embedding"], fed)[0].astype("<f4")
+        else:
+            hidden = self.session.run(["last_hidden_state"], fed)[0]
+            pooled = (hidden * arrays["attention_mask"][..., None]).sum(axis=1).astype("<f4")
+        norms = np.linalg.norm(pooled, axis=1, keepdims=True)
+        if not np.isfinite(norms).all() or (norms <= 0).any():
+            raise ValueError("Local embedding model produced an invalid vector.")
+        return pooled / norms
+
+
+@lru_cache(maxsize=2)
+def _open_model(folder, spec):
+    return LocalModel(folder, spec)
+
+
+def _spec(kind):
+    if kind == "code" and (code_folder := os.environ.get("TRACE_CODE_MODEL_DIR")):
+        return CODERANK, code_folder
+    return MINILM, os.environ.get("TRACE_SEMANTIC_MODEL_DIR")
+
+
+def _model(kind):
+    spec, folder = _spec(kind)
+    if not folder:
+        raise ValueError("Set TRACE_SEMANTIC_MODEL_DIR to the verified model files.")
+    return _open_model(Path(folder).expanduser().resolve(), spec)
+
+
+def _table_exists(conn):
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='semantic_vectors'").fetchone()
+
+
+def _scope(conn):
+    return json.dumps(list(episodic.superseded_map(conn)))
+
+
+def _event_documents(conn):
+    from memory.session_context import _finding_text, _is_captured_tool_activity
+
+    for row in conn.execute(_EVENT_ROWS + " ORDER BY e.id DESC LIMIT ?", (_scope(conn), MAX_DOCUMENTS)):
+        payload = json.loads(row["payload"])
+        if not _is_captured_tool_activity(payload) and (finding := _finding_text(payload)):
+            yield "event", str(row["id"]), row["timestamp"], redact.redact_text(finding[:1800])
+
+
+def rebuild(conn, project):
+    """Reuse unchanged vectors and publish the derived index in one transaction."""
+    models = {kind: _model(kind) for kind in ("event", "code")}
+    version = conn.execute("PRAGMA data_version").fetchone()[0]
+    code_documents = list(lookup.code_documents(conn, project))
+    documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
+    documents.extend(_event_documents(conn))
+    existing = (
+        {
+            (row["kind"], row["key"]): dict(row)
+            for row in conn.execute(
+                "SELECT kind,key,digest,model,vector FROM semantic_vectors",
+            )
+        }
+        if _table_exists(conn)
+        else {}
+    )
+    rows = []
+    pending = {"code": [], "event": []}
+    for kind, key, stamp, body in documents:
+        spec, _ = _spec(kind)
+        digest = hashlib.sha256(body.encode()).hexdigest()
+        old = existing.get((kind, key))
+        metadata = (kind, key, stamp, digest, spec.version)
+        if (
+            old
+            and old["digest"] == digest
+            and old["model"] == spec.version
+            and isinstance(old["vector"], bytes)
+            and len(old["vector"]) == spec.dimension * 4
+        ):
+            rows.append((*metadata, old["vector"]))
+        else:
+            pending[kind].append((metadata, body))
+    for kind, changed in pending.items():
+        for start in range(0, len(changed), 32):
+            batch = changed[start : start + 32]
+            vectors = models[kind].encode([body for _, body in batch])
+            for (metadata, _), vector in zip(batch, vectors, strict=True):
+                rows.append((*metadata, vector.tobytes()))
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("PRAGMA data_version").fetchone()[0] != version:
+            raise ValueError("Project memory changed during embedding. Retry semantic indexing.")
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS semantic_vectors(
+                kind TEXT NOT NULL, key TEXT NOT NULL, stamp TEXT NOT NULL, digest TEXT NOT NULL,
+                model TEXT NOT NULL, vector BLOB NOT NULL, PRIMARY KEY(kind,key)
+            )
+        """)
+        conn.execute("DELETE FROM semantic_vectors")
+        conn.executemany("INSERT INTO semantic_vectors VALUES (?,?,?,?,?,?)", rows)
+        lookup.publish_terms(conn, code_documents)
+    return {
+        "code": sum(row[0] == "code" for row in rows),
+        "events": sum(row[0] == "event" for row in rows),
+        "embedded": sum(map(len, pending.values())),
+        "limit_per_kind": MAX_DOCUMENTS,
+    }
+
+
+def _rank(conn, query, kind, scope="all"):
+    if lookup.EXACT_QUERY.search(query) or len(re.findall(r"\w+", query)) < 2:
+        return [], "lexical (exact lookup)"
+    if not _table_exists(conn):
+        return [], "lexical (semantic index unavailable)"
+    spec, _ = _spec(kind)
+    if kind == "code":
+        sql = lookup.CODE_ROWS + (
+            " JOIN semantic_vectors v ON v.key=n.id AND v.stamp=f.source_hash "
+            f"WHERE v.kind='code' AND v.model=? AND n.line IS NOT NULL AND {lookup.discovery_filter(query, scope)}"
+        )
+        parameters = (spec.version,)
+    else:
+        sql = _EVENT_ROWS.replace(
+            "FROM events e", "FROM events e JOIN semantic_vectors v ON v.key=CAST(e.id AS TEXT) AND v.stamp=e.timestamp"
+        )
+        sql += " AND v.kind='event' AND v.model=?"
+        parameters = (_scope(conn), spec.version)
+    sql = sql.replace("SELECT ", "SELECT v.vector AS embedding, ", 1)
+    rows = conn.execute(sql, parameters).fetchall()
+    if not rows:
+        return [], "lexical (semantic index has no current candidates)"
+    try:
+        model = _model(kind)
+        np = model.np
+        valid = [
+            row for row in rows if isinstance(row["embedding"], bytes) and len(row["embedding"]) == spec.dimension * 4
+        ]
+        matrix = np.frombuffer(b"".join(row["embedding"] for row in valid), dtype="<f4").reshape((-1, spec.dimension))
+        scores = matrix @ model.encode([spec.query_prefix + redact.redact_text(query[:512])])[0]
+    except Exception:
+        # Explicit queries stay usable when the optional model or native runtime is unavailable.
+        return [], "lexical (local model unavailable)"
+    ranked = sorted(
+        ((float(score), row) for score, row in zip(scores, valid, strict=True) if score >= MIN_SIMILARITY[kind]),
+        key=lambda item: (-item[0], str(item[1]["id"])),
+    )
+    return [row for _, row in ranked[:12]], "hybrid"
+
+
+def rank_code(conn, query, lexical, scope):
+    semantic, mode = _rank(conn, query, "code", scope)
+    return lookup.fuse((lexical, 0.4), (semantic, 0.6)), mode
+
+
+def rank_events(conn, query, event_ids):
+    semantic, mode = _rank(conn, query, "event")
+    ranked = lookup.fuse(([{"id": event_id} for event_id in event_ids], 0.35), (semantic, 0.65)) if semantic else []
+    return [row["id"] for row in ranked], mode

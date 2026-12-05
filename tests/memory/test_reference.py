@@ -10,6 +10,7 @@ from memory.reference import ReferenceBackend, workspace_db_path
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 EXPECTED_TOOLS = {
     "find_definition",
+    "lookup_code",
     "find_callers",
     "find_change_impact",
     "search_symbols",
