@@ -18,7 +18,7 @@ import zlib
 import tree_sitter_python
 from tree_sitter import Language, Parser, Query, QueryCursor
 
-from memory import code_graph, entity_graph, source_files, typescript_config, web_structure
+from memory import code_graph, entity_graph, python_structure, source_files, typescript_config, web_structure
 from memory import store as store_mod
 from memory.graph_model import Definition, Fragment
 
@@ -171,7 +171,7 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
 
 
 INDEX_VERSION = "trace-entity-graph-4"
-PARSER_VERSION = 3
+PARSER_VERSION = 4
 CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES)
 
 
@@ -201,15 +201,15 @@ def _parse(path: str, source: bytes, suffix: str) -> Fragment:
     calls = extract_calls(source, path, tree=tree)
     imports = extract_imports(source, path, tree=tree)
     try:
-        exports, observations = code_graph.python_facts(ast.parse(source))
+        exports, observations, reexports, opaque = python_structure.facts(ast.parse(source))
     except (SyntaxError, ValueError, RecursionError):
-        exports, observations = {}, []
+        exports, observations, reexports, opaque = {}, [], {}, []
     return Fragment(
         [Definition(s.name, s.kind, s.line, s.column, s.end_line, s.end_column) for s in symbols],
         [(s.name, s.kind, s.line, s.signature) for s in symbols],
         [(call.caller, "calls", call.callee, call.line) for call in calls]
         + [(path, "imports", edge.module, edge.line) for edge in imports],
-        exports, observations,
+        exports, observations, reexports, opaque,
     )
 
 

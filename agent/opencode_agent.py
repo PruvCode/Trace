@@ -28,8 +28,6 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
-import time
 from pathlib import Path
 from shutil import which
 
@@ -42,6 +40,7 @@ MEMORY_TOOL_PREFIX = MEMORY_SERVER_NAME + "_"
 MEMORY_TOOL_NAMES = frozenset(
     {
         "find_definition",
+        "lookup_code",
         "find_callers",
         "find_change_impact",
         "search_symbols",
@@ -201,7 +200,6 @@ class OpenCodeAgent(CodingAgent):
             "--auto",
             prompt,
         ]
-        started = time.perf_counter()
         try:
             completed = subprocess.run(
                 cmd,

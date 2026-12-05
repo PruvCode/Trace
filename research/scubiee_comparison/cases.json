@@ -1,0 +1,62 @@
+{
+  "itsdangerous": {
+    "commit": "096c8d42545d3b68ea21a4f890fb2b2d8979c0bd",
+    "base": "src/itsdangerous/",
+    "exact": [
+      ["want_bytes", "encoding.py", "def want_bytes("],
+      ["base64_encode", "encoding.py", "def base64_encode("],
+      ["base64_decode", "encoding.py", "def base64_decode("],
+      ["int_to_bytes", "encoding.py", "def int_to_bytes("],
+      ["bytes_to_int", "encoding.py", "def bytes_to_int("],
+      ["is_text_serializer", "serializer.py", "def is_text_serializer("],
+      ["serializer.py::Serializer.make_signer", "serializer.py", "def make_signer("],
+      ["signer.py::Signer.derive_key", "signer.py", "def derive_key("],
+      ["signer.py::Signer.sign", "signer.py", "def sign("],
+      ["timed.py::TimestampSigner.sign", "timed.py", "def sign("],
+      ["timestamp_to_datetime", "timed.py", "def timestamp_to_datetime("],
+      ["url_safe.py::URLSafeSerializerMixin.dump_payload", "url_safe.py", "def dump_payload("]
+    ],
+    "discover": [
+      ["Restore stripped equals padding before decoding a token", "encoding.py", "def base64_decode("],
+      ["Convert an integer into big endian binary bytes", "encoding.py", "def int_to_bytes("],
+      ["Hash a payload with a keyed message authentication code", "signer.py", "mac = hmac.new(key, msg=value"],
+      ["Compute a signing key from the secret and salt using different derivation strategies", "signer.py", "def derive_key("],
+      ["Turn an epoch value into a timezone aware UTC datetime", "timed.py", "def timestamp_to_datetime("],
+      ["Reject a signed value that is too old or dated in the future", "timed.py", "if age < 0:"],
+      ["Try older keys and fallback signing configurations during loading", "serializer.py", "def iter_unsigners("],
+      ["Recover the payload even though authentication failed", "serializer.py", "def _loads_unsafe_impl("],
+      ["Choose whether to compress based on whether the compressed representation is smaller", "url_safe.py", "if len(compressed) < (len(json) - 1):"],
+      ["Recognize the leading dot that marks compressed content", "url_safe.py", "if payload.startswith(b\".\"):"]
+    ]
+  },
+  "ky": {
+    "commit": "053afa2b273603187d929490d7fb70b4db7eb013",
+    "base": "source/",
+    "exact": [
+      ["createInstance", "index.ts", "const createInstance ="],
+      ["HTTPError", "errors/HTTPError.ts", "export class HTTPError"],
+      ["TimeoutError", "errors/TimeoutError.ts", "export class TimeoutError"],
+      ["utils/timeout.ts::timeout", "utils/timeout.ts", "export default async function timeout("],
+      ["normalizeRequestMethod", "utils/normalize.ts", "export const normalizeRequestMethod ="],
+      ["normalizeRetryOptions", "utils/normalize.ts", "export const normalizeRetryOptions ="],
+      ["getBodySize", "utils/body.ts", "export const getBodySize ="],
+      ["streamRequest", "utils/body.ts", "export const streamRequest ="],
+      ["streamResponse", "utils/body.ts", "export const streamResponse ="],
+      ["mergeHeaders", "utils/merge.ts", "export const mergeHeaders ="],
+      ["mergeHooks", "utils/merge.ts", "export const mergeHooks ="],
+      ["hasSearchParameters", "utils/options.ts", "export const hasSearchParameters ="]
+    ],
+    "discover": [
+      ["Stop the network request after a timer and reject the promise", "utils/timeout.ts", "const timeoutId = setTimeout"],
+      ["Remove a header when a caller explicitly supplies an undefined value", "utils/merge.ts", "result.delete(key);"],
+      ["Keep the hook from the old defaults before running hooks supplied by the caller", "utils/merge.ts", "export const mergeHooks ="],
+      ["Check whether any URL query parameters were supplied in an array, object, or string", "utils/options.ts", "export const hasSearchParameters ="],
+      ["Total number of bytes in the HTTP upload payload", "utils/body.ts", "export const getBodySize ="],
+      ["Report incremental bytes received while reading a response", "utils/body.ts", "export const streamResponse ="],
+      ["Give an early answer from a callback without contacting the network", "core/Ky.ts", "protected async _fetch("],
+      ["Check the server Retry-After header to decide how long to wait", "core/Ky.ts", "const retryAfter"],
+      ["Use a different name for a verb when it is part of the known HTTP methods", "utils/normalize.ts", "export const normalizeRequestMethod ="],
+      ["Construct a callable HTTP client with per-verb shortcuts and defaults", "index.ts", "const createInstance ="]
+    ]
+  }
+}

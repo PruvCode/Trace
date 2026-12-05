@@ -1,6 +1,16 @@
 # TRACE preview changelog
 
-## v0.1.1 · Proposed experimental preview
+## v0.1.1 · Experimental preview
+
+- Compact code lookup returns source excerpts, resolved calls, and related
+  decision IDs through the CLI and MCP. The optional code keyword index
+  requires no model. Local embeddings add code and decision retrieval by
+  meaning when enabled.
+- The structural graph resolves more Python imports, package re-exports, and
+  methods, along with JavaScript and TypeScript constructor and method calls.
+  Existing projects refresh their structural index on the next graph query.
+- SQLite backups use a size-based deadline with progress-aware stall
+  detection. Set `trace backup --timeout` to override the overall allowance.
 
 - Git history, reports, and evidence work from TRACE projects inside Git
   worktrees, including linked worktrees. History lists project-relative paths

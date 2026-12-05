@@ -1,6 +1,6 @@
 [project]
 name = "trace"
-version = "0.1.0"
+version = "0.1.1"
 description = "Persistent local memory for coding agents across sessions, with measurement."
 readme = "README.md"
 license = "MIT"
@@ -25,6 +25,7 @@ dependencies = [
 dev = [
     "pytest>=8.0",
 ]
+semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20"]
 # Corpus pipeline (SWE-bench ingestion) only; the benchmark engine never
 # imports it. Kept optional so the deterministic test suite stays light.
 corpus = [

@@ -1,5 +1,6 @@
 """Repeated-run validation with fake clients: no network, no keys, no models."""
 
+from importlib.metadata import version
 from pathlib import Path
 
 from agent.llm_agent import LLMAgent, LLMClient, LLMResponse, LLMToolCall, LLMUsage
@@ -54,7 +55,7 @@ def test_repeated_baseline_runs_fresh_workspaces(tmp_path, repo_root, monkeypatc
         assert outcome["total_tokens"] == 150
         assert outcome["token_source"] == "provider"
         assert outcome["timestamp"]
-        assert outcome["benchmark_version"] == "0.1.0"
+        assert outcome["benchmark_version"] == version("trace")
     rows = results_mod.read_results(results_path)
     assert len(rows) == 3
     for row in rows:

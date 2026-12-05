@@ -140,6 +140,21 @@ def _connect(*, refresh: bool = True) -> sqlite3.Connection:
 
 @server.tool(annotations=LOCAL_READ)
 @_user_errors
+def lookup_code(query: str = "", symbols: list[str] | None = None, semantic: bool = False,
+                scope: Literal["code", "tests", "all"] = "code") -> str:
+    """Get bounded excerpts and resolved calls. Set query for discovery or symbols for exact lookup."""
+    from memory import lookup
+
+    root = _project_root()
+    if root is None:
+        raise ToolError("No project is configured for code lookup.")
+    with closing(_connect()) as conn:
+        conn.execute("BEGIN")
+        return lookup.lookup(conn, root.resolve(), query=query, symbols=symbols or (), semantic=semantic, scope=scope)
+
+
+@server.tool(annotations=LOCAL_READ)
+@_user_errors
 def find_definition(name: str, limit: int = 10) -> list[dict]:
     """Find where a symbol is defined: name, kind, file, line, signature."""
     conn = _connect()
@@ -320,10 +335,10 @@ def get_evidence(reference: str, task_id: str | None = None, offset: int = 0) ->
 
 @server.tool(annotations=LOCAL_READ)
 @_user_errors
-def search_context(query: str, limit: int = 10) -> list[dict]:
-    """Search active unassigned findings and conversations, returning bounded historical data."""
+def search_context(query: str, limit: int = 10, semantic: bool = False) -> list[dict]:
+    """Search project findings and conversations. semantic=True adds indexed local finding matches."""
     with closing(_connect(refresh=False)) as conn:
-        return session_context_mod.search_context(conn, query, limit)
+        return session_context_mod.search_context(conn, query, limit, semantic=semantic)
 
 
 @server.tool(annotations=LOCAL_READ)

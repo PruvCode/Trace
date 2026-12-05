@@ -1,0 +1,42 @@
+{
+  "click": {
+    "commit": "934813e4d421071a1b3db3973c02fe2721359a6e",
+    "base": "src/click/",
+    "exact": [
+      ["split_arg_string", "parser.py", "def split_arg_string("],
+      ["normalize_opt", "parser.py", "def normalize_opt("],
+      ["convert_type", "types.py", "def convert_type("],
+      ["confirm", "termui.py", "def confirm("],
+      ["echo_via_pager", "termui.py", "def echo_via_pager("],
+      ["unstyle", "termui.py", "def unstyle("]
+    ],
+    "discover": [
+      ["Split a partly typed shell command while preserving quoted arguments", "parser.py", "def split_arg_string("],
+      ["Consume a run of clustered short command line switches", "parser.py", "def _match_short_opt("],
+      ["Ask the user for yes or no and honor a default choice", "termui.py", "def confirm("],
+      ["Write a long help message through the operating system pager", "termui.py", "def echo_via_pager("],
+      ["Pick the parameter converter automatically from the type of its default value", "types.py", "def convert_type("],
+      ["Accept a date supplied in any of the configured input formats", "types.py", "if converted is not None:"]
+    ]
+  },
+  "axios": {
+    "commit": "b2cb45d5a533a5465c99559b16987e4d5fc08cbc",
+    "base": "lib/",
+    "exact": [
+      ["mergeConfig", "core/mergeConfig.js", "export default function mergeConfig("],
+      ["buildFullPath", "core/buildFullPath.js", "export default function buildFullPath("],
+      ["dispatchRequest", "core/dispatchRequest.js", "export default function dispatchRequest("],
+      ["isAbsoluteURL", "helpers/isAbsoluteURL.js", "export default function isAbsoluteURL("],
+      ["fromDataURI", "helpers/fromDataURI.js", "export default function fromDataURI("],
+      ["parseProtocol", "helpers/parseProtocol.js", "export default function parseProtocol("]
+    ],
+    "discover": [
+      ["Combine request options with instance defaults using different merge rules per field", "core/mergeConfig.js", "export default function mergeConfig("],
+      ["Decide whether to fulfill or reject a request from its HTTP status", "core/settle.js", "export default function settle("],
+      ["Append serialized query parameters before the URL fragment", "helpers/buildURL.js", "export default function buildURL("],
+      ["Remove a registered interceptor without shifting the IDs of the others", "core/InterceptorManager.js", "eject(id) {"],
+      ["Turn nested values into multipart fields for an upload", "helpers/toFormData.js", "function toFormData("],
+      ["Abort a fetch when a supplied cancel signal fires or a deadline expires", "helpers/composeSignals.js", "const composeSignals ="]
+    ]
+  }
+}

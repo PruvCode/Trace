@@ -51,6 +51,7 @@ Session N records findings → Session N+1 retrieves them. See
 - **Agent layer** — Codex, Claude Code, Antigravity, OpenCode, and local stdio MCP clients.
 - **TRACE memory layer** — structural, episodic, Git, and transcript services over one interface.
 - **Local storage** — one SQLite + FTS5 database per project (`.agent-memory/memory.db`). Agents can send retrieved records to their configured provider.
+- **Compact code lookup** — retrieve a source excerpt, resolved call sites, and related decision IDs in one call. [Offline semantic search setup](docs/local-code-search.md).
 - **Automatic host integrations** — supported hooks or a host plugin capture new activity and can supply bounded prior-session context to later requests.
 - **MCP explicit-query path** — project memory and evidence tools over stdio.
 - **Benchmark/research subsystem** — isolated baseline-vs-memory runs with mechanical evaluation ([interactive diagram](docs/architecture/trace-architecture.html), [memory flow](docs/architecture/trace-memory-flow.html), [benchmark flow](docs/architecture/trace-benchmark-flow.html)).
@@ -190,6 +191,8 @@ trace transcript show --session-id abc123
 
 # manually retrieve relevant context (normal OpenCode sessions inject automatically)
 trace context "authentication timeout"
+trace context "Why is timeout 30?"
+trace context "Where in src/auth.py is timeout?"
 
 # monitor transparent capture
 trace monitor status
@@ -627,11 +630,17 @@ and JSON comments and trailing commas. This is a static subset of TypeScript
 resolution. Package-provided configs and project references are outside it.
 
 Automatic context uses task scope, exact indexed code entities and lexical
-search. Memory search also matches common variants and split identifiers such
-as `SignatureExpired`. It prioritizes relevant decisions and linked evidence. It excludes
+search. Context, event, and transcript searches handle focused questions,
+contractions, possessives, and common variants such as `expired`. They also
+match split identifiers such as `SignatureExpired` and repository-relative
+paths such as `src/auth.py` or `src\auth.py`. A value such as `30` can
+rank a matching decision higher. Explicit Boolean operators, quoted phrases,
+prefix wildcards, and colons keep strict matching.
+
+Recall prioritizes relevant decisions and linked evidence. It excludes
 superseded events and transcript messages referenced only by superseded
-events in the active task. Stale findings carry a revalidation flag. The
-original evidence remains available through `trace evidence`.
+events in the active task. Stale findings carry a revalidation flag. Use
+`trace evidence` to open the original evidence.
 
 Agents can record a finding with `record_event` by supplying its `type` and
 `message`. The repository defaults to the configured project, and existing
@@ -693,6 +702,10 @@ are distinguished by source order.
 TRACE reuses parsed facts for unchanged source contents and updates graph
 records transactionally. Cross-file resolution runs over the cached facts
 after a change so an unedited caller can follow a moved or updated definition.
+The graph follows Python package re-exports, lexically scoped imports and
+same-class method calls. JavaScript and TypeScript also link constructor calls,
+class-qualified static method calls and calls through a directly constructed
+local receiver when TRACE can resolve its class and method.
 Unsupported files remain in the inventory. Call resolution is conservative,
 especially for runtime dispatch, custom aliases and ambiguous bindings.
 
@@ -791,6 +804,11 @@ etc.) for performance.
 
 ### Compatibility matrix
 
+The [post-merge CI run] at `1a2ad3d` passed the suite and installed-wheel
+checks with native clients on Ubuntu, macOS, and Windows. Ubuntu and macOS
+each passed 762 tests, and Windows passed 763. Each run reported one
+pre-existing expected failure.
+
 The historical OpenCode checks used native Windows binaries and a scripted
 local provider. The [audit candidate CI] exercised installed wheels with
 pinned local clients on three operating systems. The signed-in Antigravity
@@ -798,6 +816,7 @@ check used a separate Windows desktop session. These checks measure
 integration behavior. Coding effectiveness is measured separately.
 
 [audit candidate CI]: https://github.com/PruvCode/Trace/actions/runs/45384510737
+[post-merge CI run]: https://github.com/PruvCode/Trace/actions/runs/47320582450
 
 | Surface | Verification |
 |---|---|
@@ -808,7 +827,7 @@ integration behavior. Coding effectiveness is measured separately.
 | Antigravity native CLI 1.5.9 on Windows | Synthetic prompt capture and workspace MCP registration verified |
 | Other OpenCode versions | Unverified |
 | Other MCP clients | Explicit TRACE tools verified over stdio. Individual clients may require configuration |
-| Windows, Linux and macOS, Python 3.11 | Audit candidate CI passed the suite, installed wheel and pinned local-client checks on each OS |
+| Windows, Linux and macOS, Python 3.11 | Post-merge CI passed the suite, installed wheel and pinned local-client checks on each OS |
 | Structural indexing | Python, JavaScript, TypeScript, Apps Script and Astro script sections |
 
 Use managed mode on the tested OpenCode 2.x versions when the agent needs model-facing evidence tools. On 2.x TRACE records user and assistant text and supports opt-in selected pytest outcomes. Run OpenCode once
@@ -826,6 +845,9 @@ python -m pytest -q --no-header -p no:cacheprovider --basetemp="$env:TEMP\TraceP
 Architecture rules: `memory/` owns storage, `benchmark/runner.py` is the
 sole benchmark orchestrator, `agent/` stays provider-neutral, and the new
 `trace_memory/` CLI package only wraps `memory.*` (it never imports the benchmark).
+
+If a model sends an unsupported argument to a benchmark tool, the adapter
+records a failed tool call and can continue the run.
 
 ## Testing
 
