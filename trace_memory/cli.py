@@ -72,9 +72,26 @@ def build_parser() -> argparse.ArgumentParser:
     _project_arg(p)
     p.set_defaults(func=cmd_index)
 
+    p = sub.add_parser("lookup", help="get code excerpts, resolved calls, and related decision IDs")
+    p.add_argument("query", nargs="?", default="", help="describe the code you are trying to find")
+    p.add_argument("--symbol", action="append", default=[], help="exact name, graph ID, or path::name (repeatable)")
+    p.add_argument("--semantic", action="store_true", help="include local semantic code matches")
+    p.add_argument("--scope", choices=("code", "tests", "all"), default="code", help="discovery scope")
+    p.add_argument("--project", default=".", help="project directory")
+    p.set_defaults(func=cmd_lookup)
+
+    p = sub.add_parser("semantic-index", help="build optional offline code and memory vectors")
+    _project_arg(p)
+    p.set_defaults(func=cmd_semantic_index)
+
+    p = sub.add_parser("lookup-index", help="index code text for compact lookup without a model")
+    _project_arg(p)
+    p.set_defaults(func=cmd_lookup_index)
+
     p = sub.add_parser("backup", help="save a consistent local memory snapshot to a new file")
     p.add_argument("destination", type=Path, help="new SQLite backup filename")
     p.add_argument("--project", default=".", help="project directory (default: current directory)")
+    p.add_argument("--timeout", type=float, help="overall timeout in seconds (default: based on the SQLite database size)")
     p.set_defaults(func=cmd_backup)
 
     p = sub.add_parser("status", help="show what TRACE stored for a project")
@@ -312,6 +329,7 @@ def build_parser() -> argparse.ArgumentParser:
     context_sub.add_argument("--limit", type=int, default=10, help="max results (default: 10)")
     context_sub.add_argument("--task", metavar="TASK_ID", help="build context for this project task")
     context_sub.add_argument("--file", help="show decisions and evidence recorded for this repository-relative file")
+    context_sub.add_argument("--semantic", action="store_true", help="include local semantic matches for project findings")
     context_sub.set_defaults(func=cmd_context)
 
     evidence = sub.add_parser("evidence", help="open a redacted page of linked evidence")
@@ -378,7 +396,7 @@ def cmd_index(args) -> int:
 
 def cmd_backup(args) -> int:
     project = project_mod.resolve_project(args.project)
-    target = project_mod.backup_project(project, args.destination)
+    target = project_mod.backup_project(project, args.destination, timeout_seconds=args.timeout)
     print(f"TRACE memory backup written to {target}")
     return EXIT_OK
 
@@ -1188,14 +1206,47 @@ def cmd_capture(args) -> int:
     )
 
 
+def cmd_lookup(args) -> int:
+    try:
+        result = project_mod.lookup_code(Path(args.project), args.query, args.symbol, semantic=args.semantic,
+                                         scope=args.scope)
+    except ValueError as exc:
+        raise project_mod.TraceUserError("could not look up code", str(exc), "See trace lookup --help.") from exc
+    print(result)
+    return EXIT_OK
+
+
+def cmd_semantic_index(args) -> int:
+    try:
+        result = project_mod.index_semantics(Path(args.path))
+    except ValueError as exc:
+        raise project_mod.TraceUserError("could not index semantic vectors", str(exc),
+                                        "See the offline semantic search setup in the TRACE README.") from exc
+    print(json.dumps(result))
+    return EXIT_OK
+
+
+def cmd_lookup_index(args) -> int:
+    try:
+        result = project_mod.index_lookup(Path(args.path))
+    except ValueError as exc:
+        raise project_mod.TraceUserError("could not index code", str(exc), "Retry trace lookup-index.") from exc
+    print(json.dumps(result))
+    return EXIT_OK
+
+
 def cmd_context(args) -> int:
     project = project_mod.resolve_project(args.project)
     if args.task is not None:
+        if args.semantic:
+            raise project_mod.TraceUserError("could not search context", "--semantic applies to project context.",
+                                            "Omit --task to search unassigned findings with --semantic.")
         print(project_mod.task_context(project, args.task, args.query, args.limit, file=args.file) or "no relevant task context found")
         return EXIT_OK
     if args.file is not None:
         raise ValueError("Use --task when requesting context for a file")
-    return _print_rows(project_mod.get_recent_context(project, args.query, args.limit), "no relevant context found")
+    results = project_mod.get_recent_context(project, args.query, args.limit, semantic=args.semantic)
+    return _print_rows(results, "no relevant context found")
 
 
 def cmd_evidence(args) -> int:

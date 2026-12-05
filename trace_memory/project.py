@@ -14,11 +14,13 @@ No benchmark imports: this module only uses ``memory.*``.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sqlite3
 import sys
 from contextlib import closing, contextmanager
 from pathlib import Path
+from time import monotonic
 from uuid import uuid4
 
 from memory import captured_outcomes, change_impact
@@ -40,6 +42,14 @@ from memory import opencode_service as opencode_service_mod
 MEMORY_DIRNAME = ".agent-memory"
 DB_FILENAME = "memory.db"
 TRANSCRIPT_FILENAMES = ("opencode_transcript.jsonl", "transcript.jsonl")
+
+# Initial allowances for lock waits and copying. The rate is a planning estimate.
+BACKUP_BASE_SECONDS = 30.0
+BACKUP_ASSUMED_BYTES_PER_SECOND = 10 * 1024 * 1024
+BACKUP_MIN_SECONDS = 30.0
+BACKUP_MAX_SECONDS = 600.0
+BACKUP_STALL_SECONDS = 30.0
+BACKUP_BUSY_SECONDS = 5.0
 
 
 class TraceUserError(RuntimeError):
@@ -396,6 +406,34 @@ def find_definitions(project: Path, name: str, limit: int = 10) -> list[dict]:
         conn.close()
 
 
+def lookup_code(project: Path, query: str = "", symbols=(), *, semantic: bool = False, scope: str = "code") -> str:
+    from memory import lookup
+
+    project = project.resolve()
+    ensure_structural_memory(project)
+    with closing(store_mod.connect(require_db(project))) as conn:
+        conn.execute("BEGIN")
+        return lookup.lookup(conn, project, query=query, symbols=symbols, semantic=semantic, scope=scope)
+
+
+def index_semantics(project: Path) -> dict:
+    from memory import semantic
+
+    project = project.resolve()
+    ensure_structural_memory(project)
+    with closing(store_mod.connect(require_db(project))) as conn:
+        return semantic.rebuild(conn, project)
+
+
+def index_lookup(project: Path) -> dict:
+    from memory import lookup
+
+    project = project.resolve()
+    ensure_structural_memory(project)
+    with closing(store_mod.connect(require_db(project))) as conn:
+        return lookup.rebuild_terms(conn, project)
+
+
 def code_graph(project: Path, node_id: str | None, name: str | None, limit: int, offset: int) -> dict:
     project = project.resolve()
     ensure_structural_memory(project)
@@ -719,43 +757,82 @@ def mcp_config_json(project: Path) -> str:
     return json.dumps(mcp_config(project), indent=2)
 
 
-def backup_project(project: Path, destination: Path) -> Path:
-    """Publish a complete SQLite snapshot at a new filename."""
-    import os
+def _automatic_backup_timeout(source: sqlite3.Connection) -> float:
+    page_count = source.execute("PRAGMA page_count").fetchone()[0]
+    page_size = source.execute("PRAGMA page_size").fetchone()[0]
+    seconds = BACKUP_BASE_SECONDS + page_count * page_size / BACKUP_ASSUMED_BYTES_PER_SECOND
+    return min(BACKUP_MAX_SECONDS, max(BACKUP_MIN_SECONDS, seconds))
+
+
+def backup_project(project: Path, destination: Path, timeout_seconds: float | None = None) -> Path:
+    """Publish a complete SQLite snapshot with cooperative timeout checks."""
     import tempfile
-    import time
-    from contextlib import closing
+
+    if timeout_seconds is not None and (not math.isfinite(timeout_seconds) or timeout_seconds <= 0):
+        raise TraceUserError(
+            "invalid backup timeout",
+            "The timeout must be a positive, finite number of seconds.",
+            "Pass a value such as --timeout 120 or omit it for automatic sizing.",
+        )
 
     source = require_db(project)
     target = destination.expanduser().absolute()
-    deadline = time.monotonic() + 30
+    started = monotonic()
+    busy_seconds = BACKUP_BUSY_SECONDS if timeout_seconds is None else min(BACKUP_BUSY_SECONDS, timeout_seconds)
 
-    def check_progress(_status: int, _remaining: int, _total: int) -> None:
-        if time.monotonic() > deadline:
-            raise TimeoutError("backup exceeded 30 seconds")
-
-    staged = None
     try:
         if os.path.lexists(target):
             raise FileExistsError("destination already exists")
-        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".trace-backup-", delete=False) as file:
-            staged = Path(file.name)
-        with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as src:
-            with closing(sqlite3.connect(staged)) as dst:
-                src.backup(dst, pages=256, progress=check_progress)
-        if os.name == "nt":
-            os.rename(staged, target)  # Windows rename refuses an existing target.
-        else:
-            os.link(staged, target)  # Publish without clobbering a concurrent writer.
+        with tempfile.TemporaryDirectory(dir=target.parent, prefix=".trace-backup-") as staging:
+            staged = Path(staging) / DB_FILENAME
+            staged.touch(mode=0o600, exist_ok=False)
+            with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True, timeout=busy_seconds)) as src:
+                allowance = _automatic_backup_timeout(src) if timeout_seconds is None else timeout_seconds
+                deadline = started + allowance
+
+                def check_deadline(now: float) -> None:
+                    if now >= deadline:
+                        raise TimeoutError(f"backup exceeded its {allowance:g}-second overall timeout")
+
+                with closing(sqlite3.connect(staged, timeout=busy_seconds)) as dst:
+                    high_water = 0
+                    last_progress = monotonic()
+                    check_deadline(last_progress)
+
+                    def check_progress(status: int, remaining: int, total: int) -> None:
+                        nonlocal high_water, last_progress
+                        # SQLite reports between steps, so a blocked step can outlast either limit.
+                        now = monotonic()
+                        check_deadline(now)
+                        if status == sqlite3.SQLITE_DONE:
+                            return
+                        copied = total - remaining
+                        # Source writes can restart the copy. Recopied pages do not reset the stall timer.
+                        if status == sqlite3.SQLITE_OK and copied > high_water:
+                            high_water, last_progress = copied, now
+                        elif now - last_progress >= BACKUP_STALL_SECONDS:
+                            raise TimeoutError(
+                                f"backup stalled for {BACKUP_STALL_SECONDS:g} seconds without forward progress"
+                            )
+
+                    src.backup(dst, pages=256, progress=check_progress)
+            check_deadline(monotonic())
+            if os.name == "nt":
+                os.rename(staged, target)  # Windows rename refuses an existing target.
+            else:
+                os.link(staged, target)  # Publish without clobbering a concurrent writer.
+    except TimeoutError as exc:
+        raise TraceUserError(
+            f"could not back up to {target}",
+            str(exc),
+            "Retry with --timeout for a longer overall allowance. Pause capture and other writes if the backup stalls.",
+        ) from exc
     except (OSError, sqlite3.Error) as exc:
         raise TraceUserError(
             f"could not back up to {target}",
             str(exc),
             "Use a new filename in a private local directory. Stop capture and retry if the database is busy.",
         ) from exc
-    finally:
-        if staged is not None:
-            staged.unlink(missing_ok=True)
     return target
 
 
@@ -852,13 +929,15 @@ def get_recent_context(
     project: Path,
     query: str,
     limit: int = 10,
+    *,
+    semantic: bool = False,
 ) -> list[dict]:
     """Get relevant historical context for a new session."""
     database = require_local_db(project)
     if not database.is_file():
         return []
     with closing(store_mod.connect(database)) as conn:
-        return session_context_mod.search_context(conn, query, limit)
+        return session_context_mod.search_context(conn, query, limit, semantic=semantic)
 
 
 def start_opencode_monitoring(project: Path) -> dict:

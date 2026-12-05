@@ -12,7 +12,7 @@ import tree_sitter_javascript
 import tree_sitter_typescript
 from tree_sitter import Language, Parser
 
-from memory.graph_model import Definition, Fragment, Observation
+from memory.graph_model import ClassMethod, Definition, Fragment, Observation
 
 JS_SUFFIXES = (".js", ".jsx", ".mjs", ".cjs", ".gs")
 TS_SUFFIXES = (".ts", ".tsx", ".mts", ".cts")
@@ -33,6 +33,7 @@ class WebFile:
     definitions: list[Definition] = field(default_factory=list)
     observations: list[Observation] = field(default_factory=list)
     reexports: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    class_methods: list[ClassMethod] = field(default_factory=list)
 
 
 @lru_cache(maxsize=4)
@@ -212,7 +213,9 @@ def _statement_bindings(tree, result: WebFile, offset: int, first_column: int):
 
 _FUNCTION_SCOPES = {"function_declaration", "generator_function_declaration", "function_expression",
                     "generator_function", "arrow_function", "method_definition"}
+_THIS_BOUNDARIES = _FUNCTION_SCOPES - {"arrow_function"}
 _BLOCK_SCOPES = {"statement_block", "for_statement", "for_in_statement", "switch_body", "internal_module"}
+_NONCALLABLE_INITIALIZERS = {"number", "string", "true", "false", "null", "array", "object", "new_expression"}
 
 
 def _declaration_scope(node):
@@ -231,6 +234,57 @@ def _is_shadowed(name, node, scoped):
             return True
         node = node.parent
     return False
+
+
+def _nearest_binding_scope(name, node, scoped):
+    while node is not None and name not in scoped.get(node, ()):
+        node = node.parent
+    return node
+
+
+def _own_method_scope(node):
+    while node is not None:
+        if node.type == "method_definition":
+            return node if node.parent.type == "class_body" else None
+        if node.type in _THIS_BOUNDARIES:
+            return None
+        node = node.parent
+    return None
+
+
+def _member_key(node):
+    name = node.child_by_field_name("name") or node.child_by_field_name("property")
+    return _text(name), any(child.type == "static" for child in node.children)
+
+
+def _this_target(expression, name, method_lines):
+    method = _own_method_scope(expression)
+    if method is None:
+        return 0
+    key = name, _member_key(method)[1]
+    return method_lines.get((method.parent, key), 0)
+
+
+def _named_member(receiver, name, scoped, imports, instances, assigned_receivers):
+    base = _text(receiver)
+    scope = _nearest_binding_scope(base, receiver, scoped)
+    if (scope, base, name) in assigned_receivers:
+        return None
+    candidates = scoped.get(scope, {}).get(base, ())
+    if len(candidates) == 1 and (constructor := instances.get((scope, base))) is not None:
+        base = _text(constructor)
+        scope = _nearest_binding_scope(base, constructor, scoped)
+        candidates = scoped.get(scope, {}).get(base, ())
+        static = False
+    else:
+        static = True
+    bindings = imports.get(base, ())
+    if scope is None and len(bindings) == 1 and bindings[0][1] != "*":
+        module, symbol = bindings[0]
+        return module, symbol, 0, static
+    if len(candidates) == 1 and candidates[0]:
+        return "", base, candidates[0], static
+    return None
 
 
 def _call_target(node, imports, scoped):
@@ -282,29 +336,50 @@ def extract(source: bytes, suffix: str) -> Fragment:
         imports, type_imports, local = _statement_bindings(root, result, offset, first_column)
         shadowed: Counter[str] = Counter()
         scoped = {}
+        instances = {}
+        bodies, assignments, observations = [], [], []
         for node in _walk(root):
+            if node.type == "class_body":
+                bodies.append(node)
+            elif node.type in ("assignment_expression", "augmented_assignment_expression", "update_expression"):
+                assignments.append(node)
+            elif node.type in ("call_expression", "new_expression", "extends_clause", "extends_type_clause",
+                               "implements_clause", "class_heritage"):
+                observations.append(node)
             kind = DECLARATIONS.get(node.type)
             if kind:
                 name = node.child_by_field_name("name")
-                if name is not None and name.type in ("identifier", "type_identifier", "property_identifier"):
+                if name is not None and name.type in (
+                    "identifier", "type_identifier", "property_identifier", "private_property_identifier",
+                ):
+                    declared = _text(name)
+                    binding_line = name.start_point[0] + offset + 1
                     if node.type != "method_definition":
-                        declared = _text(name)
                         shadowed[declared] += 1
-                        if declared in imports:
-                            scoped.setdefault(_declaration_scope(node), set()).add(declared)
                     if node.type == "variable_declarator":
                         value = node.child_by_field_name("value")
+                        if value is None or value.type in _NONCALLABLE_INITIALIZERS:
+                            binding_line = 0
                         if value is not None and value.type in ("arrow_function", "function_expression"):
                             kind = "function"
+                        if (value is not None and value.type == "new_expression"
+                                and any(child.type == "const" for child in node.parent.children)):
+                            constructor = value.child_by_field_name("constructor")
+                            if constructor is not None and constructor.type == "identifier":
+                                instances[_declaration_scope(node), declared] = constructor
+                    if kind not in ("type", "interface", "method"):
+                        definitions = scoped.setdefault(_declaration_scope(node), {})
+                        definitions.setdefault(declared, []).append(
+                            binding_line if kind in ("function", "class", "variable") else 0
+                        )
                     result.symbols.append((_text(name), kind, name.start_point[0] + offset + 1))
                     result.definitions.append(Definition(_text(name), kind,
                         *_position(name.start_point, offset, first_column), *_position(node.end_point, offset, first_column)))
                 elif node.type == "variable_declarator":
                     names = list(_binding_names(name))
                     shadowed.update(names)
-                    imported = imports.keys() & set(names)
-                    if imported:
-                        scoped.setdefault(_declaration_scope(node), set()).update(imported)
+                    for name in names:
+                        scoped.setdefault(_declaration_scope(node), {}).setdefault(name, []).append(0)
             elif node.type == "internal_module":
                 name = node.child_by_field_name("name")
                 if name is not None and name.type in ("identifier", "nested_identifier"):
@@ -316,15 +391,53 @@ def extract(source: bytes, suffix: str) -> Fragment:
                 if node.type == "function_expression":
                     names.extend(_binding_names(node.child_by_field_name("name")))
                 shadowed.update(names)
-                imported = imports.keys() & set(names)
-                if imported:
-                    scope = node.parent if node.type == "formal_parameters" else node
-                    scoped.setdefault(scope, set()).update(imported)
-        for node in _walk(root):
-            result.observations.extend(_heritage(node, type_imports, local, shadowed, offset, first_column))
-            if node.type != "call_expression":
+                scope = node.parent if node.type == "formal_parameters" else node
+                for name in names:
+                    scoped.setdefault(scope, {}).setdefault(name, []).append(0)
+        assigned_members = set()
+        assigned_receivers = set()
+        for node in assignments:
+            target = node.child_by_field_name("left") or node.child_by_field_name("argument")
+            if target is None:
                 continue
-            callee = node.child_by_field_name("function")
+            if target.type == "member_expression":
+                receiver = target.child_by_field_name("object")
+                name = _text(target.child_by_field_name("property"))
+                method = _own_method_scope(target)
+                if receiver is not None and receiver.type == "this" and method is not None:
+                    assigned_members.add((method.parent, (name, _member_key(method)[1])))
+                elif receiver is not None and receiver.type == "identifier":
+                    base = _text(receiver)
+                    scope = _nearest_binding_scope(base, receiver, scoped)
+                    assigned_receivers.add((scope, base, name))
+            else:
+                for name in _binding_names(target):
+                    scope = _nearest_binding_scope(name, target, scoped)
+                    scoped.setdefault(scope or root, {}).setdefault(name, []).append(0)
+        method_lines = {}
+        for body in bodies:
+            members = {}
+            for member in body.named_children:
+                key = _member_key(member)
+                if key[0]:
+                    members.setdefault(key, []).append(member)
+            owner = body.parent.child_by_field_name("name") if body.parent.type == "class_declaration" else None
+            for key, matches in members.items():
+                method = matches[0]
+                if len(matches) != 1 or (body, key) in assigned_members or method.type != "method_definition":
+                    continue
+                if any(child.type in ("get", "set") for child in method.children):
+                    continue
+                line = method.child_by_field_name("name").start_point[0] + offset + 1
+                method_lines[body, key] = line
+                if owner is not None:
+                    result.class_methods.append(ClassMethod(_text(owner), owner.start_point[0] + offset + 1,
+                                                            key[0], line, key[1]))
+        for node in observations:
+            result.observations.extend(_heritage(node, type_imports, local, shadowed, offset, first_column))
+            if node.type not in ("call_expression", "new_expression"):
+                continue
+            callee = node.child_by_field_name("function" if node.type == "call_expression" else "constructor")
             name, binding = _call_target(callee, imports, scoped)
             if not name:
                 continue
@@ -341,13 +454,31 @@ def extract(source: bytes, suffix: str) -> Fragment:
                 parent = parent.parent
             line, column = _position(node.start_point, offset, first_column)
             result.calls.append((caller, name, line))
-            if binding is None and callee.type == "identifier" and not imports.get(name):
-                if len(local.get(name, [])) == shadowed[name] == 1:
-                    binding = ("", name)
-            result.observations.append(Observation("calls", name, line, column, *(binding or (None, None))))
+            definition_line = 0
+            member = None
+            static_member = False
+            if binding is None and callee.type == "identifier":
+                scope = _nearest_binding_scope(name, callee, scoped)
+                candidates = scoped.get(scope, {}).get(name, ())
+                if len(candidates) == 1:
+                    definition_line = candidates[0]
+            if binding is None and callee.type == "member_expression":
+                receiver = callee.child_by_field_name("object")
+                if receiver is not None and receiver.type == "this":
+                    definition_line = _this_target(callee, name, method_lines)
+                elif receiver is not None and receiver.type == "identifier":
+                    target = _named_member(receiver, name, scoped, imports, instances, assigned_receivers)
+                    if target is not None:
+                        module, symbol, definition_line, static_member = target
+                        binding, member = (module, symbol), name
+            module, symbol = binding or (("", name) if definition_line else (None, None))
+            result.observations.append(Observation("calls", name, line, column, module, symbol,
+                                                   definition_line=definition_line, member=member,
+                                                   static_member=static_member))
     return Fragment(
         result.definitions, [(name, kind, line, "") for name, kind, line in result.symbols],
         [("", kind, module, line) for kind, module, line in result.imports]
         + [(caller, "calls", name, line) for caller, name, line in result.calls],
         result.exports, result.observations, result.reexports,
+        class_methods=result.class_methods,
     )

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ast
 import json
 import posixpath
 from collections import defaultdict
@@ -130,79 +129,17 @@ def _python_module(path: str, module: str, level: int, files: set[str]) -> str |
     if module:
         parts.extend(module.split("."))
     stem = "/".join(parts)
-    target = _file(stem, files, (".py",), "__init__")
+    target = _python_path(stem, files)
     if target is None and level == 0 and stem:
-        target = _file(f"src/{stem}", files, (".py",), "__init__")
+        target = _python_path(f"src/{stem}", files)
     return target
 
 
-_PY_DEFINITION = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-
-
-def python_facts(tree: ast.Module) -> tuple[dict[str, list[tuple[str, int]]], list[Observation]]:
-    definitions = defaultdict(list)
-    observations = []
-    bindings = defaultdict(list)
-    top_level = set(tree.body)
-    for statement in ast.walk(tree):
-        if isinstance(statement, ast.Import):
-            for imported in statement.names:
-                observations.append(Observation("imports", imported.name, statement.lineno,
-                                                statement.col_offset + 1, imported.name))
-                bindings[imported.asname or imported.name.split(".")[0]].append(None)
-        elif isinstance(statement, ast.ImportFrom):
-            module = statement.module or ""
-            observations.append(Observation("imports", "." * statement.level + module, statement.lineno,
-                                            statement.col_offset + 1, module, level=statement.level))
-            for imported in statement.names:
-                alias = imported.asname or imported.name
-                binding = (module, imported.name, statement.level)
-                if imported.name != "*":
-                    observations.append(Observation("references", alias, imported.lineno, imported.col_offset + 1,
-                                                    *binding))
-                bindings[alias].append(binding if statement in top_level and imported.name != "*" else None)
-        elif isinstance(statement, _PY_DEFINITION):
-            if statement in top_level:
-                definitions[statement.name].append((statement.name, statement.lineno))
-                bindings[statement.name].append(("", statement.name, 0))
-            else:
-                bindings[statement.name].append(None)
-        elif isinstance(statement, ast.arg):
-            bindings[statement.arg].append(None)
-        elif isinstance(statement, ast.Name) and isinstance(statement.ctx, (ast.Store, ast.Del)):
-            bindings[statement.id].append(None)
-        elif isinstance(statement, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and statement.name:
-            bindings[statement.name].append(None)
-        elif isinstance(statement, ast.MatchMapping) and statement.rest:
-            bindings[statement.rest].append(None)
-
-    for statement in ast.walk(tree):
-        if isinstance(statement, ast.Call):
-            targets = (statement.func,)
-            kind = "calls"
-        elif isinstance(statement, ast.ClassDef):
-            targets = statement.bases
-            kind = "extends"
-        else:
-            continue
-        for node in targets:
-            if isinstance(node, ast.Name):
-                name = node.id
-                options = bindings.get(name, [])
-                binding = options[0] if len(options) == 1 and "*" not in bindings else None
-            elif isinstance(node, ast.Attribute):
-                # `alias.func()` where `from pkg import module as alias` names a module: look `func` up in pkg.module.
-                # It resolves only if that file exists and defines exactly one `func`, so non-modules stay unresolved.
-                name, binding = node.attr, None
-                options = bindings.get(node.value.id, []) if isinstance(node.value, ast.Name) else []
-                if len(options) == 1 and options[0] and (options[0][0] or options[0][2]) and "*" not in bindings:
-                    module, imported, level = options[0]
-                    binding = (f"{module}.{imported}" if module else imported, name, level)
-            else:
-                continue
-            observations.append(Observation(kind, name, node.lineno, node.col_offset + 1,
-                                            *(binding or (None, None, 0))))
-    return dict(definitions), observations
+def _python_path(stem: str, files: set[str]) -> str | None:
+    for candidate in (f"{stem}/__init__.py" if stem else "__init__.py", f"{stem}.py"):
+        if candidate in files:
+            return candidate
+    return None
 
 
 def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
@@ -211,6 +148,55 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
     python_files = {file for file in fragments if file.lower().endswith(".py")}
     web_files = set(fragments) - python_files
     exports = _package_exports(packages, web_files, output_mappings or {})
+    type_declarations = {
+        (path, item.name, item.line) for path in web_files for item in fragments[path].definitions
+        if item.kind in {"interface", "type", "enum"}
+    }
+    web_methods = defaultdict(list)
+    for path in web_files:
+        for method in fragments[path].class_methods:
+            web_methods[path, method.owner, method.owner_line, method.name, method.static].append(method.line)
+
+    def web_method(path, owner, owner_line, observation):
+        lines = web_methods.get((path, owner, owner_line, observation.member, observation.static_member), ())
+        return (path, observation.member, lines[0]) if len(lines) == 1 else None
+
+    def python_child(path, member):
+        file = PurePosixPath(path)
+        if file.name == "__init__.py":
+            return _python_path(str(file.parent / member), python_files)
+        return None
+
+    @lru_cache(maxsize=None)
+    def python_export(path, name):
+        """Resolve explicit package exports before looking for an actual submodule."""
+        seen = set()
+        while (path, name) not in seen and len(seen) < 256:
+            seen.add((path, name))
+            fragment = fragments[path]
+            if name in fragment.opaque_exports or "*" in fragment.opaque_exports:
+                return None
+            definitions = fragment.exports.get(name, ())
+            if definitions:
+                return (path, *definitions[0]) if len(definitions) == 1 else None
+            bindings = fragment.reexports.get(name, ())
+            if not bindings:
+                child = python_child(path, name)
+                return (child, "", 0) if child else None
+            if len(bindings) != 1:
+                return None
+            module, original = bindings[0]
+            level = len(module) - len(module.lstrip("."))
+            target = _python_module(path, module[level:], level, python_files)
+            if target is None:
+                return None
+            if not original:
+                return target, "", 0
+            if target == path and original == name:
+                child = python_child(path, name)
+                return (child, "", 0) if child else None
+            path, name = target, original
+        return None
 
     @lru_cache(maxsize=None)
     def web_target(path, module):
@@ -252,6 +238,12 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
         targets = {}
         for observation in fragment.observations:
             module, symbol, level = observation.module, observation.symbol, observation.level
+            if observation.definition_line:
+                definition = (web_method(path, symbol, observation.definition_line, observation)
+                              if observation.member else (path, symbol, observation.definition_line))
+                result.append(Resolution(path, observation, *definition) if definition
+                              else Resolution(path, observation, None))
+                continue
             if module is None:
                 result.append(Resolution(path, observation, None))
                 continue
@@ -268,9 +260,21 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
                 if not module and not level:
                     definitions = [(item.name, item.line) for item in fragments[target].definitions if item.name == symbol]
                 elif target in python_files:
-                    definitions = fragments[target].exports.get(symbol, [])
+                    definition = python_export(target, symbol)
+                    if observation.member:
+                        definition = (python_export(definition[0], observation.member)
+                                      if definition and not definition[1] else None)
+                    if definition and (definition[1] or observation.kind == "references"):
+                        result.append(Resolution(path, observation, *definition))
+                    else:
+                        result.append(Resolution(path, observation, None))
+                    continue
                 else:
                     definition = web_export(target, symbol)
+                    if observation.kind == "calls" and definition in type_declarations:
+                        definition = None
+                    if definition and observation.member:
+                        definition = web_method(*definition, observation)
                     result.append(Resolution(path, observation, *definition) if definition
                                   else Resolution(path, observation, None))
                     continue

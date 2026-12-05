@@ -429,7 +429,8 @@ def test_backup_failure_keeps_final_filename_absent(sample_project, tmp_path, mo
 
     def open_db(*args, **kwargs):
         if kwargs.get("uri"):
-            return SimpleNamespace(backup=fail_backup, close=lambda: None)
+            source = connect(*args, **kwargs)
+            return SimpleNamespace(execute=source.execute, backup=fail_backup, close=source.close)
         return connect(*args, **kwargs)
 
     monkeypatch.setattr(sqlite3, "connect", open_db)

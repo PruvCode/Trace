@@ -27,6 +27,17 @@ class Observation(NamedTuple):
     module: str | None = None
     symbol: str | None = None
     level: int = 0
+    definition_line: int = 0
+    member: str | None = None
+    static_member: bool = False
+
+
+class ClassMethod(NamedTuple):
+    owner: str
+    owner_line: int
+    name: str
+    line: int
+    static: bool
 
 
 @dataclass
@@ -37,6 +48,8 @@ class Fragment:
     exports: dict[str, list[tuple[str, int]]]
     observations: list[Observation]
     reexports: dict[str, list[tuple[str, str]]] = field(default_factory=dict)
+    opaque_exports: list[str] = field(default_factory=list)
+    class_methods: list[ClassMethod] = field(default_factory=list)
 
     def encode(self) -> bytes:
         # A caller name can recur at every call site in a large function.
@@ -59,4 +72,6 @@ class Fragment:
             [Definition(*row) for row in record["definitions"]], record["symbols"], relationships,
             record["exports"], [Observation(*row) for row in record["observations"]],
             {name: [tuple(row) for row in rows] for name, rows in record.get("reexports", {}).items()},
+            record.get("opaque_exports", []),
+            [ClassMethod(*row) for row in record.get("class_methods", [])],
         )

@@ -20,6 +20,7 @@ EXPECTED_TOOLS = [
     "get_rules",
     "get_task_context",
     "get_transcript_session",
+    "lookup_code",
     "record_event",
     "record_transcript_message",
     "search_context",

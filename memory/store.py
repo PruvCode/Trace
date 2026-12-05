@@ -418,6 +418,8 @@ def clear_events(conn: sqlite3.Connection) -> None:
     """Wipe episodic rows (explicit only; re-indexing never clears events)."""
     conn.execute("DELETE FROM events")
     conn.execute("DELETE FROM events_fts")
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='semantic_vectors'").fetchone():
+        conn.execute("DELETE FROM semantic_vectors WHERE kind='event'")
     conn.commit()
 
 

@@ -38,6 +38,13 @@ trace status
 
 Use a new destination in an existing private directory. The backup command takes a consistent SQLite snapshot, including committed data still in the write-ahead log. TRACE completes the snapshot in a temporary file and publishes it under the requested name. It refuses to overwrite an existing file. Keep a separate private copy of `opencode.json` if you need to restore its exact formatting or settings.
 
+The default backup timeout is 30 seconds plus one second per 10 MiB of
+SQLite pages, capped at 600 seconds. The rate is an allowance estimate.
+Use `trace backup /path/to/new-snapshot.db --timeout 120` to set the overall
+allowance in seconds. A separate 30-second stall limit applies if the copy
+stops making forward progress. SQLite reports progress between copy steps,
+so a blocked step can run past either timeout before TRACE detects it.
+
 Install the new package before the first command if your old version has no `trace backup` command. Take the backup before running `trace init` or setup against the existing project. Run teardown and close OpenCode before upgrading the local store. After setup, restart OpenCode and inspect task, event, transcript, and capture status.
 
 ## Disable or roll back
