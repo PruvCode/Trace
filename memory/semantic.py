@@ -7,6 +7,8 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
+from tempfile import TemporaryDirectory
 
 from memory import episodic, lookup, redact
 
@@ -45,6 +47,33 @@ _EVENT_ROWS = (
 )
 
 
+def _stage_verified_asset(folder: Path, name: str, expected: str, limit: int, staged: Path) -> Path:
+    destination = staged / Path(name).name
+    digest = hashlib.sha256()
+    try:
+        source = (folder / name).resolve(strict=True)
+        if not source.is_relative_to(folder):
+            raise ValueError(f"Semantic model file must be inside the configured directory: {name}.")
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+        with os.fdopen(os.open(source, flags), "rb") as asset:
+            info = os.fstat(asset.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size > limit:
+                raise ValueError(f"Invalid semantic model file: {name}.")
+            with destination.open("xb") as verified:
+                count = 0
+                while block := asset.read(1024 * 1024):
+                    count += len(block)
+                    if count > limit:
+                        raise ValueError(f"Semantic model file is too large: {name}.")
+                    digest.update(block)
+                    verified.write(block)
+    except OSError as exc:
+        raise ValueError(f"Cannot read local semantic model file: {name}.") from exc
+    if digest.hexdigest() != expected:
+        raise ValueError(f"Local semantic model file failed checksum verification: {name}.")
+    return destination
+
+
 class LocalModel:
     def __init__(self, folder: Path, spec: ModelSpec):
         try:
@@ -54,27 +83,19 @@ class LocalModel:
         except ImportError as exc:
             raise ValueError("Install TRACE with the semantic extra to use local embeddings.") from exc
 
-        for name, expected in ((spec.model_path, spec.model_digest), ("tokenizer.json", spec.tokenizer_digest)):
-            try:
-                with (folder / name).open("rb") as handle:
-                    digest = hashlib.file_digest(handle, "sha256").hexdigest()
-            except OSError as exc:
-                raise ValueError(f"Missing local semantic model file: {name}.") from exc
-            if digest != expected:
-                raise ValueError(f"Local semantic model file failed checksum verification: {name}.")
         self.np = np
         self.spec = spec
-        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
-        self.tokenizer.enable_truncation(max_length=128)
-        self.tokenizer.enable_padding()
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
         options.inter_op_num_threads = 1
-        self.session = ort.InferenceSession(
-            str(folder / spec.model_path),
-            options,
-            providers=["CPUExecutionProvider"],
-        )
+        with TemporaryDirectory(prefix="trace-model-") as directory:
+            staged = Path(directory)
+            tokenizer = _stage_verified_asset(folder, "tokenizer.json", spec.tokenizer_digest, 4 << 20, staged)
+            graph = _stage_verified_asset(folder, spec.model_path, spec.model_digest, 600 << 20, staged)
+            self.tokenizer = Tokenizer.from_file(str(tokenizer))
+            self.session = ort.InferenceSession(str(graph), options, providers=["CPUExecutionProvider"])
+        self.tokenizer.enable_truncation(max_length=128)
+        self.tokenizer.enable_padding()
         self.inputs = {entry.name for entry in self.session.get_inputs()}
 
     def encode(self, texts):
@@ -112,7 +133,10 @@ def _model(kind):
     spec, folder = _spec(kind)
     if not folder:
         raise ValueError("Set TRACE_SEMANTIC_MODEL_DIR to the verified model files.")
-    return _open_model(Path(folder).expanduser().resolve(), spec)
+    directory = Path(folder).expanduser().resolve()
+    if not directory.is_dir():
+        raise ValueError("The configured semantic model directory does not exist.")
+    return _open_model(directory, spec)
 
 
 def _table_exists(conn):

@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import closing
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -177,6 +178,24 @@ def test_indexed_code_discovery_is_available_without_an_embedding_model(repo, ca
     assert cards(result)[0]["symbol"] == "adjust"
     with closing(store.connect(project.db_path(repo))) as conn:
         assert not semantic._table_exists(conn)
+
+
+def test_semantic_asset_loads_only_the_verified_private_copy(tmp_path):
+    models, staged = tmp_path / "models", tmp_path / "staging"
+    models.mkdir()
+    staged.mkdir()
+    original = b"fixture model bytes"
+    digest = hashlib.sha256(original).hexdigest()
+    asset = models / "model.onnx"
+    asset.write_bytes(original)
+    verified = semantic._stage_verified_asset(models.resolve(), asset.name, digest, 64, staged)
+    asset.write_bytes(b"changed source data")
+    assert verified.read_bytes() == original
+    verified.unlink()
+    with pytest.raises(ValueError, match="failed checksum"):
+        semantic._stage_verified_asset(models.resolve(), asset.name, digest, 64, staged)
+    with pytest.raises(ValueError, match="Invalid semantic model file"):
+        semantic._stage_verified_asset(models.resolve(), asset.name, digest, 8, staged)
 
 
 def test_stemmed_source_body_fallback_works_without_the_loaded_model(repo, fake_encoder, monkeypatch):

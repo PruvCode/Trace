@@ -23,6 +23,8 @@ _NATIVE_STOP = set("the with where does can when that while what before from thi
 
 
 def scubiee_worker():
+    package_directory = Path(os.environ["TRACE_SCUBIEE_PACKAGES"]).resolve()
+    sys.path.insert(0, str(package_directory))
     from pipeline.map_v3_server import tool_map
 
     requests = json.load(sys.stdin)
@@ -136,6 +138,13 @@ def _scubiee(args, repo, cases):
         else {"config": "find", "query": case["query"], "k": LIMIT, "budget_chars": CHAR_BUDGET}
         for case in cases
     ]
+    venv = args.scubiee_venv.resolve()
+    platform_packages = "Lib" if os.name == "nt" else f"lib/python{sys.version_info.major}.{sys.version_info.minor}"
+    packages = (venv / platform_packages / "site-packages").resolve()
+    if not (venv / "pyvenv.cfg").is_file() or not packages.is_relative_to(venv):
+        raise ValueError("Pass an isolated Scubiee virtual environment.")
+    if not (packages / "pipeline" / "map_v3_server.py").is_file():
+        raise ValueError("Install Scubiee into a virtual environment using the same Python version as this runner.")
     env = {
         **os.environ,
         "CTX_REPO": str(repo),
@@ -148,9 +157,10 @@ def _scubiee(args, repo, cases):
         "TRANSFORMERS_OFFLINE": "1",
         "HF_HUB_DISABLE_TELEMETRY": "1",
         "NO_PROXY": "127.0.0.1,localhost",
+        "TRACE_SCUBIEE_PACKAGES": str(packages),
     }
     run = subprocess.run(
-        [str(args.scubiee_python), "-P", str(Path(__file__).resolve()), "--scubiee-worker"],
+        [sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--scubiee-worker"],
         cwd=repo,
         env=env,
         input=json.dumps(requests),
@@ -242,7 +252,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixtures", type=Path, required=True)
     parser.add_argument("--scubiee-fixtures", type=Path, required=True)
-    parser.add_argument("--scubiee-python", type=Path, required=True)
+    parser.add_argument("--scubiee-venv", type=Path, required=True)
     parser.add_argument("--scubiee-home", type=Path, required=True)
     parser.add_argument("--engine-url", default="http://127.0.0.1:18765")
     parser.add_argument("--out", type=Path, required=True)

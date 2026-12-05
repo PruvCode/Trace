@@ -24,6 +24,7 @@ agent, model-provider requests, or measured agent token consumption.
 Prepare two copies of each pinned repository, one for each product. Set up
 Scubiee at commit `808610f0e33d0c2a0ff898b4c05727f16fa979ba` in an isolated
 virtual environment and home directory, with its model files already present.
+Use the same Python major and minor version in both environments.
 Run its engine on `127.0.0.1:18765`, and enroll and index its fixture copies.
 Install TRACE's optional local models as described in the
 [code search guide](../../docs/local-code-search.md). The runner enables Hugging
@@ -35,7 +36,7 @@ export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 python -m research.scubiee_comparison.run \
   --fixtures /path/to/trace-fixtures \
   --scubiee-fixtures /path/to/scubiee-fixtures \
-  --scubiee-python /path/to/scubiee-venv/bin/python \
+  --scubiee-venv /path/to/scubiee-venv \
   --scubiee-home /path/to/scubiee-home \
   --out /path/to/results.json
 ```
