@@ -1,5 +1,15 @@
 # TRACE preview changelog
 
+## Unreleased
+
+- Explicit CLI and MCP code lookup and memory search route automatically.
+  Exact and lexical overrides and the existing semantic switch are available.
+- Automatic memory search tries project-local query variants before optional
+  MiniLM. An exhausted search reports a clear miss in the CLI and MCP.
+  Startup recall continues to use lexical retrieval.
+- The local routing and fallback evaluations record retrieval accuracy,
+  off-topic matches, latency, and MiniLM calls.
+
 ## v0.1.1 · Experimental preview
 
 - Compact code lookup returns source excerpts, resolved calls, and related

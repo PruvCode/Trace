@@ -2,8 +2,6 @@
 
 import pytest
 from memory.opencode_transparent import OpenCodeDatabaseMonitor, CaptureConfig
-from pathlib import Path
-import tempfile
 
 
 @pytest.fixture()

@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 
 from memory import redact as redact_mod
+from memory import search_fallback
+from memory import search_routing
 from memory import task_library
 from memory.store import SearchQueryError
 from trace_memory import __version__
@@ -50,6 +52,14 @@ def _limit_arg(parser: argparse.ArgumentParser, default: int = 10) -> None:
     )
 
 
+def _search_mode_args(parser: argparse.ArgumentParser) -> None:
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--mode", choices=search_routing.MODES, default="auto", help="retrieval mode (default: auto)")
+    modes.add_argument("--exact", dest="mode", action="store_const", const="exact", help="use exact lookup")
+    modes.add_argument("--lexical", dest="mode", action="store_const", const="lexical", help="use SQLite keyword search")
+    modes.add_argument("--semantic", dest="mode", action="store_const", const="hybrid", help="combine keywords and local vectors")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="trace",
@@ -75,7 +85,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("lookup", help="get code excerpts, resolved calls, and related decision IDs")
     p.add_argument("query", nargs="?", default="", help="describe the code you are trying to find")
     p.add_argument("--symbol", action="append", default=[], help="exact name, graph ID, or path::name (repeatable)")
-    p.add_argument("--semantic", action="store_true", help="include local semantic code matches")
+    _search_mode_args(p)
+    p.add_argument("--file", help="restrict discovery or symbol lookup to a repository-relative file")
     p.add_argument("--scope", choices=("code", "tests", "all"), default="code", help="discovery scope")
     p.add_argument("--project", default=".", help="project directory")
     p.set_defaults(func=cmd_lookup)
@@ -328,8 +339,8 @@ def build_parser() -> argparse.ArgumentParser:
     context_sub.add_argument("--project", default=".", help="project directory (default: current directory)")
     context_sub.add_argument("--limit", type=int, default=10, help="max results (default: 10)")
     context_sub.add_argument("--task", metavar="TASK_ID", help="build context for this project task")
-    context_sub.add_argument("--file", help="show decisions and evidence recorded for this repository-relative file")
-    context_sub.add_argument("--semantic", action="store_true", help="include local semantic matches for project findings")
+    context_sub.add_argument("--file", help="restrict results to a repository-relative file")
+    _search_mode_args(context_sub)
     context_sub.set_defaults(func=cmd_context)
 
     evidence = sub.add_parser("evidence", help="open a redacted page of linked evidence")
@@ -1208,8 +1219,8 @@ def cmd_capture(args) -> int:
 
 def cmd_lookup(args) -> int:
     try:
-        result = project_mod.lookup_code(Path(args.project), args.query, args.symbol, semantic=args.semantic,
-                                         scope=args.scope)
+        result = project_mod.lookup_code(Path(args.project), args.query, args.symbol, mode=args.mode,
+                                         scope=args.scope, file=args.file)
     except ValueError as exc:
         raise project_mod.TraceUserError("could not look up code", str(exc), "See trace lookup --help.") from exc
     print(result)
@@ -1238,15 +1249,18 @@ def cmd_lookup_index(args) -> int:
 def cmd_context(args) -> int:
     project = project_mod.resolve_project(args.project)
     if args.task is not None:
-        if args.semantic:
-            raise project_mod.TraceUserError("could not search context", "--semantic applies to project context.",
-                                            "Omit --task to search unassigned findings with --semantic.")
+        if args.mode != "auto":
+            raise project_mod.TraceUserError("could not search context", "Search mode overrides apply to project context.",
+                                            "Omit --task to select the retrieval mode for explicit project search.")
         print(project_mod.task_context(project, args.task, args.query, args.limit, file=args.file) or "no relevant task context found")
         return EXIT_OK
-    if args.file is not None:
-        raise ValueError("Use --task when requesting context for a file")
-    results = project_mod.get_recent_context(project, args.query, args.limit, semantic=args.semantic)
-    return _print_rows(results, "no relevant context found")
+    try:
+        results = project_mod.get_recent_context(project, args.query, args.limit, mode=args.mode, file=args.file)
+    except SearchQueryError:
+        raise
+    except ValueError as exc:
+        raise project_mod.TraceUserError("could not search context", str(exc), "See trace context --help.") from exc
+    return _print_rows(results, search_fallback.NO_MATCH)
 
 
 def cmd_evidence(args) -> int:

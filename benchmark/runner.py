@@ -37,7 +37,6 @@ from agent.opencode_agent import (
 )
 from agent.tools import build_core_tools
 from benchmark import evaluator as evaluator_mod
-from benchmark import fairness as fairness_mod
 from benchmark import loader as loader_mod
 from benchmark import metrics as metrics_mod
 from benchmark import results as results_mod

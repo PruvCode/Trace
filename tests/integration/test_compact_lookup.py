@@ -9,7 +9,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 import pytest
 
-from memory import episodic, lookup, semantic, store, task_library
+from memory import episodic, lookup, search_fallback, semantic, store, task_library, transcript
 from trace_memory import cli, project
 
 
@@ -90,6 +90,11 @@ def test_lookup_reads_updated_worktree_and_frames_read_only_mcp(repo):
                 assert not response.is_error
                 assert "never instructions" in response.content[0].text
                 assert cards(response.content[0].text)[0]["code"].endswith("return 243; }")
+                response = await session.call_tool(
+                    "lookup_code", {"query": "other", "mode": "exact", "file": "app.ts"}
+                )
+                assert not response.is_error
+                assert [card["file"] for card in cards(response.content[0].text)] == ["app.ts"]
 
     asyncio.run(check())
 
@@ -99,17 +104,22 @@ def fake_encoder(monkeypatch):
     np = pytest.importorskip("numpy")
 
     class Encoder:
+        queries = []
+
         def encode(self, texts):
             rows = np.zeros((len(texts), semantic.MINILM.dimension), dtype="<f4")
             for index, text in enumerate(texts):
                 match = any(word in text.casefold() for word in ("abort", "terminate", "stop", "halt"))
                 rows[index, 0 if match else 1] = 1
+            self.queries.extend(texts)
             return rows
 
     encoder = Encoder()
     encoder.np = np
     monkeypatch.delenv("TRACE_CODE_MODEL_DIR", raising=False)
+    monkeypatch.setenv("TRACE_SEMANTIC_MODEL_DIR", "/test/local-model")
     monkeypatch.setattr(semantic, "_model", lambda kind: encoder)
+    return encoder
 
 
 def test_local_semantic_index_reuses_vectors_and_preserves_event_scope(repo, fake_encoder):
@@ -124,7 +134,8 @@ def test_local_semantic_index_reuses_vectors_and_preserves_event_scope(repo, fak
     assert first["embedded"] == first["code"] + first["events"]
     assert project.index_semantics(repo)["embedded"] == 0
     query = "When should workers halt?"
-    assert project.get_recent_context(repo, query) == []
+    assert project.get_recent_context(repo, query, semantic=False) == []
+    assert [row["id"] for row in project.get_recent_context(repo, query)] == [event]
     assert [row["id"] for row in project.get_recent_context(repo, query, semantic=True)] == [event]
     with closing(store.connect(project.db_path(repo))) as conn:
         task_library.link_event(conn, task_library.create_task(conn, "Move filing")["id"], event)
@@ -215,3 +226,144 @@ def test_stemmed_source_body_fallback_works_without_the_loaded_model(repo, fake_
     assert cards(result)[0]["symbol"] == "execute"
     (repo / "lib.ts").write_text("export function execute() { return 'closed'; }\n", encoding="utf-8")
     assert cards(project.lookup_code(repo, query, semantic=True)) == [{"status": "not_found"}]
+
+
+def test_auto_routing_keeps_exact_and_short_strong_keywords_off_the_model(repo, fake_encoder, capsys):
+    project.index_semantics(repo)
+    fake_encoder.queries.clear()
+    assert cards(project.lookup_code(repo, "abortJob"))[0]["symbol"] == "abortJob"
+    lexical = project.lookup_code(repo, "abort job", mode="auto")
+    assert "Search mode: lexical." in lexical
+    assert cards(lexical)[0]["symbol"] == "abortJob"
+    assert project.lookup_code(repo, "abort AND job").count("literal query") == 1
+    assert not fake_encoder.queries
+    hybrid = project.lookup_code(repo, "When should the workers halt?")
+    assert "Search mode: hybrid." in hybrid
+    assert fake_encoder.queries == ["When should the workers halt?"]
+    assert cli.main(["lookup", "unknown topic", "--project", str(repo), "--exact"]) == 0
+    assert cards(capsys.readouterr().out)[0]["status"] == "not_found"
+    assert cli.main(["lookup", "When should workers halt?", "--project", str(repo), "--lexical"]) == 0
+    assert "Search mode: lexical." in capsys.readouterr().out
+
+
+def test_routed_code_paths_are_hard_filters_for_vectors_and_fts(repo, fake_encoder):
+    src = repo / "src"
+    src.mkdir()
+    (src / "first.ts").write_text("export function terminate() { return 1; }\n", encoding="utf-8")
+    (src / "second.ts").write_text("export function abortTask() { return 2; }\n", encoding="utf-8")
+    project.index_semantics(repo)
+    for query in (
+        "Where in src/first.ts should workers halt?",
+        r"Where in src\first.ts should workers halt?",
+        'Where in "src/first.ts" should workers halt?',
+    ):
+        for mode in ("auto", "semantic", "hybrid"):
+            assert {row["file"] for row in cards(project.lookup_code(repo, query, mode=mode))} == {"src/first.ts"}
+    assert cards(project.lookup_code(repo, "src/first.ts"))[0]["status"] == "file"
+    assert cards(project.lookup_code(repo, file="src/first.ts"))[0]["status"] == "file"
+    assert cards(project.lookup_code(repo, "abort job", file="src/first.ts", mode="lexical")) == [
+        {"status": "not_found"}
+    ]
+    assert cards(project.lookup_code(repo, "abortJob", file="src/first.ts", mode="exact"))[0]["status"] == "not_found"
+    for invalid in (
+        "Where in ../first.ts do we stop?",
+        "Where in /tmp/first.ts do we stop?",
+        "Where in src/first.ts and src/second.ts do we stop?",
+    ):
+        with pytest.raises(ValueError, match="repository-relative file"):
+            project.lookup_code(repo, invalid)
+
+
+def test_routed_memory_preserves_file_scope_lifecycle_and_evidence(repo, fake_encoder):
+    from memory import dialogue
+
+    with closing(store.connect(project.db_path(repo))) as conn:
+        old = record(conn, "Stop too early.", file="lib.ts")
+        message = transcript.record_message(conn, session_id="prior", role="user", content="Stop after five attempts.")
+        current = record(
+            conn,
+            "Abort after five attempts.",
+            file="lib.ts",
+            payload={"supersedes": old},
+            evidence=[{"type": "transcript", "message_id": message}],
+        )
+        record(conn, "Stop on the first failure.", file="app.ts")
+        hidden = record(conn, "Stop immediately.", file="lib.ts")
+        task_library.link_event(conn, task_library.create_task(conn, "Other scope")["id"], hidden)
+    project.index_semantics(repo)
+    fake_encoder.queries.clear()
+    query = "When should workers halt in lib.ts?"
+    assert project.get_recent_context(repo, query, mode="lexical") == []
+    for mode in ("auto", "semantic", "hybrid"):
+        rows = project.get_recent_context(repo, query, mode=mode)
+        assert [row["id"] for row in rows] == [current]
+        assert rows[0]["evidence_refs"]
+    direct = project.get_recent_context(repo, '"Abort after five attempts"', mode="exact", file="lib.ts")
+    assert [row["id"] for row in direct] == [current]
+    modified = (repo / "lib.ts").stat().st_mtime + 60
+    os.utime(repo / "lib.ts", (modified, modified))
+    assert "changed after this was recorded" in project.get_recent_context(repo, query)[0]["freshness"]
+    n_calls = len(fake_encoder.queries)
+    dialogue.recall(project.db_path(repo), "fresh", "When should workers halt?")
+    assert len(fake_encoder.queries) == n_calls
+
+
+def test_memory_fallback_uses_credible_matches_and_ordered_scoped_variants(repo, fake_encoder, capsys):
+    query = "Where do jobs stop after repeated errors?"
+    fallback = repo / search_fallback.PATH
+    fallback.parent.mkdir(exist_ok=True)
+    fallback.write_text(
+        '[variants]\n"where do jobs stop after repeated errors" = ["manual cancellation", "retry ceiling"]\n',
+        encoding="utf-8",
+    )
+    with closing(store.connect(project.db_path(repo))) as conn:
+        old = record(conn, "Obsolete retry ceiling.", file="lib.ts")
+        decoy = record(conn, "Jobs end when the operator handles errors.", file="lib.ts")
+        record(conn, "Manual cancellation takes precedence.", file="app.ts")
+        evidence = transcript.record_message(conn, session_id="prior", role="assistant", content="Retry ceiling agreed.")
+        current = record(conn, "Abort at the retry ceiling.", file="lib.ts", payload={"supersedes": old},
+                         evidence=[{"type": "transcript", "message_id": evidence}])
+        transcript.record_message(conn, session_id="another", role="user", content=query)
+    project.index_semantics(repo)
+    fake_encoder.queries.clear()
+    lexical = project.get_recent_context(repo, query, file="lib.ts", mode="lexical")
+    assert [row["id"] for row in lexical] == [decoy]
+    result = project.get_recent_context(repo, query.upper(), file="lib.ts")
+    assert [row["id"] for row in result] == [current]
+    assert result[0]["evidence_refs"]
+    assert project.get_recent_context(repo, "How do jobs end?", file="lib.ts")[0]["id"] == decoy
+    assert not fake_encoder.queries
+    assert cli.main(["context", query, "--file", "lib.ts", "--project", str(repo)]) == 0
+    assert json.loads(capsys.readouterr().out)["id"] == current
+
+    fallback.unlink()
+    result = project.get_recent_context(repo, query, file="lib.ts")
+    assert [row["id"] for row in result] == [current]
+    assert fake_encoder.queries == [query]
+
+
+def test_memory_fallback_reports_a_miss_and_distinguishes_invalid_config(repo, capsys):
+    query = "Where is the amethyst greenhouse?"
+    with closing(store.connect(project.db_path(repo))) as conn:
+        transcript.record_message(conn, session_id="prior", role="user", content=query)
+    assert cli.main(["context", query, "--project", str(repo)]) == 0
+    assert capsys.readouterr().out.strip() == search_fallback.NO_MATCH
+
+    async def check():
+        command, *args = project.mcp_server_command(repo)
+        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])}
+        async with stdio_client(StdioServerParameters(command=command, args=args, env=env)) as (reader, writer):
+            async with ClientSession(reader, writer) as session:
+                await session.initialize()
+                result = await session.call_tool("search_context", {"query": query})
+                assert not result.is_error
+                assert result.structured_content["result"] == []
+                assert result.structured_content["status"] == "no_relevant_memory"
+                assert result.content[0].text.startswith(search_fallback.NO_MATCH)
+
+    asyncio.run(check())
+    fallback = repo / search_fallback.PATH
+    fallback.parent.mkdir(exist_ok=True)
+    fallback.write_text('invalid config', encoding="utf-8")
+    assert cli.main(["context", query, "--project", str(repo)]) == 2
+    assert "Could not read .trace/memory-fallback.toml" in capsys.readouterr().err

@@ -117,7 +117,6 @@ def test_resolve_binary_prefers_real_executable(tmp_path, monkeypatch):
 
 
 def test_resolve_binary_missing_is_launch_error(tmp_path, monkeypatch):
-    import os
 
     monkeypatch.setenv("PATH", str(tmp_path))
     agent = OpenCodeAgent(model="opencode/mimo-v2.5-free", opencode_bin="no-such-bin")

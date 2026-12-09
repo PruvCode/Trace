@@ -406,14 +406,16 @@ def find_definitions(project: Path, name: str, limit: int = 10) -> list[dict]:
         conn.close()
 
 
-def lookup_code(project: Path, query: str = "", symbols=(), *, semantic: bool = False, scope: str = "code") -> str:
+def lookup_code(project: Path, query: str = "", symbols=(), *, semantic: bool | None = None,
+                mode=None, scope: str = "code", file: str | None = None) -> str:
     from memory import lookup
 
     project = project.resolve()
     ensure_structural_memory(project)
     with closing(store_mod.connect(require_db(project))) as conn:
         conn.execute("BEGIN")
-        return lookup.lookup(conn, project, query=query, symbols=symbols, semantic=semantic, scope=scope)
+        return lookup.lookup(conn, project, query=query, symbols=symbols, semantic=semantic,
+                             mode=mode, scope=scope, file=file)
 
 
 def index_semantics(project: Path) -> dict:
@@ -930,14 +932,17 @@ def get_recent_context(
     query: str,
     limit: int = 10,
     *,
-    semantic: bool = False,
+    semantic: bool | None = None,
+    mode=None,
+    file: str | None = None,
 ) -> list[dict]:
     """Get relevant historical context for a new session."""
     database = require_local_db(project)
     if not database.is_file():
         return []
     with closing(store_mod.connect(database)) as conn:
-        return session_context_mod.search_context(conn, query, limit, semantic=semantic)
+        return session_context_mod.search_context(conn, query, limit, semantic=semantic, mode=mode,
+                                                  file=file, project_root=project.resolve())
 
 
 def start_opencode_monitoring(project: Path) -> dict:

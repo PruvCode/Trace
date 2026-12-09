@@ -17,9 +17,7 @@ import shutil
 from pathlib import Path
 import pytest
 
-from memory import store as store_mod
 from trace_memory import project as project_mod
-from memory import transcript as transcript_mod
 
 
 def _db_hold_probe(path: Path) -> str:
