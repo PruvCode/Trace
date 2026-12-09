@@ -1,0 +1,24 @@
+{
+  "click": [
+    ["parser.py", "def split_arg_string(", "Shell command quoted arguments", "keywords"],
+    ["termui.py", "def echo_via_pager(", "Where in src/click/termui.py does output get sent to a pager?", "path"],
+    ["types.py", "def convert_type(", "Where is the parameter converter picked from its default value in src/click/types.py?", "path"]
+  ],
+  "axios": [
+    ["helpers/buildURL.js", "export default function buildURL(", "serialize query fragment", "keywords"],
+    ["core/settle.js", "export default function settle(", "Where in lib/core/settle.js do we reject an HTTP status?", "path"],
+    ["helpers/isAbsoluteURL.js", "export default function isAbsoluteURL(", "absolute URL", "keywords"]
+  ],
+  "negative_code": [
+    ["click", "Where do we grow a Japanese maple in src/click/missing.py?"],
+    ["axios", "How should I tune a violin in lib/helpers/missing.js?"],
+    ["click", "How do I care for an indoor orchid?"],
+    ["axios", "Which chess opening develops the kingside knight first?"]
+  ],
+  "scoped_memory": [
+    ["src/worker.py", "Gracefully drain the queued jobs on SIGTERM before shutting down.", "Where in src/worker.py do we wait for pending work after receiving the stop signal?"],
+    ["src/auth.py", "Check the revocation list before accepting a signed certificate.", "Where in src/auth.py do we look up credentials that are no longer allowed?"],
+    ["src/export.py", "Store the export cursor to resume after a restart.", "export cursor restart"],
+    ["src/billing.py", "Exclude taxes from the preview subtotal.", "\"preview subtotal\""]
+  ]
+}

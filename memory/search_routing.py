@@ -1,0 +1,123 @@
+"""Deterministic routing and shared query constraints for explicit searches."""
+
+from dataclasses import dataclass
+import re
+from typing import Literal
+
+from memory import store, task_library
+
+Mode = Literal["auto", "exact", "lexical", "semantic", "hybrid"]
+MODES = ("auto", "exact", "lexical", "semantic", "hybrid")
+_LITERAL = re.compile(r"[*:]|\b(?:AND|OR|NOT)\b")
+_WORDS = re.compile(r"[^\W\d][\w]*")
+_WORD = r"[\w.@+-]+"
+_PATH = rf"{_WORD}(?:[/\\]{_WORD})*\.[a-zA-Z][a-zA-Z0-9]{{0,8}}"
+_SINGLE_PATH = re.compile(rf"(?:\./)?{_PATH}")
+_PATH_TOKEN = re.compile(
+    rf'(?P<quoted>"[^"]*"|`[^`]*`)|(?<![\w./\\:@+-])(?P<plain>{_SINGLE_PATH.pattern})'
+    r"(?![\w/\\:@+-]|\.[\w])"
+)
+_SOURCE_SUFFIXES = frozenset(
+    {
+        "py",
+        "pyi",
+        "js",
+        "jsx",
+        "mjs",
+        "cjs",
+        "ts",
+        "tsx",
+        "mts",
+        "cts",
+        "astro",
+        "gs",
+        "md",
+        "json",
+        "toml",
+        "yaml",
+        "yml",
+        "html",
+        "css",
+        "sql",
+        "txt",
+        "go",
+        "rs",
+        "java",
+    }
+)
+_OUTSIDE = re.compile(r'(?<!\S)["`]?(?:[a-zA-Z]:[/\\]|\.\.[/\\]|[/\\])[^\s]+\.[a-zA-Z][a-zA-Z0-9]*')
+
+
+@dataclass(frozen=True)
+class Query:
+    text: str
+    file: str | None
+    literal: bool
+
+
+def mode_for(mode: Mode | None, semantic: bool | None) -> Mode:
+    if mode is not None:
+        if mode not in MODES:
+            raise ValueError("Choose auto, exact, lexical, semantic, or hybrid search.")
+        if semantic is not None and mode != ("hybrid" if semantic else "lexical"):
+            raise ValueError("Choose either mode or the legacy semantic option.")
+        return mode
+    return "auto" if semantic is None else ("hybrid" if semantic else "lexical")
+
+
+def _file(value: str) -> str:
+    path = value.strip().replace("\\", "/").removeprefix("./")
+    if not task_library.is_git_path(path):
+        raise ValueError("Use a repository-relative file path.")
+    return path
+
+
+def parse(query: str, file: str | None = None) -> Query:
+    paths = {_file(file)} if file is not None else set()
+    query = query.strip()
+    if _OUTSIDE.search(query):
+        raise ValueError("Use a repository-relative file path.")
+    # Explicit FTS operators stay in the text. Use the file argument to
+    # scope a Boolean expression to one file.
+    if _LITERAL.search(query):
+        return Query(query, next(iter(paths), None), True)
+
+    def extract(match):
+        quoted = match["quoted"]
+        value = quoted[1:-1] if quoted else match["plain"]
+        if quoted and not _SINGLE_PATH.fullmatch(value):
+            return match[0]
+        if "/" not in value and "\\" not in value and value.rsplit(".", 1)[1] not in _SOURCE_SUFFIXES:
+            return match[0]
+        paths.add(_file(value))
+        return " "
+
+    text = " ".join(_PATH_TOKEN.sub(extract, query).split())
+    if len(paths) > 1:
+        raise ValueError("Search one repository-relative file at a time.")
+    return Query(text, next(iter(paths), None), '"' in text)
+
+
+def terms(text: str) -> set[str]:
+    return {
+        part.casefold()
+        for word in _WORDS.findall(text)
+        for part in store._identifier_parts(word)
+        if len(part) >= 3
+    }.difference(store._QUERY_STOP, store._GENERIC_SINGLE_TOPICS)
+
+
+def should_embed(query: Query, *, strong_lexical: bool = False, lexical_miss: bool = False) -> bool:
+    """Use inference for meaningful prose and lexical misses."""
+    if query.literal or strong_lexical or len(terms(query.text)) < 2:
+        return False
+    words = _WORDS.findall(query.text)
+    return bool(
+        words
+        and (
+            lexical_miss
+            or words[0].casefold() in store._QUESTION_OPENERS
+            or query.text.endswith("?")
+            or len(words) >= 5
+        )
+    )

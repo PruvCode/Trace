@@ -16,6 +16,67 @@ needs no model or extra dependencies. Rerun it after source changes to include
 new and changed excerpts. The default discovery scope is production code.
 Use `--scope tests` or `--scope all` to include tests in discovery.
 
+## Search modes
+
+See the [retrieval architecture](architecture/retrieval.md) for the
+end-to-end flow.
+
+Explicit CLI and MCP searches route automatically. A known symbol resolves
+against the code graph. Short keyword searches start with SQLite. Meaningful
+code questions and keyword misses can also use local vectors when the model
+and vector index are available. Startup recall continues to use SQLite.
+
+```sh
+trace lookup refresh_token
+trace lookup "where in src/auth.py do we renew a session?"
+trace lookup --exact --file src/auth.py refresh_token
+trace lookup --lexical "token refresh failure"
+trace context --file src/auth.py "why did we cap retries?"
+```
+
+Use `--lexical` for keyword ranking, `--exact` for exact code lookup or
+literal memory search, and `--semantic` to request both keyword and vector
+ranking. `--mode semantic` shows vector-ranked discovery with lexical fallback
+when vectors yield no match. Code lookup checks exact symbols first in every
+mode. The equivalent MCP `mode` values are `auto`,
+`exact`, `lexical`, `hybrid`, and `semantic`. Existing callers can still pass
+`semantic: true` for hybrid or `semantic: false` for lexical lookup.
+
+A repository-relative source path in a question or an explicit `--file` option
+constrains both search channels. File-scoped memory searches return findings
+ linked to that file. To scope a quoted phrase or Boolean query, supply
+`--file`. Findings linked to changed or missing files carry a freshness warning.
+
+## Memory query fallback
+
+For automatic `trace context` and MCP `search_context`, TRACE tries the
+original keyword query, project-specific variants, then optional MiniLM for
+an unresolved query. A match on only some query terms leaves the fallback
+eligible. When asking a question, a prior question alone also leaves the
+fallback eligible. An exact identifier such as
+`max_age` can establish a lexical match even in a longer question.
+
+Create `.trace/memory-fallback.toml` to teach the project its vocabulary.
+
+```toml
+[variants]
+"when do workers give up" = ["retry ceiling", "maximum attempts"]
+"how do we resume an export" = ["persist pagination cursor", "export checkpoint"]
+```
+
+Use up to 64 query keys and five keyword variants per key. Keys ignore case,
+spacing and trailing sentence punctuation. You can include a path in the
+configured question or use a general question and scope it with `--file`.
+The original file and memory scope apply to every attempt.
+Variants run in order, with every keyword required for a match. Explicit
+search mode overrides and literal queries bypass the automatic fallback.
+
+On an exhausted search, the CLI shows `No relevant memory found`. MCP returns
+the message and a structured `no_relevant_memory` status with empty results,
+so the agent can report that it has no TRACE evidence. MiniLM loads only
+when needed by an automatic memory query. The MCP process can reuse the
+loaded model on later misses.
+
 ## Optional semantic search
 
 Install the `semantic` extra from this checkout, then prepare the two files from
@@ -30,8 +91,8 @@ no model downloader or hosted inference path.
 python -m pip install '.[semantic]'
 export TRACE_SEMANTIC_MODEL_DIR=/absolute/path/to/model-files
 trace semantic-index .
-trace lookup --semantic "where do we stop retrying?"
-trace context --semantic "why did we stop rerunning failed requests?"
+trace lookup "where do we stop retrying?"
+trace context "why did we stop rerunning failed requests?"
 ```
 
 For higher-quality code ranking on the comparison set, optionally set
@@ -42,11 +103,9 @@ CodeRankEmbed uses more disk space and runs solely on CPU in TRACE.
 Rerun `trace semantic-index .` after changing the configured model.
 Finding recall continues to use MiniLM.
 
-For MCP set `TRACE_SEMANTIC_MODEL_DIR` in the server process environment and call
-`lookup_code` or `search_context` with `semantic: true`. A missing model or index
-leaves lexical lookup available. Exact symbol, path, and explicit literal search
-use the existing exact or lexical routes. Automatic prompt recall uses the
-existing SQLite search path.
+For MCP set `TRACE_SEMANTIC_MODEL_DIR` in the server process environment.
+The model is loaded on the first query that needs it in each process. A missing
+model or index leaves lexical lookup available.
 
 Both indexes live in the project SQLite database, and semantic indexing also
 refreshes the code keyword index. The vector index
@@ -61,3 +120,5 @@ agent can still forward excerpts and recalled records to its configured provider
 The local benchmark in
 [`research/scubiee_comparison`](../research/scubiee_comparison) measures shared
 code location against Scubiee and compares TRACE's lexical and semantic routes.
+The [routing evaluation](../research/search-routing.md) compares the explicit
+retrieval modes on pinned code and memory cases.

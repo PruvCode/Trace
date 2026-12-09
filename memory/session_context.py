@@ -45,6 +45,8 @@ from memory import evidence as evidence_mod
 from memory import redact as redact_mod
 from memory import relevance
 from memory import rules as rules_mod
+from memory import search_fallback
+from memory import search_routing
 from memory import store as store_mod
 from memory import synthetic as synthetic_mod
 from memory import task_library
@@ -163,46 +165,120 @@ def _usable_message(conn: sqlite3.Connection, msg: transcript_mod.TranscriptMess
                 and not transcript_mod.session_parent(conn, msg.session_id))
 
 
-def search_context(conn: sqlite3.Connection, query: str, limit: int = 10, *, semantic: bool = False) -> list[dict]:
+def search_context(
+    conn: sqlite3.Connection, query: str, limit: int = 10, *, semantic: bool | None = None,
+    mode: search_routing.Mode | None = None, file: str | None = None, project_root: Path | None = None,
+) -> list[dict]:
     """Rank active unassigned findings and conversations for explicit lookup."""
-    if not query.strip():
-        return []
+    mode = search_routing.mode_for(mode, semantic)
     query = query[:2000]
-    events = episodic_mod.search_events(conn, query=query, limit=store_mod.MAX_LIMIT, natural=True,
-                                       unassigned_only=True, active_only=True)
+    parsed = search_routing.parse(query, file)
+    if not parsed.text and not parsed.file:
+        return []
+    natural = mode != "exact" and not parsed.literal
+    scope = {"file": parsed.file, "normalize_file": True, "unassigned_only": True, "active_only": True}
+
+    def find_events(text, expand):
+        return [
+            event for event in episodic_mod.search_events(
+                conn, query=text or None, limit=store_mod.MAX_LIMIT, natural=expand, newest_first=True, **scope,
+            ) if not _is_captured_tool_activity(event.payload)
+        ]
+
+    def find_messages(text, expand):
+        if parsed.file:
+            return []
+        return [
+            msg for msg in transcript_mod.search_messages(
+                conn, query=text, limit=store_mod.MAX_LIMIT, natural=expand, unassigned_only=True,
+                conversation_only=True, exclude_superseded=list(episodic_mod.superseded_map(conn)),
+            ) if _usable_message(conn, msg)
+        ]
+
+    events = find_events(parsed.text, natural)
     hybrid_ranks = {}
-    if semantic:
+    messages = find_messages(parsed.text, natural)
+    embed = natural and bool(parsed.text) and mode in ("hybrid", "semantic")
+    if mode == "auto" and natural and parsed.text:
+        # A past question alone cannot answer a new question, but remains
+        # searchable when the user is looking up conversation keywords.
+        asks_question = (parsed.text.endswith("?")
+                         or parsed.text.split(maxsplit=1)[0].casefold() in store_mod._QUESTION_OPENERS)
+
+        def question_only(msg):
+            return asks_question and msg.role == "user" and msg.content.rstrip().endswith("?")
+
+        # The final FTS tier is partial coverage.
+        tiers = store_mod.fts_search(parsed.text, "events_fts", natural=True)[2] if events or messages else ()
+        threshold = max(1, len(tiers))
+        identifiers = {
+            word.casefold() for word in store_mod._IDENTIFIER.findall(parsed.text)
+            if len(store_mod._identifier_parts(word)) > 1
+        }
+
+        def credible(tier, text):
+            return tier < threshold or bool(identifiers) and any(
+                word.casefold() in identifiers for word in store_mod._IDENTIFIER.findall(text)
+            )
+
+        sufficient = any(
+            credible(event.search_tier, f"{event.symbol or ''} {_finding_text(event.payload)}") for event in events
+        ) or any(
+            credible(msg.search_tier, msg.content) and not question_only(msg)
+            for msg in messages
+        )
+        if not sufficient:
+            events, messages = [], []
+            for variant in search_fallback.variants(project_root, query, parsed.text):
+                proposed_events = find_events(variant, False)
+                proposed_messages = [msg for msg in find_messages(variant, False) if not question_only(msg)]
+                if proposed_events or proposed_messages:
+                    events, messages = proposed_events, proposed_messages
+                    break
+            else:
+                embed = search_routing.should_embed(parsed, lexical_miss=True)
+    if embed:
         from memory.semantic import rank_events
 
-        ranked, _ = rank_events(conn, query, [event.id for event in events])
+        ranked, used = rank_events(
+            conn, parsed.text, [event.id for event in events], file=parsed.file, vector_only=mode == "semantic",
+        )
         if ranked:
             # Preserve verbatim matches and retrieve canonical provenance for any new candidates.
             exact = [event.id for event in events if event.search_tier == 0]
             ids = list(dict.fromkeys([*exact, *ranked]))[:store_mod.MAX_LIMIT]
-            events = episodic_mod.search_events(conn, ids=ids, limit=len(ids), unassigned_only=True, active_only=True)
+            events = [
+                event for event in episodic_mod.search_events(conn, ids=ids, limit=len(ids), **scope)
+                if not _is_captured_tool_activity(event.payload)
+            ]
             hybrid_ranks = {event_id: rank for rank, event_id in enumerate(ids)}
-    messages = transcript_mod.search_messages(
-        conn, query=query, limit=store_mod.MAX_LIMIT, natural=True, unassigned_only=True,
-        conversation_only=True, exclude_superseded=list(episodic_mod.superseded_map(conn)),
-    )
-    candidates = [
-        (0 if hybrid_ranks else event.search_tier, hybrid_ranks.get(event.id, order), {
+            if used == "semantic":
+                messages = []
+    candidates = []
+    for order, event in enumerate(events):
+        try:
+            stale = _staleness(project_root, event.file, event.timestamp)
+        except (OSError, RuntimeError):
+            stale = None
+        record = {
             "kind": "event", "id": event.id, "type": event.type, "timestamp": event.timestamp,
             "source": event.source, "file": event.file, "symbol": event.symbol,
             "evidence_refs": event.evidence_refs, "content": _finding_text(event.payload),
-        })
-        for order, event in enumerate(events) if not _is_captured_tool_activity(event.payload)
-    ]
+        }
+        if stale:
+            record["freshness"] = stale
+        candidates.append((0 if hybrid_ranks else event.search_tier, bool(stale),
+                           hybrid_ranks.get(event.id, order), record))
     candidates.extend(
         (msg.search_tier + (1 if hybrid_ranks else 0)
          + (3 if events and msg.role == "user" and msg.content.rstrip().endswith("?") else 0),
-         order, {**msg.as_record(), "kind": "transcript"})
-        for order, msg in enumerate(messages) if _usable_message(conn, msg)
+         False, order, {**msg.as_record(), "kind": "transcript"})
+        for order, msg in enumerate(messages)
     )
     results = []
     seen = set()
     remaining = MAX_CHARS
-    for _, _, row in sorted(candidates, key=lambda candidate: candidate[:2]):
+    for _, _, _, row in sorted(candidates, key=lambda candidate: candidate[:3]):
         row = redact_mod.redact_value(row)
         match = " ".join(row["content"].casefold().split())
         if not match or match in seen:

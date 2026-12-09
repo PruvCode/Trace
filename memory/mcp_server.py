@@ -26,6 +26,7 @@ from typing import Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult, TextContent
 
 from memory import change_impact
 from memory import entity_graph
@@ -34,6 +35,8 @@ from memory import evidence as evidence_mod
 from memory import git_events as git_events_mod
 from memory import redact as redact_mod
 from memory import rules as rules_mod
+from memory import search_fallback
+from memory.search_routing import Mode
 from memory import session_context as session_context_mod
 from memory import store as store_mod
 from memory import task_library
@@ -51,7 +54,15 @@ class TraceServer(MCPServer):
             if not isinstance(kind, str) or kind not in episodic_mod.EVENT_TYPES:
                 choices = ", ".join(sorted(episodic_mod.EVENT_TYPES))
                 raise ToolError(f"Choose an event type from {choices}.")
-        return await super().call_tool(name, arguments, context)
+        result = await super().call_tool(name, arguments, context)
+        if (name == "search_context" and isinstance(result, CallToolResult) and not result.is_error
+                and result.structured_content == {"result": []}):
+            message = search_fallback.NO_MATCH + ". No TRACE evidence supports an answer."
+            return result.model_copy(update={
+                "structured_content": {"result": [], "status": "no_relevant_memory", "message": message},
+                "content": [TextContent(type="text", text=message)],
+            })
+        return result
 
 
 server = TraceServer("trace-reference-memory")
@@ -140,9 +151,10 @@ def _connect(*, refresh: bool = True) -> sqlite3.Connection:
 
 @server.tool(annotations=LOCAL_READ)
 @_user_errors
-def lookup_code(query: str = "", symbols: list[str] | None = None, semantic: bool = False,
-                scope: Literal["code", "tests", "all"] = "code") -> str:
-    """Get bounded excerpts and resolved calls. Set query for discovery or symbols for exact lookup."""
+def lookup_code(query: str = "", symbols: list[str] | None = None, semantic: bool | None = None,
+                scope: Literal["code", "tests", "all"] = "code", mode: Mode | None = None,
+                file: str | None = None) -> str:
+    """Get code and resolved calls. Symbols are exact. Discovery routes automatically unless mode is set."""
     from memory import lookup
 
     root = _project_root()
@@ -150,7 +162,8 @@ def lookup_code(query: str = "", symbols: list[str] | None = None, semantic: boo
         raise ToolError("No project is configured for code lookup.")
     with closing(_connect()) as conn:
         conn.execute("BEGIN")
-        return lookup.lookup(conn, root.resolve(), query=query, symbols=symbols or (), semantic=semantic, scope=scope)
+        return lookup.lookup(conn, root.resolve(), query=query, symbols=symbols or (), semantic=semantic,
+                             mode=mode, scope=scope, file=file)
 
 
 @server.tool(annotations=LOCAL_READ)
@@ -335,10 +348,13 @@ def get_evidence(reference: str, task_id: str | None = None, offset: int = 0) ->
 
 @server.tool(annotations=LOCAL_READ)
 @_user_errors
-def search_context(query: str, limit: int = 10, semantic: bool = False) -> list[dict]:
-    """Search project findings and conversations. semantic=True adds indexed local finding matches."""
+def search_context(query: str, limit: int = 10, semantic: bool | None = None,
+                   mode: Mode | None = None, file: str | None = None) -> list[dict]:
+    """Search project findings and conversations. Set file to restrict results to linked findings."""
+    root = _project_root()
     with closing(_connect(refresh=False)) as conn:
-        return session_context_mod.search_context(conn, query, limit, semantic=semantic)
+        return session_context_mod.search_context(conn, query, limit, semantic=semantic, mode=mode,
+                                                  file=file, project_root=root.resolve() if root else None)
 
 
 @server.tool(annotations=LOCAL_READ)

@@ -7,7 +7,6 @@ fixed identity and dates, so no local fixture and no remote clone is touched.
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -663,7 +662,7 @@ def test_test_patch_failure_is_its_own_reason(tmp_path: Path):
 
 def test_missing_test_patch_is_not_success():
     """`has_test_patch` must be recorded so absence is never treated as success."""
-    from corpus import swebench_source, validate
+    from corpus import validate
 
     # Empty bodies must not be silently accepted as applied.
     assert validate._apply_patch(Path("."), "") is True  # no-op is fine

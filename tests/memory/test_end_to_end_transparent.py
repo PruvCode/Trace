@@ -16,14 +16,11 @@ from contextlib import closing
 from memory.opencode_service import default_opencode_db_path  # noqa: E402
 import time
 import sqlite3
-import tempfile
 from pathlib import Path
 
 import pytest
 
 from memory.opencode_transparent import create_opencode_transparent_adapter
-from memory import store as store_mod
-from memory import transcript as transcript_mod
 from trace_memory import project as project_mod
 from tests.memory.test_441_environment import (
     _rmtree_with_retry,

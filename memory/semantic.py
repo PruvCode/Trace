@@ -217,24 +217,27 @@ def rebuild(conn, project):
     }
 
 
-def _rank(conn, query, kind, scope="all"):
-    if lookup.EXACT_QUERY.search(query) or len(re.findall(r"\w+", query)) < 2:
+def _rank(conn, query, kind, scope="all", *, file=None):
+    if len(re.findall(r"\w+", query)) < 2:
         return [], "lexical (exact lookup)"
     if not _table_exists(conn):
         return [], "lexical (semantic index unavailable)"
-    spec, _ = _spec(kind)
+    spec, folder = _spec(kind)
+    if not folder:
+        return [], "lexical (local model unavailable)"
     if kind == "code":
         sql = lookup.CODE_ROWS + (
             " JOIN semantic_vectors v ON v.key=n.id AND v.stamp=f.source_hash "
             f"WHERE v.kind='code' AND v.model=? AND n.line IS NOT NULL AND {lookup.discovery_filter(query, scope)}"
         )
-        parameters = (spec.version,)
+        sql += " AND (? IS NULL OR n.path=?)"
+        parameters = (spec.version, file, file)
     else:
         sql = _EVENT_ROWS.replace(
             "FROM events e", "FROM events e JOIN semantic_vectors v ON v.key=CAST(e.id AS TEXT) AND v.stamp=e.timestamp"
         )
-        sql += " AND v.kind='event' AND v.model=?"
-        parameters = (_scope(conn), spec.version)
+        sql += " AND v.kind='event' AND v.model=? AND (? IS NULL OR replace(e.file, char(92), '/')=?)"
+        parameters = (_scope(conn), spec.version, file, file)
     sql = sql.replace("SELECT ", "SELECT v.vector AS embedding, ", 1)
     rows = conn.execute(sql, parameters).fetchall()
     if not rows:
@@ -254,15 +257,21 @@ def _rank(conn, query, kind, scope="all"):
         ((float(score), row) for score, row in zip(scores, valid, strict=True) if score >= MIN_SIMILARITY[kind]),
         key=lambda item: (-item[0], str(item[1]["id"])),
     )
-    return [row for _, row in ranked[:12]], "hybrid"
+    return [row for _, row in ranked[:12]], "hybrid" if ranked else "lexical (no close semantic matches)"
 
 
-def rank_code(conn, query, lexical, scope):
-    semantic, mode = _rank(conn, query, "code", scope)
-    return lookup.fuse((lexical, 0.4), (semantic, 0.6)), mode
+def rank_code(conn, query, lexical, scope, *, file=None, vector_only=False):
+    semantic, mode = _rank(conn, query, "code", scope, file=file)
+    if semantic and vector_only:
+        return semantic, "semantic"
+    # Give each ranker equal weight so a confident keyword hit can compete
+    # with a result found by vector similarity alone.
+    return lookup.fuse((lexical, 0.5), (semantic, 0.5)), mode
 
 
-def rank_events(conn, query, event_ids):
-    semantic, mode = _rank(conn, query, "event")
+def rank_events(conn, query, event_ids, *, file=None, vector_only=False):
+    semantic, mode = _rank(conn, query, "event", file=file)
+    if semantic and vector_only:
+        return [row["id"] for row in semantic], "semantic"
     ranked = lookup.fuse(([{"id": event_id} for event_id in event_ids], 0.35), (semantic, 0.65)) if semantic else []
     return [row["id"] for row in ranked], mode

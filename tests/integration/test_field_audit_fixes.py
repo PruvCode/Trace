@@ -178,7 +178,7 @@ def test_recall_variants_upgrade_indexes_and_rank_findings_above_echoes(tmp_path
         first = json.loads(capsys.readouterr().out.splitlines()[0])
         assert first["kind"] == "event" and first["id"] == expected
     assert cli.main(["context", "How do I position a purple CSS grid?", "--project", str(tmp_path)]) == 0
-    assert capsys.readouterr().out == "no relevant context found\n"
+    assert capsys.readouterr().out == "No relevant memory found\n"
 
     async def mcp(client):
         for phrase, expected in cases.items():

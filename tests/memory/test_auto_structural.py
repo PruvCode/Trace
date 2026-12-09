@@ -14,9 +14,6 @@ Black-box tests for:
 11. Non-Git repository: fallback behaves safely
 """
 
-import tempfile
-import shutil
-from pathlib import Path
 import subprocess
 
 import pytest

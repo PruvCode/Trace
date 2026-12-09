@@ -51,10 +51,33 @@ Session N records findings → Session N+1 retrieves them. See
 - **Agent layer** — Codex, Claude Code, Antigravity, OpenCode, and local stdio MCP clients.
 - **TRACE memory layer** — structural, episodic, Git, and transcript services over one interface.
 - **Local storage** — one SQLite + FTS5 database per project (`.agent-memory/memory.db`). Agents can send retrieved records to their configured provider.
-- **Compact code lookup** — retrieve a source excerpt, resolved call sites, and related decision IDs in one call. [Offline semantic search setup](docs/local-code-search.md).
+- **Compact code lookup** — exact names resolve against the code graph. Discovery ranks local keywords and can add optional vectors. Results include a bounded source excerpt, resolved calls, and related decision IDs.
+- **Memory search** — explicit CLI and MCP searches try SQLite FTS5, project query variants, and optional MiniLM after a miss. Empty searches report `No relevant memory found`.
 - **Automatic host integrations** — supported hooks or a host plugin capture new activity and can supply bounded prior-session context to later requests.
 - **MCP explicit-query path** — project memory and evidence tools over stdio.
 - **Benchmark/research subsystem** — isolated baseline-vs-memory runs with mechanical evaluation ([interactive diagram](docs/architecture/trace-architecture.html), [memory flow](docs/architecture/trace-memory-flow.html), [benchmark flow](docs/architecture/trace-benchmark-flow.html)).
+
+See the [current retrieval architecture](docs/architecture/retrieval.md) for
+the command, MCP, and startup recall paths.
+
+### Search locally
+
+```sh
+trace lookup refresh_token
+trace lookup --file src/auth.py "where do we renew a session?"
+trace context "when do workers give up?"
+```
+
+SQLite search works from a basic install. Use `--exact` or `--lexical` to
+choose a specific search mode. Set query aliases in
+`.trace/memory-fallback.toml` and install and index a local model only if you need
+meaning-based search. See the [search setup](docs/local-code-search.md).
+
+The current **8.9/10 internal engineering rating** reflects the local
+search and integration checks. In the paired memory evaluation, configured
+variants raised correct top-five results from 8/18 to 12/18. Unlisted
+paraphrase recall held at 6/12 and one of five off-topic questions still
+returned a result. See the [evaluation and its limits](research/search-routing.md#project-query-fallback-evaluation).
 
 ## Installation
 

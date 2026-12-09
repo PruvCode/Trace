@@ -1,11 +1,9 @@
 """Tests for OpenCode transparent capture adapter."""
 
 import pytest
-import time
 from pathlib import Path
 
 from memory import store as store_mod
-from memory import transcript as transcript_mod
 from memory import opencode_transparent as opencode_transparent_mod
 from trace_memory import project as project_mod
 
