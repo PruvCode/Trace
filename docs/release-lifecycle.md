@@ -8,12 +8,12 @@ environment's Python path. See the [preview changelog](../CHANGELOG.md).
 For the cross-platform installer and multi-agent lifecycle, follow
 [TRACE for coding agents](universal-agents.md). The steps below cover
 legacy OpenCode setup. Review the
-[rule approval model](../README.md#project-rules-approved-engineering-notes)
+[rule approval model](reference.md#project-rules-approved-engineering-notes)
 before making executable checks a CI requirement.
 
 ## Install and verify
 
-If you have a reviewed Windows x64 bundle, use the [one-command installer](../README.md#windows-x64-preview-bundle).
+If you have a reviewed Windows x64 bundle, use the [one-command installer](../packaging/windows/START-HERE.txt).
 It installs into a versioned directory under `%LOCALAPPDATA%\TRACE`. After an
 upgrade, rerun project setup from the new version to refresh the Python path
 in OpenCode. Earlier installations remain available while projects reference them.
@@ -53,7 +53,7 @@ Run `trace teardown opencode` before uninstalling the Python package. Teardown s
 
 Reset waits for the capture locks and leaves memory in place if capture cannot stop. It disables OpenCode injection and its managed MCP server until setup. It pauses enrolled native hosts until an explicit `trace service start --agent HOST`, even after `trace init`. To test a rollback, create an empty project and initialize it with the version you plan to restore. Place a copy of the pre-upgrade snapshot at `.agent-memory/memory.db` in that disposable project while TRACE and OpenCode are closed. Open the copy with the earlier version and verify its memory. Keep the upgraded database and the backup separate. Copying a live SQLite database file by itself can omit committed WAL data.
 
-For CLI and MCP use, follow the supported versions in the [compatibility matrix](../README.md#compatibility-matrix). For benchmark evidence, see the [Phase 5 comparison protocol](../research/phase5/COMPARISON.md).
+For CLI and MCP use, follow the supported versions in the [compatibility matrix](universal-agents.md#compatibility-matrix). For benchmark evidence, see the [Phase 5 comparison protocol](../research/phase5/COMPARISON.md).
 
 ## Reproduce the native compatibility check
 

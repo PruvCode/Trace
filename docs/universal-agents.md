@@ -35,7 +35,7 @@ Trace checkout, build the wheel with `python -m build` or install with
 | Codex | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply when supplied. | `.codex/hooks.json` and `.codex/config.toml`. Windows CLI 0.163.0 verified with a loopback provider. Trust the project, review the hooks in `/hooks` or desktop settings, and restart. [Hooks](https://learn.chatgpt.com/docs/hooks) · [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | Claude Code | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply. | `.claude/settings.local.json` and `.mcp.json`. Windows CLI 2.1.295 verified with a loopback provider. Approve the project and its MCP server through Claude Code. [Hooks](https://code.claude.com/docs/en/hooks) · [MCP](https://code.claude.com/docs/en/mcp) |
 | Google Antigravity | `PreInvocation` captures user prompts and can supply ephemeral context. Repeated prompt text in one conversation is captured once. Use a local project with one mounted workspace path. | `.agents/hooks.json` and `.agents/mcp_config.json`. See the Windows App and native CLI results below. [Hooks](https://antigravity.google/docs/hooks) · [MCP](https://antigravity.google/docs/mcp) |
-| OpenCode 1.x and 2.x | Existing read-only capture monitor and native model-context plugin. | `opencode.json` and TRACE's local plugin. Native 2.2.5 coverage includes managed service, capture, injection, MCP evidence, and teardown. See [OpenCode compatibility](../README.md#compatibility-matrix) for earlier native verification. [Plugin configuration](https://opencode.ai/docs/plugins/) · [V2 hook migration](https://opencode.ai/v2/docs/build/plugins/migrate-v1/) |
+| OpenCode 1.x and 2.x | Existing read-only capture monitor and native model-context plugin. | `opencode.json` and TRACE's local plugin. Native 2.2.5 coverage includes managed service, capture, injection, MCP evidence, and teardown. See [OpenCode compatibility](#compatibility-matrix) for earlier native verification. [Plugin configuration](https://opencode.ai/docs/plugins/) · [V2 hook migration](https://opencode.ai/v2/docs/build/plugins/migrate-v1/) |
 | Other local MCP clients | Search and record through explicit tool calls. | Run `trace init` and `trace mcp`. Copy the executable and argument list to the client's stdio settings. No automatic hooks are registered. |
 
 ### Antigravity verification
@@ -68,7 +68,7 @@ sessions can displace older material. For a specific record, use a focused
 query with `search_events`, `search_context`, or the CLI.
 
 Executable engineering rules use the separate
-[Git approval model](../README.md#project-rules-approved-engineering-notes).
+[Git approval model](reference.md#project-rules-approved-engineering-notes).
 Review the source and apply repository controls before using a rule as a
 required check.
 
@@ -147,3 +147,35 @@ The synthetic native checks run against a loopback provider with disposable
 settings and generated prompts. CI runs the test suite and tests an installed
 wheel on Windows, macOS, and Linux. The workflow uploads its tested wheel
 as a build artifact for each platform.
+
+## Compatibility matrix
+
+The [post-merge CI run] at `1a2ad3d` passed the suite and installed-wheel
+checks with native clients on Ubuntu, macOS, and Windows. Ubuntu and macOS
+each passed 762 tests, and Windows passed 763. Each run reported one
+pre-existing expected failure.
+
+The historical OpenCode checks used native Windows binaries and a scripted
+local provider. The [audit candidate CI] exercised installed wheels with
+pinned local clients on three operating systems. The signed-in Antigravity
+check used a separate Windows desktop session. These checks measure
+integration behavior. Coding effectiveness is measured separately.
+
+[audit candidate CI]: https://github.com/PruvCode/Trace/actions/runs/45384510737
+[post-merge CI run]: https://github.com/PruvCode/Trace/actions/runs/47320582450
+
+| Surface | Verification |
+|---|---|
+| OpenCode 1.18.32 | Native capture, user-channel injection, model-facing MCP tools and teardown verified |
+| OpenCode 2.1.4 and 2.2.5 with `--standalone` | Native capture, user-channel injection, five-tool MCP connection and teardown verified. The provider’s tool list omitted TRACE’s named evidence tool in the checked requests |
+| OpenCode 2.1.4 and 2.2.5 managed service | Native capture, injection, evidence retrieval through the model-facing MCP tool, and immediate teardown verified in isolated profiles |
+| Antigravity App 2.34.0 on Windows | Signed-in native prompt capture, tool-free context delivery in a fresh conversation, and explicit MCP recording and search verified |
+| Antigravity native CLI 1.5.9 on Windows | Synthetic prompt capture and workspace MCP registration verified |
+| Other OpenCode versions | Unverified |
+| Other MCP clients | Explicit TRACE tools verified over stdio. Individual clients may require configuration |
+| Windows, Linux and macOS, Python 3.11 | Post-merge CI passed the suite, installed wheel and pinned local-client checks on each OS |
+| Structural indexing | Python, JavaScript, TypeScript, Apps Script and Astro script sections |
+
+Use managed mode on the tested OpenCode 2.x versions when the agent needs model-facing evidence tools. On 2.x TRACE records user and assistant text and supports opt-in selected pytest outcomes. Run OpenCode once
+before `trace setup`, so setup can see which version's layout your database uses. OpenCode 1.x installs its
+plugin SDK the first time a user configures a plugin: about 60 MB and two minutes, once per user.
