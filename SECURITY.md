@@ -57,7 +57,7 @@ to arrange a private channel.
   verify repository protection or the approver's identity. Pin a reviewed
   base commit in trusted CI. Executable checks run with their subprocess's
   permissions and are not a security sandbox. See the
-  [rule approval model](README.md#project-rules-approved-engineering-notes).
+  [rule approval model](docs/reference.md#project-rules-approved-engineering-notes).
 - The general benchmark runner executes task code. Review task definitions
   before using it. The Phase 5 research comparison grades its synthetic
   edits separately in a restricted WASI environment.
