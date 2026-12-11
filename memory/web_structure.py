@@ -161,6 +161,19 @@ def _export_names(statement):
                     yield _text(item.child_by_field_name("alias")) or name, name
 
 
+def _default_function(value):
+    while value is not None:
+        if value.type in ("arrow_function", "function_expression", "generator_function"):
+            return value
+        if value.type == "parenthesized_expression":
+            value = next((child for child in value.named_children if child.type != "comment"), None)
+        elif value.type == "binary_expression" and _text(value.child_by_field_name("operator")) == "&&":
+            value = value.child_by_field_name("right")
+        else:
+            break
+    return None
+
+
 def _statement_bindings(tree, result: WebFile, offset: int, first_column: int):
     imports = {}
     type_imports = {}
@@ -201,8 +214,16 @@ def _statement_bindings(tree, result: WebFile, offset: int, first_column: int):
         elif statement.type == "export_statement":
             pending.extend(_export_names(statement))
             value = statement.child_by_field_name("value")
-            if value is not None and value.type == "identifier" and any(c.type == "default" for c in statement.children):
-                pending.append(("default", _text(value)))
+            if value is not None and any(c.type == "default" for c in statement.children):
+                if value.type == "identifier":
+                    pending.append(("default", _text(value)))
+                elif (function := _default_function(value)) is not None:
+                    name = _text(function.child_by_field_name("name")) or "default"
+                    start = _position(statement.start_point, offset, first_column)
+                    end = _position(statement.end_point, offset, first_column)
+                    result.symbols.append((name, "function", start[0]))
+                    result.definitions.append(Definition(name, "function", *start, *end))
+                    result.exports.setdefault("default", []).append((name, start[0]))
     for public, name in pending:
         if name in top_level:
             result.exports.setdefault(public, []).extend((name, row) for row in top_level[name])

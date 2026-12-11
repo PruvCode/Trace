@@ -191,6 +191,43 @@ def test_indexed_code_discovery_is_available_without_an_embedding_model(repo, ca
         assert not semantic._table_exists(conn)
 
 
+def test_guarded_default_export_surfaces_the_helpers_called_in_the_query(tmp_path):
+    files = {
+        "fetch.js": """import composeSignals from './signals.js';
+import {trackStream} from './stream.js';
+import {makeError} from './errors.js';
+const supported = typeof fetch === 'function';
+export default supported && /* feature check */ (async (config) => {
+  const deadline = composeSignals(config.abortSignal, config.timeout);
+  const response = await fetch(config.url);
+  if (!response.ok) throw makeError(response.status);
+  return trackStream(response.body, deadline);
+});
+""",
+        "http.js": "export function merge(config) { /* cancellation errors and abort */ return config; }\n",
+        "signals.js": (
+            "const composeSignals = (source, timeout) => {\n"
+            "  /* Merge cancellation with the timeout and abort signal. */\n"
+            "  return source;\n"
+            "};\nexport default composeSignals;\n"
+        ),
+        "stream.js": "export function trackStream(stream, signal) { return stream; }\n",
+        "errors.js": "export function makeError(status) { return new Error(status); }\n",
+        "client.js": "import sent from './fetch.js';\nexport function send(config) { return sent(config); }\n",
+    }
+    for name, source in files.items():
+        (tmp_path / name).write_text(source, encoding="utf-8")
+    project.init_project(tmp_path)
+    query = "How does the fetch adapter merge cancellation and timeouts and finish response streams after abort?"
+    result = cards(project.lookup_code(tmp_path, query, mode="lexical"))
+    assert result[0]["symbol"] == "default"
+    assert [row["file"] for row in result] == ["fetch.js", "signals.js", "stream.js"]
+    scoped = cards(project.lookup_code(tmp_path, query, file="fetch.js"))
+    assert {row["file"] for row in scoped} == {"fetch.js"}
+    exact = cards(project.lookup_code(tmp_path, symbols=["send"]))
+    assert exact[0]["callees"] == [["default", "fetch.js", 5, 2]]
+
+
 def test_semantic_asset_loads_only_the_verified_private_copy(tmp_path):
     models, staged = tmp_path / "models", tmp_path / "staging"
     models.mkdir()
