@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from pathlib import PurePosixPath
 import re
 
 from memory import entity_history, episodic, redact, search_routing, source_files, store
@@ -196,6 +197,47 @@ def _location(node):
     return {"symbol": node["name"], "id": node["id"], "file": node["path"], "lines": [node["line"], node["end_line"]]}
 
 
+def _named_file(node, terms):
+    stem = search_routing.terms(PurePosixPath(node["path"]).stem)
+    return bool(stem and stem <= terms)
+
+
+def _related_locations(conn, project, nodes, terms, scope, sources):
+    anchor = nodes[0]
+    anchor_lines = sources.get(anchor["path"])
+    if not anchor_lines or not _named_file(anchor, terms):
+        return []
+    words = {form for word in terms for form in store._word_forms(word)}
+    order = {row["id"]: index for index, row in enumerate(nodes[:8])}
+    peers = conn.execute(
+        "WITH RECURSIVE owned(id) AS ("
+        "VALUES (?) UNION ALL SELECT n.id FROM graph_nodes n JOIN owned o ON n.parent_id=o.id"
+        ") SELECT n.*, f.source_hash AS stamp, e.line AS call_line FROM owned o "
+        "JOIN graph_edges e ON e.source_id=o.id AND e.kind='CALLS' "
+        "JOIN graph_nodes n ON n.id=e.target_id JOIN structural_fragments f ON f.file=n.path "
+        f"WHERE n.path<>? AND e.line BETWEEN 1 AND ? AND {SCOPE_FILTERS[scope]} "
+        "AND n.kind IN ('function','method') ORDER BY e.line,n.path,n.id LIMIT 32",
+        (anchor["id"], anchor["path"], len(anchor_lines)),
+    )
+    ranked, peer_terms = [], {}
+    for peer in peers:
+        key = peer["id"]
+        if key not in peer_terms:
+            code, _ = source_excerpt(project, peer, peer["stamp"], limit=1100, sources=sources)
+            peer_terms[key] = search_routing.terms(code or "") & words
+        # Evidence at the call site separates relevant helpers from generic callees.
+        site = search_routing.terms(redact.redact_text(anchor_lines[peer["call_line"] - 1])) & words
+        score = len(peer_terms[key]) + 2 * len(site)
+        if score >= 2 or key in order:
+            ranked.append((-score, order.get(key, len(order)), peer))
+    locations = {}
+    for _, _, peer in sorted(ranked, key=lambda item: item[:2]):
+        locations.setdefault(peer["path"], peer)
+        if len(locations) == 2:
+            break
+    return list(locations.values())
+
+
 def _card(conn, project, node, code_chars, retired, sources):
     card = _location(node)
     source_hash = conn.execute("SELECT source_hash FROM structural_fragments WHERE file=?", (node["path"],)).fetchone()
@@ -311,8 +353,20 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
                 nodes, used = discover(conn, parsed, scope, mode)
                 lines.append(f"Search mode: {used}.")
                 if nodes:
+                    discovery = mode != "semantic" and not parsed.literal and not parsed.file
+                    terms = search_routing.terms(parsed.text) if discovery else set()
+                    if terms:
+                        defaults = [
+                            node for node in nodes
+                            if node["name"] == "default" and node["language"] != "python" and _named_file(node, terms)
+                        ]
+                        if len(defaults) == 1:
+                            nodes = defaults + [node for node in nodes if node["id"] != defaults[0]["id"]]
                     cards.append(_card(conn, project, nodes[0], 1100, retired, sources))
-                    cards.extend(_location(node) for node in nodes[1:3])
+                    related = _related_locations(conn, project, nodes, terms, scope, sources) if terms else []
+                    related_ids = {node["id"] for node in related}
+                    alternatives = [node for node in nodes[1:] if node["id"] not in related_ids]
+                    cards.extend(_location(node) for node in (related + alternatives)[:2])
                 else:
                     cards.append({"status": "not_found"})
     for card in cards:
