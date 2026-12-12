@@ -43,6 +43,26 @@ tool permissions equal across configurations. Remove visible tests from the
 agent workspace and grade on an isolated copy. Report failed exits separately
 from failing patches. Planned rows cannot count as completed runs.
 
+## Held-out natural-language questions
+
+Ask a reviewer to write questions before seeing the retrieval results.
+Freeze the expected source file and line for each question. Use the same
+JSON structure as the other inputs, with only `discover` rows in `code`.
+Include absent features in `negative`. Keep the corpus outside the projects
+being indexed. Supply earlier question sets when replaying it.
+
+```sh
+python -m research.audit.replay unseen.json snapshots unseen-results.json \
+  --held-out-from first.json --held-out-from second.json
+```
+
+This rejects repeats after case, punctuation and whitespace normalization,
+exact selectors, and negative rows for repositories outside the evaluation.
+The output includes a SHA-256 digest of the held-out corpus. Use the same
+digest when comparing lexical and automatic search. The check cannot
+establish authorship or detect every reworded question. Keep developer-written
+regression checks separate from independent evaluation results.
+
 ## Proposed score out of ten
 
 Each metric is a fraction in [0, 1]. The weights below are points. This is an

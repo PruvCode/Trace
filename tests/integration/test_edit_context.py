@@ -21,6 +21,7 @@ def repo(tmp_path):
         "test_demo.py": "from invoice import calculate\ndef sample():\n    return calculate(5)\n",
         "other.py": "def preview(amount):\n    return amount\n",
         "policy.py": "SESSION_TTL_SECONDS = 1800\n",
+        "aging.py": "from jobs import JOB_TTL_SECONDS\ndef valid_session(age): return age < JOB_TTL_SECONDS\n",
         "jobs.py": "JOB_TTL_SECONDS = 300\n",
     }.items():
         (tmp_path / name).write_text(content)
@@ -74,9 +75,17 @@ def test_edit_stale_neighbor_never_suggested(repo):
 
 
 def test_edit_without_a_seed_and_identifier_paraphrase(repo):
-    for query in ("", "session_lifetime"):
+    for query in ("", "session_lifetime", "sessionLifetime"):
         result = cards(project.lookup_code(repo, query, edit_task="Increase session lifetime", mode="lexical"))
         assert result[0]["symbol"] == "SESSION_TTL_SECONDS"
+
+
+def test_file_names_in_edit_instructions_and_explicit_scope(repo):
+    result = cards(project.lookup_code(repo, edit_task="Coordinate jobs.py and views.py"))
+    assert {"jobs.py", "views.py"} <= {r["file"] for r in result}
+    restricted = cards(project.lookup_code(repo, "invoice.py", edit_task="Adjust jobs.py and invoice.py"))
+    assert {r["file"] for r in restricted} == {"invoice.py"}
+    assert "related" not in restricted[0]
 
 
 def test_separate_unlinked_contract_files(repo):

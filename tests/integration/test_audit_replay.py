@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from research.audit.replay import rating, score
@@ -100,7 +102,7 @@ def test_multi_file_matrix_cannot_mix_file_budgets_or_invent_changes():
         verify(plan, [rows[0] | dict(files={"missing.py": "hash"}), *rows[1:]])
 
 
-@pytest.mark.skipif(__import__("sys").platform != "darwin", reason="uses local macOS sandbox grader")
+@pytest.mark.skipif(sys.platform != "darwin", reason="uses local macOS sandbox grader")
 def test_coordinated_edits_through_isolated_grader(tmp_path):
     from types import SimpleNamespace
 
@@ -131,3 +133,15 @@ def test_coordinated_edits_through_isolated_grader(tmp_path):
         args = SimpleNamespace(base=tmp_path, max_files=2)
         result, = local_agent.run_batch(args, generate, [row], control, number)
         assert result["passed"] and result["stop"] and set(result["files"]) == set(paths)
+
+
+def test_held_out_discovery_excludes_reused_questions_and_exact_queries():
+    from research.audit.replay import holdout
+
+    row = dict(repo="demo", query="Where is the tax calculated?", kind="discover", file="tax.py", line=1)
+    corpus = {"code": [row]}
+    assert len(holdout(corpus, [{"code": []}])) == 64
+    with pytest.raises(ValueError, match="Reused question"):
+        holdout(corpus, [{"negative": [row | dict(query="WHERE is the tax   calculated!")]}])
+    with pytest.raises(ValueError, match="discovery questions"):
+        holdout({"code": [row | dict(kind="exact")]}, [])

@@ -81,17 +81,21 @@ def _seeds(conn, query, symbols, task, scope, file, mode):
 def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
     """Compare a bounded set of definitions and their immediate neighbors by file."""
     ids, file = _seeds(conn, query, symbols, task, scope, file, mode)
-    if query and search_routing.parse(query, file).literal:
+    if query and "::" not in query and search_routing.parse(query, file).literal:
         mode = "exact"
     groups = lookup._concepts(task, limit=64)
+    filenames = set(re.findall(r"[\w./-]+\.\w+", task))
     # Distinct symbols named in the task can be coupled by a data contract
     # even when neither directly calls the other.
     if not symbols and mode != "exact" and "::" not in query:
         names = dict.fromkeys(re.findall(r"\b(?:[a-zA-Z]\w*_\w+|[a-z]+[A-Z]\w+)\b", task))
         for name in list(names)[:4]:
             ids.extend(row["id"] for row in exact_nodes(conn, name, file, limit=4))
+        for path in sorted(filenames)[:4]:
+            ids.extend(row[0] for row in conn.execute(
+                "SELECT id FROM graph_nodes WHERE path=? AND line IS NOT NULL ORDER BY line,id LIMIT 4", (path,)
+            ))
     requested = set(re.findall(r"\b\w+\b", task))
-    filenames = set(re.findall(r"[\w./-]+\.\w+", task))
     task_terms = search_routing.terms(task)
     ranked = {}
     seeds = []
@@ -133,7 +137,7 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
             ranked[path] = (score, card, node)
         return True
 
-    for key in dict.fromkeys(ids):
+    for key in list(dict.fromkeys(ids))[:32]:
         node = conn.execute(
             f"{lookup.CODE_ROWS} WHERE n.id=? AND {lookup.SCOPE_FILTERS[scope]} "
             "AND (? IS NULL OR n.path=?)", (key, file, file),

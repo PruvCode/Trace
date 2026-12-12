@@ -21,6 +21,38 @@ To select a specific declaration, use `trace lookup --symbol src/main.ts::run`.
 For impact, use `trace graph --impact src/main.ts::run`. Inspect circular
 imports with `trace graph --cycles`.
 
+## Finding where to make a change
+
+```sh
+trace lookup --symbol calculate
+trace lookup calculate --edit "Fix the caller that renders the preview"
+trace lookup --edit "Increase session lifetime"
+```
+
+A single definition can include a `related` section with a caller and a
+dependency. Each includes its definition and the source line where the
+relationship occurs. For example, when an import renames a function, the
+call site shows the alias that appears in the file. TRACE follows resolved
+graph edges and checks the file contents against the index before quoting
+them. Missing links can mean a dynamic call could not be resolved.
+
+Use `--edit` to describe the intended change, or pass `edit_task` to MCP
+`lookup_code`. This only suggests files. You can provide the task alone, a
+query plus a task, or exact symbols plus a task. For questions in everyday
+language, run `trace lookup-index .` after changing source files.
+
+TRACE compares the matching definitions with nearby callers and dependencies.
+Files and identifiers named in the task can also connect two sides of a
+contract. Results show up to four files, one example per file, and reasons
+for each choice. The first result reports `suggested` or `ambiguous` for a tie.
+A missing match returns `not_found`. The ranking is a heuristic. Verify the
+proposed location before editing, especially when several files share a policy.
+
+Use `--file` to restrict the whole edit lookup. Use `--symbol path::name`
+to choose a starting definition while allowing callers in other files.
+The default edit scope excludes tests. Use `--scope all` to include them.
+The response has a 4,200-character limit and can omit additional connections.
+
 ## Search modes
 
 See the [retrieval architecture](architecture/retrieval.md) for the
@@ -58,6 +90,14 @@ words count once, so repeating synonyms cannot supply multiple pieces of
 evidence. This route uses SQLite, respects file and test filters and needs no
 new model. It also works alongside optional automatic and hybrid search.
 Exact symbols, explicit literal queries and vector-only ranking skip this route.
+
+For short questions, TRACE also looks for pairs of ideas in a single
+indexed excerpt. For example, “Where are we saving configuration?” can
+find a call to `persist_config` inside a helper named `flush`. The words
+“save” and “persist” count as one idea. The second idea is “configuration”.
+This check uses the existing local keyword index. For detailed descriptions
+of 32 words or more, automatic search can try local vectors first. When
+the model or index is unavailable, it falls back to keyword search.
 
 Search also indexes up to 480 characters of nearby `//` or `/* ... */` comments
 directly above non-Python functions and methods. Comments go through the same
