@@ -79,7 +79,9 @@ def records(conn, project, ids):
     for row in sorted(rows, key=lambda item: -item["id"]):
         payload = json.loads(row["payload"])
         links = references.get(row["id"], [])
-        states = []
+        from memory.freshness import check
+        snapshot = check(conn, project, row["id"], row["file"])
+        states = [] if not snapshot else ["stale" if snapshot[0] in ("deleted", "moved") else snapshot[0]]
         for link in links:
             if link["type"] == "git":
                 key = (link["commit"], link["path"])

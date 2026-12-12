@@ -339,6 +339,9 @@ def test_routed_memory_preserves_file_scope_lifecycle_and_evidence(repo, fake_en
     assert [row["id"] for row in direct] == [current]
     modified = (repo / "lib.ts").stat().st_mtime + 60
     os.utime(repo / "lib.ts", (modified, modified))
+    assert "freshness" not in project.get_recent_context(repo, query)[0]
+    with (repo / "lib.ts").open("a") as source:
+        source.write("\n// update\n")
     assert "changed after this was recorded" in project.get_recent_context(repo, query)[0]["freshness"]
     n_calls = len(fake_encoder.queries)
     dialogue.recall(project.db_path(repo), "fresh", "When should workers halt?")

@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from memory import captured_outcomes
+from memory import captured_outcomes, freshness as snapshots
 from memory import episodic as episodic_mod
 from memory import evidence as evidence_mod
 from memory import redact as redact_mod
@@ -257,7 +257,8 @@ def search_context(
     candidates = []
     for order, event in enumerate(events):
         try:
-            stale = _staleness(project_root, event.file, event.timestamp)
+            snapshot = snapshots.check(conn, project_root, event.id, event.file)
+            stale = snapshot[1] if snapshot else _staleness(project_root, event.file, event.timestamp)
         except (OSError, RuntimeError):
             stale = None
         record = {
@@ -437,7 +438,8 @@ def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None,
                 labels.append("hypothesis, unverified")
             elif status == "verified":
                 labels.append("verified")
-            stale = _staleness(project_root, row[3], row[4])
+            snapshot = snapshots.check(conn, project_root, row[0], row[3])
+            stale = snapshot[1] if snapshot else _staleness(project_root, row[3], row[4])
             if stale:
                 labels.append(stale)
             text, _ = _truncate(redact_mod.redact_text(text), MAX_ITEM_CHARS)
@@ -566,7 +568,10 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
             states.append(checked.get((event.commit, event.file), "unknown"))
         else:
             try:
-                if _staleness(project, event.file, event.timestamp):
+                snapshot = snapshots.check(conn, project, event.id, event.file)
+                if snapshot:
+                    states.append("stale" if snapshot[0] in ("deleted", "moved") else snapshot[0])
+                elif _staleness(project, event.file, event.timestamp):
                     states.append("stale")
             except (OSError, RuntimeError, ValueError):
                 pass
