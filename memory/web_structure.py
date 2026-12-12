@@ -359,6 +359,13 @@ def extract(source: bytes, suffix: str) -> Fragment:
     for section, offset, first_column, dialect in _sections(source, suffix):
         parser = Parser(_language(dialect))
         tree = parser.parse(section)
+        # Flow-annotated JavaScript shares generic function syntax with TSX.
+        if dialect == "js" and tree.root_node.has_error and re.search(rb"@flow\b", section[:2048]):
+            alternate = Parser(_language("tsx")).parse(section)
+            if sum(n.is_error or n.is_missing for n in _walk(alternate.root_node)) < sum(
+                n.is_error or n.is_missing for n in _walk(tree.root_node)
+            ):
+                tree = alternate
         root = tree.root_node
         imports, type_imports, local = _statement_bindings(root, result, offset, first_column)
         shadowed: Counter[str] = Counter()

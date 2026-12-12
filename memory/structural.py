@@ -171,7 +171,7 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
 
 
 INDEX_VERSION = "trace-entity-graph-4"
-PARSER_VERSION = 8
+PARSER_VERSION = 9
 CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES, *polyglot.LANGUAGES)
 
 

@@ -58,3 +58,11 @@ def test_docs_cannot_shadow_code(tmp_path):
     assert project.find_definitions(tmp_path, "about.md::Result")[0]["file"] == "about.md"
     assert '"file":"entry.py"' in project.lookup_code(tmp_path, "Result")
     assert '"file":"about.md"' in project.lookup_code(tmp_path, "about.md::Result")
+
+
+def test_flow_generic_function(tmp_path):
+    (tmp_path / "types.js").write_text(
+        "// @flow\nexport function wrap<T>(input: T): Array<T> { return [input]; }\n"
+    )
+    project.init_project(tmp_path)
+    assert project.find_definitions(tmp_path, "types.js::wrap")[0]["line"] == 2

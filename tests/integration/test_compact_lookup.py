@@ -450,3 +450,12 @@ def test_incremental_vectors_reuse_and_remove_deleted_terms(repo, fake_encoder, 
     with closing(store.connect(project.db_path(repo))) as conn:
         assert not conn.execute("SELECT 1 FROM code_lookup_documents d LEFT JOIN graph_nodes g ON g.id=d.node WHERE g.id IS NULL").fetchone()
         assert not conn.execute("SELECT 1 FROM semantic_vectors v LEFT JOIN graph_nodes g ON g.id=v.key WHERE v.kind='code' AND g.id IS NULL").fetchone()
+
+
+def test_weak_overlap_question_needs_support(repo):
+    with closing(store.connect(project.db_path(repo))) as conn:
+        lookup.rebuild_terms(conn, repo)
+        result = lookup.lookup(conn, repo, query="Where do we execute daily payroll transfers?")
+        assert cards(result)[0]["status"] == "not_found"
+        result = lookup.lookup(conn, repo, query="Where do we execute the abort job when closing?")
+        assert cards(result)[0]["file"] == "lib.ts"

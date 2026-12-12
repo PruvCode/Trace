@@ -21,7 +21,7 @@ _TEST_PATH = """(
     instr('/' || lower(n.path) || '/', '/tests/') > 0 OR
     instr('/' || lower(n.path) || '/', '/__tests__/') > 0 OR
     lower(n.path) GLOB '*/test_*.py' OR lower(n.path) GLOB 'test_*.py' OR
-    lower(n.path) GLOB '*_test.py' OR lower(n.path) GLOB '*.test.*' OR lower(n.path) GLOB '*.spec.*'
+    lower(n.path) GLOB '*_test.go' OR lower(n.path) GLOB '*_test.py' OR lower(n.path) GLOB '*.test.*' OR lower(n.path) GLOB '*.spec.*'
 )"""
 SCOPE_FILTERS = {"code": "NOT " + _TEST_PATH, "tests": _TEST_PATH, "all": "1"}
 _DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|ttl|hour|second|threshold)s?\b", re.I)
@@ -167,12 +167,18 @@ def _anchors(text):
 def _supported(conn, text, scope, file):
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts'").fetchone():
         return True
-    for word in _anchors(text):
+    required = [store.fts_query(word) for word in _anchors(text)]
+    # A lone common word is weak evidence for a multi-topic question.
+    terms = sorted(search_routing.terms(text) - _CODE_STOP)
+    if text.rstrip().endswith("?") and 4 <= len(terms) <= 8 and not search_routing.related_terms(text):
+        words = [store.fts_query(term) for term in terms]
+        required.append(" OR ".join(f"({a} AND {b})" for i, a in enumerate(words) for b in words[:i]))
+    for match in required:
         if not conn.execute(
             "SELECT 1 FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
             "JOIN graph_nodes n ON n.id=d.node JOIN structural_fragments f ON f.file=n.path AND f.source_hash=d.stamp "
             f"WHERE code_lookup_fts MATCH ? AND {SCOPE_FILTERS[scope]} AND (? IS NULL OR n.path=?) LIMIT 1",
-            (store.fts_query(word), file, file),
+            (match, file, file),
         ).fetchone():
             return False
     return True
@@ -304,7 +310,7 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
     """Rank already-scoped code candidates using the selected retrieval path."""
     literal = query.literal
     if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file):
-        return [], "lexical (missing named term)"
+        return [], "lexical (insufficient evidence)"
     body = [] if literal else body_nodes(conn, query.text, scope, query.file)
     metadata = lexical_nodes(conn, query.text, 8, scope, query.file, literal=literal)
     expanded = [] if literal else search_routing.related_terms(query.text)
