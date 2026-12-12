@@ -33,8 +33,10 @@ _EXECUTABLE = (
 
 def discovery_filter(query, scope):
     scope_filter = SCOPE_FILTERS[scope]
-    if re.search(r"\b(readme|markdown|documentation|docs|adr|guide)\b", query, re.I):
+    if re.search(r"\b(readme|markdown|docs|adr|guide)\b", query, re.I):
         return f"{scope_filter} AND n.kind='heading'"
+    if re.search(r"\bdocumentation\b", query, re.I):
+        return f"{scope_filter} AND (n.kind='heading' OR ({_EXECUTABLE}))"
     if _DECLARATION_QUERY.search(query) or re.search(r"\b(sql|tables?|views?|structs?)\b", query, re.I):
         return f"{scope_filter} AND n.kind!='heading'"
     return f"{scope_filter} AND {_EXECUTABLE}"
@@ -164,13 +166,69 @@ def _anchors(text):
             and w.lower() not in store._QUERY_STOP and "-" + w not in text and w + "-" not in text]
 
 
-def _supported(conn, text, scope, file):
+# Keep programming vocabulary separate from memory search. A group counts as
+# one concept even if a declaration mentions several forms of it.
+_CODE_CONCEPTS = (
+    "dictionary dictionaries dict map mapping", "nested recursive recursively deep",
+    "merge merged combine update", "fallback default", "cap max maximum limit",
+    "min minimum", "content body payload", "valid validate check verify",
+    "upload uploaded", "save store persist write", "allocation allocate alloc malloc",
+    "resize reallocate realloc", "sep separator slash slashes backslash",
+    "normalize normalise canonicalize", "decrease reduce forget remove",
+    "auth authentication", "initialize initialise init", "configuration config",
+    "directory dir folder", "length len size", "compare equality equal",
+    "serialize encode marshal", "deserialize decode unmarshal",
+)
+_ALIASES = {word: frozenset(group.split()) for group in _CODE_CONCEPTS for word in group.split()}
+
+
+def _concepts(text):
+    terms = search_routing.terms(text) - _CODE_STOP
+    groups = []
+    for term in sorted(terms)[:16]:
+        base = term[:-1] if len(term) > 4 and term.endswith("s") and not term.endswith(("ss", "us")) else term
+        aliases = _ALIASES.get(term) or _ALIASES.get(base) or {term, base}
+        if not any(group & aliases for group in groups):
+            groups.append(aliases)
+    for size in re.findall(r"\b(8|16|32|64|128)[ -]?bits?\b", text, re.I):
+        groups.append({size})
+    return groups
+
+
+def _name_matches(conn, text, scope, file, groups):
+    if len(groups) < 2 or not conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts'"
+    ).fetchone():
+        return []
+    # Prefix lookup also finds identifiers carrying a width or version suffix.
+    words = sorted({word for group in groups for word in group if len(word) >= 3})
+    if not words:
+        return []
+    match = "name : (" + " OR ".join(store.fts_query(w) + "*" for w in words) + ")"
+    rows = conn.execute(
+        "SELECT n.* FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
+        "JOIN graph_nodes n ON n.id=d.node JOIN structural_fragments f ON f.file=n.path AND f.source_hash=d.stamp "
+        f"WHERE code_lookup_fts MATCH ? AND {discovery_filter(text, scope)} AND (? IS NULL OR n.path=?) "
+        "ORDER BY bm25(code_lookup_fts),n.path,n.line,n.id LIMIT 48",
+        (match, file, file),
+    )
+    ranked = []
+    for row in rows:
+        parts = {part for term in search_routing.terms(row["name"]) for part in re.findall(r"[^\d]+|\d+", term)}
+        matched = sum(bool(group & parts) for group in groups)
+        if matched >= 2 and matched * 3 >= len(groups):
+            ranked.append((matched, row))
+    return [row for _, row in sorted(ranked, key=lambda item: -item[0])][:8]
+
+
+def _supported(conn, text, scope, file, strong=False):
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts'").fetchone():
         return True
     required = [store.fts_query(word) for word in _anchors(text)]
     # A lone common word is weak evidence for a multi-topic question.
     terms = sorted(search_routing.terms(text) - _CODE_STOP)
-    if text.rstrip().endswith("?") and 4 <= len(terms) <= 8 and not search_routing.related_terms(text):
+    max_terms = 8 if text.rstrip().endswith("?") else 5
+    if not strong and 4 <= len(terms) <= max_terms and not search_routing.related_terms(text):
         words = [store.fts_query(term) for term in terms]
         required.append(" OR ".join(f"({a} AND {b})" for i, a in enumerate(words) for b in words[:i]))
     for match in required:
@@ -309,13 +367,16 @@ def _card(conn, project, node, code_chars, retired, sources):
 def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode):
     """Rank already-scoped code candidates using the selected retrieval path."""
     literal = query.literal
-    if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file):
+    names = [] if literal or mode == "semantic" else _name_matches(
+        conn, query.text, scope, query.file, _concepts(query.text)
+    )
+    if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file, bool(names)):
         return [], "lexical (insufficient evidence)"
     body = [] if literal else body_nodes(conn, query.text, scope, query.file)
     metadata = lexical_nodes(conn, query.text, 8, scope, query.file, literal=literal)
     expanded = [] if literal else search_routing.related_terms(query.text)
     related = body_nodes(conn, " ".join(expanded), scope, query.file) if expanded else []
-    lexical = fuse((body, 0.65), (metadata, 0.35), (related, 0.45))
+    lexical = fuse((body, 0.65), (metadata, 0.35), (related, 0.45), (names, 0.85))
     if not literal and not query.file and scope == "code":
         lexical.sort(key=lambda n: bool({"example", "examples", "demo", "demos"} & set(PurePosixPath(n["path"]).parts)))
         if expanded:
@@ -331,7 +392,10 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
         return lexical, "lexical (literal query)" if literal else "lexical"
     from memory.semantic import rank_code
 
-    return rank_code(conn, query.text, lexical, scope, file=query.file, vector_only=mode == "semantic")
+    ranked, used = rank_code(conn, query.text, lexical, scope, file=query.file, vector_only=mode == "semantic")
+    if names and used == "hybrid":
+        ranked = fuse((ranked, 1), (names, 0.25))
+    return ranked, used
 
 
 def _file_cards(conn, path):

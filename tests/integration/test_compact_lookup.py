@@ -459,3 +459,43 @@ def test_weak_overlap_question_needs_support(repo):
         assert cards(result)[0]["status"] == "not_found"
         result = lookup.lookup(conn, repo, query="Where do we execute the abort job when closing?")
         assert cards(result)[0]["file"] == "lib.ts"
+
+
+def test_name_concepts_find_aliases_without_granting_unsupported_brands(repo):
+    (repo / "setup.py").write_text(
+        "def init_config(): return {}\n"
+        "def initialize(): return 'initialize configuration for each project'\n"
+        "def parse32(): return 32\n"
+        "def parse64(): return 64\n"
+    )
+    project.index_lookup(repo)
+    # The literal match in initialize is also relevant. Both should be surfaced.
+    results = cards(project.lookup_code(repo, "How do I initialize project configuration?"))
+    assert {r["symbol"] for r in results[:2]} == {"init_config", "initialize"}
+    # With no literal match the alias path must work independently of the model.
+    (repo / "settings.py").write_text("def init_config(): return {}\n")
+    project.index_lookup(repo)
+    result = cards(project.lookup_code(repo, "initialise configuration", file="settings.py", mode="lexical"))
+    assert result[0]["symbol"] == "init_config"
+    assert cards(project.lookup_code(repo, "parse a 64 bit integer"))[0]["symbol"] == "parse64"
+    assert cards(project.lookup_code(repo, "Where do we initialize Datadog configuration?"))[0]["status"] == "not_found"
+    assert cards(project.lookup_code(repo, "initialize configuration", mode="exact"))[0]["status"] == "not_found"
+
+
+def test_name_candidates_obey_scope_and_file_and_expire(repo):
+    src = repo / "primary.go"
+    content = "package primary\nfunc PersistConfig() {}\n"
+    src.write_text(content)
+    (repo / "primary_test.go").write_text(content)
+    project.index_lookup(repo)
+    query = "store configuration"
+    assert cards(project.lookup_code(repo, query))[0]["file"] == "primary.go"
+    assert cards(project.lookup_code(repo, query, scope="tests"))[0]["file"] == "primary_test.go"
+    assert cards(project.lookup_code(repo, query, file="lib.ts"))[0]["status"] == "not_found"
+    src.write_text("package primary\nfunc start() {}\n")
+    assert cards(project.lookup_code(repo, query))[0]["status"] == "not_found"
+
+
+def test_multiple_synonyms_only_count_as_one_concept():
+    assert len(lookup._concepts("validate verify check")) == 1
+    assert len(lookup._concepts("store config settings")) == 3
