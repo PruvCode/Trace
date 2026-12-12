@@ -168,8 +168,15 @@ def _event_documents(conn):
             yield "event", str(row["id"]), row["timestamp"], redact.redact_text(body)
 
 
+def _code_version(spec):
+    # Code vectors now embed the declaration and source. The first line of
+    # the FTS document contains searchable name and path metadata only.
+    return spec.version + "-source-v2"
+
+
 def rebuild(conn, project):
     """Reuse unchanged vectors and publish the derived index in one transaction."""
+    project = project.resolve()
     version = conn.execute("PRAGMA data_version").fetchone()[0]
     existing = (
         {
@@ -190,7 +197,7 @@ def rebuild(conn, project):
                         "SELECT node,stamp,digest FROM code_lookup_documents"
                     )
                     if (old := existing.get(("code", key))) and old["stamp"] == stamp
-                    and old["digest"] == digest and old["model"] == spec.version and isinstance(old["vector"], bytes)
+                    and old["digest"] == digest and old["model"] == _code_version(spec) and isinstance(old["vector"], bytes)
                     and len(old["vector"]) == spec.dimension * 4}
     code_documents = list(lookup.code_documents(conn, project, reusable=reusable))
     documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
@@ -201,17 +208,18 @@ def rebuild(conn, project):
         spec, _ = _spec(kind)
         old = existing.get((kind, key))
         digest = old["digest"] if body is None else hashlib.sha256(body.encode()).hexdigest()
-        metadata = (kind, key, stamp, digest, spec.version)
+        model_version = _code_version(spec) if kind == "code" else spec.version
+        metadata = (kind, key, stamp, digest, model_version)
         if (
             old
             and old["digest"] == digest
-            and old["model"] == spec.version
+            and old["model"] == model_version
             and isinstance(old["vector"], bytes)
             and len(old["vector"]) == spec.dimension * 4
         ):
             rows.append((*metadata, old["vector"]))
         else:
-            pending[kind].append((metadata, body))
+            pending[kind].append((metadata, body.partition("\n")[2] if kind == "code" else body))
     for kind, changed in pending.items():
         if not changed:
             continue
@@ -274,7 +282,7 @@ def _code_matrix(conn, spec, np):
     token = None
     if database and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='code_vector_snapshot'").fetchone():
         token = conn.execute("SELECT token FROM code_vector_snapshot").fetchone()
-    key = (database, token[0], spec.version) if token else None
+    key = (database, token[0], _code_version(spec)) if token else None
     with _matrix_lock:
         if key and _matrix_cache and _matrix_cache[0] == key:
             return _matrix_cache[1:]
@@ -283,7 +291,7 @@ def _code_matrix(conn, spec, np):
         cursor = conn.execute(
             "SELECT key, vector FROM semantic_vectors WHERE kind='code' AND model=? "
             "AND typeof(vector)='blob' AND length(vector)=? AND length(key)<=128 ORDER BY key LIMIT ?",
-            (spec.version, spec.dimension * 4, MAX_DOCUMENTS),
+            (_code_version(spec), spec.dimension * 4, MAX_DOCUMENTS),
         )
         ids, data = [], bytearray()
         for node, blob in cursor:
@@ -303,7 +311,9 @@ def _code_search(conn, spec, query, scope, file):
         ids, matrix = _code_matrix(conn, spec, np)
         if not ids:
             return [], "lexical (semantic index has no current candidates)"
-        clean = redact.redact_text(query[:512])
+        # The tokenizer applies the verified model's 128-token budget.
+        # Character limits otherwise cut identifiers in the middle.
+        clean = redact.redact_text(query[:search_routing.MAX_CODE_QUERY])
         scores = matrix @ model.encode([spec.query_prefix + clean])[0]
         eligible = np.flatnonzero(np.isfinite(scores) & (scores >= MIN_SIMILARITY["code"]))
         order = eligible[np.argsort(-scores[eligible], kind="stable")]
@@ -321,7 +331,7 @@ def _code_search(conn, spec, query, scope, file):
     rows = []
     for start in range(0, len(order), 64):
         keys = json.dumps([ids[i] for i in order[start:start+64]])
-        rows.extend(conn.execute(sql, (keys, spec.version, file, file, 12-len(rows))))
+        rows.extend(conn.execute(sql, (keys, _code_version(spec), file, file, 12 - len(rows))))
         if len(rows) == 12:
             break
     return rows, "hybrid" if rows else "lexical (no close semantic matches)"

@@ -139,7 +139,7 @@ def code_documents(conn, project, *, reusable=None):
                 doc = _leading_comment(sources[row["path"]], row["line"])
                 if doc:
                     code = f"{doc} {code}"
-            yield row["id"], row["stamp"], name, redact.redact_text(f"{name}. {path}. {code}")
+            yield row["id"], row["stamp"], name, redact.redact_text(f"{name}. {path}.\n{code}")
 
 
 def has_document_digests(conn):
@@ -190,6 +190,7 @@ def publish_terms(conn, documents):
 
 
 def rebuild_terms(conn, project):
+    project = project.resolve()
     version = conn.execute("PRAGMA data_version").fetchone()[0]
     documents = list(code_documents(conn, project))
     with conn:
