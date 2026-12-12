@@ -60,3 +60,65 @@ reproduced from the five category weights alone.
 Use one frozen evaluation protocol and keep all failed runs. If any input is
 absent, `rating` returns no score. Do not substitute synthetic edits for coding
 runs or combine a previous build's agent score with new retrieval results.
+
+## Local live agent comparison on Apple silicon
+
+Use a separate environment with `mlx-lm==0.32.2` and a local copy of
+`mlx-community/Qwen2.5-Coder-3B-Instruct-4bit` at revision
+`3dd939c621c08e5753d5b89f35a2642cd83b98ca`. The worker checks the weights
+against a pinned SHA-256 hash. The main environment needs the MCP Python
+client and the local audit setup for all three tools described below.
+The local runner does not use OpenCode. Run only on the trusted fixtures.
+
+```sh
+mkdir -p results
+python -m research.audit.controls results/controls.json
+python -m research.audit.local_agent "$BASE" results/controls.json "$MLX_PYTHON" "$MODEL_DIR" results/graded.jsonl
+```
+
+Each task gets three sampled queries from the model. Each query is shared
+by the four systems. The native baseline runs a literal case-insensitive
+line search. Other systems receive one MCP call each. The model sees up to
+1,200 characters of results, selects one Python file from the list, reads it
+and generates a replacement with up to 600 tokens. The same notes are given
+to all four systems. This tests one-shot editing, including its failures
+on multi-file tasks. It does not test automatic memory injection.
+Each task uses fresh indexes. Separate model inputs run in a batch, so
+the recorded times cannot rank agent speed. Session IDs are local trial IDs.
+The script resumes at complete 12-row task boundaries, retries setup failures
+before editing and records failed edits. Keep local and hosted runs separate.
+
+## Optional hosted agent comparison
+
+The standalone live runner is intended for the local macOS audit setup.
+It submits synthetic task prompts, past project notes and requested code
+excerpts to the OpenCode provider. Run only with permission for hosted
+sessions and only with trusted fixtures. Normal tests never start these runs.
+Use the checkout's TRACE environment with semantic extras and a pinned
+MiniLM directory in `$BASE/models/minilm`. The external audit setup provides
+`graphify-venv`, `scubiee-venv`, Scubiee's CPU settings in
+`.scubiee_home`, a cached FastEmbed model and the OpenCode executable.
+The command below starts 264 sessions. A partial JSONL file can resume
+from the recorded prefix. Keep the same code, configuration and plan.
+
+```sh
+python -m research.audit.controls controls.json
+python -m research.audit.live "$BASE" controls.json graded.jsonl --workers 6
+```
+
+Each slot gets a new checkout, private home and standalone server. Agent
+workspaces exclude the test directories and Git history. The benchmark asks
+each agent to use its assigned search tool first. Native read, edit, glob
+and grep are available to all four. The runner counts actual calls separately.
+Agents cannot use shell or web tools through this configuration. The grader
+copies existing Python files back into a separate clean checkout. It runs the
+original evaluator with network and write restrictions. The runner records
+hashes, outcomes and call metadata, excluding private reasoning and tool bodies.
+
+`balanced.json` pairs one new exact request with one description for each of
+21 targets. It includes 21 absent features. Use the same snapshot revisions
+as above. Use `python -m research.audit.score_live RESULTS` on the extracted
+audit evidence folder containing the matrix and the component inputs. The
+scorer checks the trial order, duplicates, model consistency, grading evidence
+and denominators before calculating a rating. A completed tool call proves
+the tool responded. It does not demonstrate that the model used the answer.
