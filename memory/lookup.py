@@ -5,6 +5,7 @@ import json
 from pathlib import PurePosixPath
 import re
 
+from memory.entity_graph import exact_nodes
 from memory import entity_history, episodic, redact, search_routing, source_files, store
 
 MAX_TARGETS = 4
@@ -32,25 +33,6 @@ _EXECUTABLE = (
 def discovery_filter(query, scope):
     scope_filter = SCOPE_FILTERS[scope]
     return scope_filter if _DECLARATION_QUERY.search(query) else f"{scope_filter} AND {_EXECUTABLE}"
-
-
-def exact_nodes(conn, selector, file=None):
-    selector = selector.strip().replace("\\", "/")
-    path, separator, name = selector.partition("::")
-    if separator:
-        condition = "path=? AND (name=? OR qualified_name=?)"
-        parameters = (path, name, f"{path}.{name}")
-    else:
-        condition = "id=? OR qualified_name=?"
-        parameters = (selector, selector)
-    sql = (
-        "SELECT * FROM graph_nodes WHERE line IS NOT NULL AND ({}) AND (? IS NULL OR path=?) "
-        "ORDER BY path,line,id LIMIT 5"
-    )
-    rows = conn.execute(sql.format(condition), (*parameters, file, file)).fetchall()
-    if rows or separator:
-        return rows
-    return conn.execute(sql.format("name=?"), (selector, file, file)).fetchall()
 
 
 def lexical_nodes(conn, query, limit, scope, file=None, *, literal=False):

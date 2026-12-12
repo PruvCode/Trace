@@ -30,13 +30,7 @@ def _targets(conn, selector: str) -> list[dict]:
         (selector, selector.replace("\\", "/")),
     ).fetchall()
     if not rows:
-        rows = conn.execute(
-            "SELECT * FROM graph_nodes WHERE qualified_name=? OR name=? "
-            "ORDER BY qualified_name != ?, path, line, byte_column, id LIMIT 11",
-            (selector, selector, selector),
-        ).fetchall()
-        if rows and rows[0]["qualified_name"] == selector:
-            rows = [row for row in rows if row["qualified_name"] == selector]
+        rows = entity_graph.exact_nodes(conn, selector, limit=11)
     return [dict(row) for row in rows]
 
 
@@ -103,3 +97,43 @@ def query(conn, selector: str, depth: int = 2, limit: int = 10) -> dict:
             return result
         remaining -= len(rows)
     return result
+
+
+def cycles(conn, limit=10):
+    """Iterative Kosaraju traversal over resolved inter-file imports and re-exports."""
+    limit = store.clamp_limit(limit)
+    forward, reverse = {}, {}
+    for src, dst in conn.execute("""
+        SELECT DISTINCT s.path,t.path FROM graph_edges e
+        JOIN graph_nodes s ON s.id=e.source_id JOIN graph_nodes t ON t.id=e.target_id
+        WHERE e.kind IN ('IMPORTS','RE_EXPORTS') AND s.path<>t.path
+    """):
+        forward.setdefault(src, []).append(dst)
+        reverse.setdefault(dst, []).append(src)
+    seen, order = set(), []
+    for start in forward:
+        stack = [(start, False)]
+        while stack:
+            node, completed = stack.pop()
+            if completed:
+                order.append(node)
+            elif node not in seen:
+                seen.add(node)
+                stack.append((node, True))
+                stack.extend((child, False) for child in forward.get(node, ()))
+    groups = []
+    for start in reversed(order):
+        if start not in seen:
+            continue
+        members, pending = [], [start]
+        while pending:
+            node = pending.pop()
+            if node in seen:
+                seen.remove(node)
+                members.append(node)
+                pending.extend(reverse.get(node, ()))
+        if len(members) > 1:
+            groups.append(sorted(members))
+    groups.sort()
+    return {"groups": [g[:100] for g in groups[:limit]], "total": len(groups),
+            "truncated": len(groups) > limit or any(len(g) > 100 for g in groups[:limit])}

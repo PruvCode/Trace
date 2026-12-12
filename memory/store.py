@@ -553,6 +553,11 @@ def find_definition(conn: sqlite3.Connection, name: str, limit: int = 10) -> lis
         " WHERE name = ? ORDER BY file, line LIMIT ?",
         (name.strip(), clamp_limit(limit)),
     ).fetchall()
+    if not rows and ("::" in name or "." in name or len(name) == 32):
+        from memory.entity_graph import exact_nodes
+
+        return [dict(name=r["name"], kind=r["kind"], file=r["path"], line=r["line"], signature="")
+                for r in exact_nodes(conn, name, limit=clamp_limit(limit))]
     return _rows_to_dicts(rows)
 
 
