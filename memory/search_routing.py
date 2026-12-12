@@ -8,7 +8,14 @@ from memory import store, task_library
 
 Mode = Literal["auto", "exact", "lexical", "semantic", "hybrid"]
 MODES = ("auto", "exact", "lexical", "semantic", "hybrid")
-_LITERAL = re.compile(r"[*:]|\b(?:AND|OR|NOT)\b")
+MAX_CODE_QUERY = 16_384
+# Operators must be standalone. A colon in a heading or an emphasis marker
+# is not an FTS expression. Preserve column selectors and word prefixes.
+_OPERATOR = re.compile(r"(?<!\S)(?:AND|OR|NOT)(?!\S)")
+_SELECTOR = re.compile(r'(?<!\S)(?:symbol|name|body|file|path|type|content|message|text|payload):(?=\S)', re.I)
+_PREFIX = re.compile(r'(?<!\S)[\w.-]+\*(?=\s|$)')
+_PHRASE = re.compile(r'"[^"]+"(?:\s+"[^"]+")*')
+_MARKUP = re.compile(r"(?m)^\s{0,3}(?:#{1,6}|[-+*>])\s+|\*{2,3}|\x60{1,3}")
 _WORDS = re.compile(r"[^\W\d][\w]*")
 _WORD = r"[\w.@+-]+"
 _PATH = rf"{_WORD}(?:[/\\]{_WORD})*\.[a-zA-Z][a-zA-Z0-9]{{0,8}}"
@@ -79,7 +86,7 @@ def parse(query: str, file: str | None = None) -> Query:
         raise ValueError("Use a repository-relative file path.")
     # Explicit FTS operators stay in the text. Use the file argument to
     # scope a Boolean expression to one file.
-    if _LITERAL.search(query):
+    if _OPERATOR.search(query) or _PREFIX.search(query) or _SELECTOR.search(query):
         return Query(query, next(iter(paths), None), True)
 
     def extract(match):
@@ -95,7 +102,10 @@ def parse(query: str, file: str | None = None) -> Query:
     text = " ".join(_PATH_TOKEN.sub(extract, query).split())
     if len(paths) > 1:
         raise ValueError("Search one repository-relative file at a time.")
-    return Query(text, next(iter(paths), None), '"' in text)
+    literal = bool(_PHRASE.fullmatch(text))
+    if not literal:
+        text = " ".join(_MARKUP.sub(" ", text).replace('"', ' ').split())
+    return Query(text, next(iter(paths), None), literal)
 
 
 def terms(text: str) -> set[str]:

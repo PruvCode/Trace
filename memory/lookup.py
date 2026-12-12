@@ -460,8 +460,10 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
     """Use exact resolution first, then rank an open-ended code query."""
     if (query.strip() and symbols) or not (query.strip() or symbols or file):
         raise ValueError("Provide a code query, a file, or one to four symbols.")
-    if len(query) > 512 or len(symbols) > MAX_TARGETS or any(not name.strip() or len(name) > 512 for name in symbols):
-        raise ValueError("Use up to four nonempty symbols or a query up to 512 characters.")
+    if len(query) > search_routing.MAX_CODE_QUERY:
+        raise ValueError(f"Code queries may contain up to {search_routing.MAX_CODE_QUERY} characters.")
+    if len(symbols) > MAX_TARGETS or any(not name.strip() or len(name) > 512 for name in symbols):
+        raise ValueError("Use up to four nonempty symbols of at most 512 characters each.")
     if scope not in SCOPE_FILTERS:
         raise ValueError("Choose code, tests, or all for discovery scope.")
     mode = search_routing.mode_for(mode, semantic)
@@ -506,9 +508,11 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
             cards.append(_card(conn, project, nodes[0], 1100, retired, sources))
         else:
             parsed = search_routing.parse(query, scoped_file)
+            if parsed.literal and len(query) > 512:
+                raise ValueError("Explicit full-text expressions may contain up to 512 characters.")
             if parsed.file and not parsed.text:
                 cards.extend(_file_cards(conn, parsed.file))
-            elif mode == "exact" or "::" in query:
+            elif mode == "exact" or re.fullmatch(r"\S+::\S+", query.strip()):
                 cards.append({"status": "not_found", "target": query})
             else:
                 nodes, used = discover(conn, parsed, scope, mode)
