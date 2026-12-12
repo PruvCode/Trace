@@ -171,7 +171,7 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
 
 
 INDEX_VERSION = "trace-entity-graph-4"
-PARSER_VERSION = 6
+PARSER_VERSION = 7
 CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES)
 
 
@@ -201,7 +201,15 @@ def _parse(path: str, source: bytes, suffix: str) -> Fragment:
     calls = extract_calls(source, path, tree=tree)
     imports = extract_imports(source, path, tree=tree)
     try:
-        exports, observations, reexports, opaque = python_structure.facts(ast.parse(source))
+        parsed = ast.parse(source)
+        exports, observations, reexports, opaque = python_structure.facts(parsed)
+        for statement in parsed.body:
+            if isinstance(statement, (ast.Assign, ast.AnnAssign)):
+                targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+                for target in targets:
+                    if isinstance(target, ast.Name) and target.id.isupper():
+                        symbols.append(Symbol(target.id, "constant", path, target.lineno,
+                                              statement.end_lineno, "", target.col_offset, statement.end_col_offset))
     except (SyntaxError, ValueError, RecursionError):
         exports, observations, reexports, opaque = {}, [], {}, []
     return Fragment(

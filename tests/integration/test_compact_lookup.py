@@ -419,3 +419,12 @@ def test_exported_object_member_and_barrel_locations(tmp_path):
     assert method["callers"] == [["run", "main.mjs", 2]]
     assert cards(project.lookup_code(tmp_path, symbols=["api.mjs"]))[0]["reexports"] == "tools.mjs"
     assert cards(project.lookup_code(tmp_path, file="api.mjs"))[1]["lines"] == [1, 1]
+
+
+def test_missing_product_name_does_not_return_generic_handlers(repo):
+    (repo / "payments.ts").write_text("export function handleWebhook() { return true }\n")
+    project.index_lookup(repo)
+    for name in ("Adyen", "Shopify", "Braintree"):
+        result = cards(project.lookup_code(repo, f"Where is {name} webhook handling implemented?"))
+        assert result == [{"status": "not_found"}]
+    assert cards(project.lookup_code(repo, "handleWebhook"))[0]["file"] == "payments.ts"

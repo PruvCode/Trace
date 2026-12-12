@@ -121,3 +121,25 @@ def should_embed(query: Query, *, strong_lexical: bool = False, lexical_miss: bo
             or len(words) >= 5
         )
     )
+
+
+# General technical vocabulary. Only expand a concept when its cues co-occur.
+_CONCEPT_TERMS = (
+    ({"expiration"}, ("ttl", "expires")),
+    ({"expiry"}, ("ttl", "expires")),
+    ({"dated"}, ("expired", "timestamp")),
+    ({"expiration"}, ("expired", "expire")),
+    ({"authentication", "message"}, ("hmac", "digest")),
+    ({"yes"}, ("confirm", "prompt")),
+    ({"duplicate", "request"}, ("idempotency",)),
+    ({"throttle"}, ("retry", "backoff", "rate", "limit")),
+    ({"circular", "imports"}, ("dependency", "cycle", "decouple")),
+    ({"persist", "disk"}, ("save", "write", "storage")),
+    ({"retry", "delay"}, ("backoff",)),
+    ({"cache", "remove"}, ("evict", "invalidate")),
+)
+
+
+def related_terms(text):
+    words = terms(text)
+    return list(dict.fromkeys(alias for cues, aliases in _CONCEPT_TERMS if cues <= words for alias in aliases))

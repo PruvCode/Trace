@@ -23,7 +23,7 @@ _TEST_PATH = """(
     lower(n.path) GLOB '*_test.py' OR lower(n.path) GLOB '*.test.*' OR lower(n.path) GLOB '*.spec.*'
 )"""
 SCOPE_FILTERS = {"code": "NOT " + _TEST_PATH, "tests": _TEST_PATH, "all": "1"}
-_DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property)s?\b", re.I)
+_DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|ttl|hour|second|threshold)s?\b", re.I)
 _EXECUTABLE = (
     "n.kind IN ('class','function','method') AND NOT EXISTS (SELECT 1 FROM graph_nodes p "
     "WHERE p.id=n.parent_id AND p.kind IN ('function','method'))"
@@ -127,6 +127,30 @@ def rebuild_terms(conn, project):
             raise ValueError("Project memory changed during code indexing. Retry lookup indexing.")
         publish_terms(conn, documents)
     return {"code": len(documents), "limit": MAX_DOCUMENTS}
+
+
+def _anchors(text):
+    # A named technology in a question needs its own evidence. Never require
+    # ordinary sentence-initial capitalization or protocol abbreviations.
+    words = re.findall(r"\b[A-Za-z][A-Za-z0-9]*\b", text)
+    if not words or not any(w.islower() for w in words):
+        return []
+    return [w for w in words[1:] if len(w) >= 4 and w.istitle()
+            and w.lower() not in store._QUERY_STOP and "-" + w not in text and w + "-" not in text]
+
+
+def _supported(conn, text, scope, file):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts'").fetchone():
+        return True
+    for word in _anchors(text):
+        if not conn.execute(
+            "SELECT 1 FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
+            "JOIN graph_nodes n ON n.id=d.node JOIN structural_fragments f ON f.file=n.path AND f.source_hash=d.stamp "
+            f"WHERE code_lookup_fts MATCH ? AND {SCOPE_FILTERS[scope]} AND (? IS NULL OR n.path=?) LIMIT 1",
+            (store.fts_query(word), file, file),
+        ).fetchone():
+            return False
+    return True
 
 
 def body_nodes(conn, query, scope, file=None):
@@ -254,9 +278,19 @@ def _card(conn, project, node, code_chars, retired, sources):
 def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode):
     """Rank already-scoped code candidates using the selected retrieval path."""
     literal = query.literal
+    if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file):
+        return [], "lexical (missing named term)"
     body = [] if literal else body_nodes(conn, query.text, scope, query.file)
     metadata = lexical_nodes(conn, query.text, 8, scope, query.file, literal=literal)
-    lexical = fuse((body, 0.65), (metadata, 0.35))
+    expanded = [] if literal else search_routing.related_terms(query.text)
+    related = body_nodes(conn, " ".join(expanded), scope, query.file) if expanded else []
+    lexical = fuse((body, 0.65), (metadata, 0.35), (related, 0.45))
+    if not literal and not query.file and scope == "code":
+        lexical.sort(key=lambda n: bool({"example", "examples", "demo", "demos"} & set(PurePosixPath(n["path"]).parts)))
+        if expanded:
+            # Favor direct terminology in a declaration over incidental mentions.
+            alternatives = set(expanded)
+            lexical.sort(key=lambda n: not (search_routing.terms(n["name"]) & alternatives))
     embed = not literal and mode in ("hybrid", "semantic")
     if mode == "auto" and not literal:
         wanted = search_routing.terms(query.text) if lexical else set()
