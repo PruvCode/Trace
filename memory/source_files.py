@@ -14,7 +14,8 @@ SKIP_DIRS = frozenset({
 })
 PRIVATE_SUFFIXES = frozenset({".key", ".pem", ".pfx", ".p12", ".sqlite", ".sqlite3", ".db"})
 PRIVATE_NAMES = frozenset({".npmrc", ".pypirc", "credentials.json", "id_rsa", "id_ed25519"})
-MAX_FILE_BYTES = 256_000
+# A single bounded read keeps parser offsets and the verified file hash identical.
+MAX_FILE_BYTES = 1 << 20
 
 
 def _redirected(info: os.stat_result) -> bool:

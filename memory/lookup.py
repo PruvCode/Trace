@@ -25,14 +25,23 @@ _TEST_PATH = """(
 )"""
 SCOPE_FILTERS = {"code": "NOT " + _TEST_PATH, "tests": _TEST_PATH, "all": "1"}
 _DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|ttl|hour|second|threshold)s?\b", re.I)
-_EXECUTABLE = (
-    "n.kind IN ('class','function','method') AND NOT EXISTS (SELECT 1 FROM graph_nodes p "
-    "WHERE p.id=n.parent_id AND p.kind IN ('function','method'))"
-)
+_CALLABLE = "n.kind IN ('function','method')"
+_EXECUTABLE = "n.kind IN ('class','function','method')"
+
+
+def detailed(text):
+    return len(text.split(None, 31)) >= 32
 
 
 def discovery_filter(query, scope):
     scope_filter = SCOPE_FILTERS[scope]
+    # Describing a callable's parameters often mentions types, docs and
+    # options. Do not mistake those words for a request for declarations.
+    if detailed(query):
+        target = re.search(r"\b(function|method|routine|callable|class|interface|struct|enum|table|view|constant|heading)\b",
+                           query, re.I)
+        if not target or target[1].lower() in {"function", "method", "routine", "callable"}:
+            return f"{scope_filter} AND {_CALLABLE}"
     if re.search(r"\b(readme|markdown|docs|adr|guide)\b", query, re.I):
         return f"{scope_filter} AND n.kind='heading'"
     if re.search(r"\bdocumentation\b", query, re.I):
