@@ -407,3 +407,15 @@ def test_memory_fallback_reports_a_miss_and_distinguishes_invalid_config(repo, c
     fallback.write_text('invalid config', encoding="utf-8")
     assert cli.main(["context", query, "--project", str(repo)]) == 2
     assert "Could not read .trace/memory-fallback.toml" in capsys.readouterr().err
+
+
+def test_exported_object_member_and_barrel_locations(tmp_path):
+    (tmp_path / "tools.mjs").write_text("export default {\n  convert: x => x + 1\n};\n")
+    (tmp_path / "api.mjs").write_text("export { default as tools } from './tools.mjs';\n")
+    (tmp_path / "main.mjs").write_text("import {tools} from './api.mjs';\nexport const run = x => tools.convert(x);")
+    project.init_project(tmp_path)
+    method = cards(project.lookup_code(tmp_path, symbols=["tools.mjs::convert"]))[0]
+    assert method["lines"] == [2, 2]
+    assert method["callers"] == [["run", "main.mjs", 2]]
+    assert cards(project.lookup_code(tmp_path, symbols=["api.mjs"]))[0]["reexports"] == "tools.mjs"
+    assert cards(project.lookup_code(tmp_path, file="api.mjs"))[1]["lines"] == [1, 1]

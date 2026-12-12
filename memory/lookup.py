@@ -275,12 +275,20 @@ def _file_cards(conn, path):
         return [{"status": "not_found", "target": path}]
     rows = conn.execute(
         "SELECT n.* FROM graph_nodes n JOIN graph_nodes p ON n.parent_id=p.id "
-        "WHERE p.kind='module' AND n.path=? ORDER BY n.line,n.id LIMIT 3",
+        "WHERE p.kind='module' AND n.path=? ORDER BY n.name!='default',n.line,n.id LIMIT 3",
         (path,),
     ).fetchall()
+    forwarded = [
+        {"file": path, "lines": [line, line], "reexports": target}
+        for line, target in conn.execute(
+            "SELECT DISTINCT e.line,n.path FROM graph_edges e JOIN graph_nodes n ON n.id=e.target_id "
+            "WHERE e.kind='RE_EXPORTS' AND e.path=? AND e.line IS NOT NULL ORDER BY e.line,n.path LIMIT 3",
+            (path,),
+        )
+    ]
     return [
         {"file": path, "status": "file", "indexed": file["language"] is not None},
-        *(_location(node) for node in rows),
+        *([_location(node) for node in rows] + forwarded)[:3],
     ]
 
 
@@ -301,6 +309,13 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
     if symbols:
         requested = [(selector, exact_nodes(conn, selector, scoped_file)) for selector in dict.fromkeys(symbols)]
         for selector, rows in requested:
+            if not rows and "::" not in selector:
+                path = selector.strip().replace("\\", "/").removeprefix("./")
+                if not scoped_file or path == scoped_file:
+                    summary = _file_cards(conn, path)
+                    if summary[0]["status"] == "file":
+                        cards.extend(summary[1:] or summary)
+                        continue
             if len(rows) == 1:
                 cards.append(_card(conn, project, rows[0], 1100 // len(requested), retired, sources))
             else:
