@@ -35,6 +35,8 @@ flowchart TD
 | CLI and MCP entry points | [cli.py](../../trace_memory/cli.py), [project.py](../../trace_memory/project.py), [mcp_server.py](../../memory/mcp_server.py) |
 | Interpret paths, modes, and literal search syntax | [search_routing.py](../../memory/search_routing.py) |
 | Create and refresh the structural index | [structural.py](../../memory/structural.py), [entity_graph.py](../../memory/entity_graph.py), [code_graph.py](../../memory/code_graph.py) |
+| Extract additional languages and trace dependencies | [polyglot.py](../../memory/polyglot.py), [change_impact.py](../../memory/change_impact.py) |
+| Check saved file and symbol snapshots | [freshness.py](../../memory/freshness.py) |
 | Rank code and verify excerpts against current source | [lookup.py](../../memory/lookup.py) |
 | Rank explicit memory results and assemble startup context | [session_context.py](../../memory/session_context.py), [dialogue.py](../../memory/dialogue.py) |
 | Validate and read project query variants | [search_fallback.py](../../memory/search_fallback.py) |

@@ -295,7 +295,10 @@ Impact results are formatted for people in a terminal and emitted as JSON
 when piped. Use `--format text` or `--format json` to choose explicitly.
 
 Coding agents can call the same query with the `find_change_impact` MCP tool.
-Targets can be repository-relative files, exact symbol names, or graph IDs.
+Targets can be repository-relative files, exact symbol names, `path::name`, or graph IDs.
+Use `trace graph --cycles` or MCP `find_import_cycles` for groups of files
+that can reach each other via imports and re-exports. Groups are capped at
+100 paths each. A group lists members in alphabetical order.
 For an ambiguous name, retry with a returned ID. Results are bounded and
 include a `truncated` flag. Python `test_*.py` and `*_test.py` files and
 JavaScript/TypeScript `*.test.*`, `*.spec.*`, and `__tests__/` files are marked
@@ -384,6 +387,10 @@ The graph follows Python package re-exports, lexically scoped imports and
 same-class method calls. JavaScript and TypeScript also link constructor calls,
 class-qualified static method calls and calls through a directly constructed
 local receiver when TRACE can resolve its class and method.
+Go, Rust, Java, C, C++ and SQL contribute declarations. Markdown adds
+section headings. Additional links include unqualified local calls, Rust
+module files, local quoted includes and unique SQL table references.
+Coverage varies with the language and dialect. Macros are not expanded.
 Unsupported files remain in the inventory. Call resolution is conservative,
 especially for runtime dispatch, custom aliases and ambiguous bindings.
 

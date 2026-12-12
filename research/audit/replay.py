@@ -13,12 +13,16 @@ from trace_memory.project import init_project
 
 def distinct(rows):
     seen = {}
+    result = []
     for row in rows:
         key = row["repo"], " ".join(row["query"].split())
         expected = row["file"], row["line"]
-        if seen.setdefault(key, expected) != expected:
+        if key not in seen:
+            seen[key] = expected
+            result.append(row)
+        elif seen[key] != expected:
             raise ValueError(f"Conflicting labels for {key}")
-    return list({(r["repo"], " ".join(r["query"].split())): r for r in reversed(rows)}.values())[::-1]
+    return result
 
 
 def score(rows):
@@ -41,7 +45,7 @@ def rating(*, patches, clean, checks, first, top3, rejection, impact, cycles, re
                  .5 * languages + .5 * performance, 3)
 
 
-def run(corpus, fixtures, vectors=False):
+def run(corpus, fixtures, vectors=False, allow_unindexed=False):
     result = dict(code=[], impact=[], negative=[], index={})
     with TemporaryDirectory() as directory:
         for name in sorted({x["repo"] for x in corpus["code"]}):
@@ -56,7 +60,7 @@ def run(corpus, fixtures, vectors=False):
             init_project(root)
             with closing(store.connect(root / ".agent-memory/memory.db")) as conn:
                 stats = (semantic.rebuild if vectors else lookup.rebuild_terms)(conn, root)
-                if not stats["code"]:
+                if not stats["code"] and not allow_unindexed:
                     raise RuntimeError(f"Missing code index for {name}")
                 result["index"][name] = {**stats, "seconds": perf_counter() - start}
                 conn.execute("BEGIN")
@@ -97,9 +101,10 @@ if __name__ == "__main__":
     parser.add_argument("cases", type=Path)
     parser.add_argument("fixtures", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--allow-unindexed", action="store_true", help="count unsupported repositories as misses")
     parser.add_argument("--vectors", action="store_true")
     args = parser.parse_args()
-    result = run(json.loads(args.cases.read_text()), args.fixtures, args.vectors)
+    result = run(json.loads(args.cases.read_text()), args.fixtures, args.vectors, args.allow_unindexed)
     args.output.write_text(json.dumps(result, indent=2))
     print(result["score"], sum(x["passed"] for x in result["impact"]),
           sum(x["clean_reject"] for x in result["negative"]))
