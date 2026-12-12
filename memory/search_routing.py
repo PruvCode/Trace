@@ -86,7 +86,8 @@ def parse(query: str, file: str | None = None) -> Query:
         raise ValueError("Use a repository-relative file path.")
     # Explicit FTS operators stay in the text. Use the file argument to
     # scope a Boolean expression to one file.
-    if _OPERATOR.search(query) or _PREFIX.search(query) or _SELECTOR.search(query):
+    formatted = bool(_MARKUP.search(query) or re.search(r"(?m)^\s*\w+[ \t]*:\s", query))
+    if not formatted and (_OPERATOR.search(query) or _PREFIX.search(query) or _SELECTOR.search(query)):
         return Query(query, next(iter(paths), None), True)
 
     def extract(match):
@@ -105,6 +106,8 @@ def parse(query: str, file: str | None = None) -> Query:
     literal = bool(_PHRASE.fullmatch(text))
     if not literal:
         text = " ".join(_MARKUP.sub(" ", text).replace('"', ' ').split())
+        if formatted:
+            text = _OPERATOR.sub(lambda match: match[0].lower(), text)
     return Query(text, next(iter(paths), None), literal)
 
 

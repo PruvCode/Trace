@@ -276,7 +276,7 @@ def _supported(conn, text, scope, file, strong=False):
     # A lone common word is weak evidence for a multi-topic question.
     terms = sorted(search_routing.terms(text) - _CODE_STOP)
     max_terms = 8 if text.rstrip().endswith("?") else 5
-    if not strong and 4 <= len(terms) <= max_terms and not search_routing.related_terms(text):
+    if not strong and not detailed(text) and 4 <= len(terms) <= max_terms and not search_routing.related_terms(text):
         words = [store.fts_query(term) for term in terms]
         required.append(" OR ".join(f"({a} AND {b})" for i, a in enumerate(words) for b in words[:i]))
     for match in required:
@@ -298,7 +298,11 @@ def body_nodes(conn, query, scope, file=None):
         for word in _WORD.findall(query)
         if len(word) > 2 and word.casefold() not in store._QUERY_STOP | _CODE_STOP
     )
-    match = " OR ".join(store.fts_query(word) for word in list(terms)[:16])
+    words = list(terms)
+    if len(words) > 16 and detailed(query):
+        # Reserve lexical capacity for constraints after a long introduction.
+        words = words[:12] + words[-4:]
+    match = " OR ".join(store.fts_query(word) for word in words[:16])
     if not match:
         return []
     return conn.execute(
@@ -415,10 +419,23 @@ def _card(conn, project, node, code_chars, retired, sources):
 def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode):
     """Rank already-scoped code candidates using the selected retrieval path."""
     literal = query.literal
+    # A long description dilutes keyword overlap. Use dense ranking first,
+    # keeping the explicit hybrid route and lexical fallback available.
+    fallback = None
+    semantic_hits = []
+    if not literal and (mode == "semantic" or (mode == "auto" and detailed(query.text))):
+        from memory.semantic import rank_code
+
+        if _anchors(query.text) and not _supported(conn, query.text, scope, query.file, strong=True):
+            return [], "lexical (insufficient evidence)"
+        ranked, fallback = rank_code(conn, query.text, [], scope, file=query.file, vector_only=True)
+        if ranked and (mode == "semantic" or len(ranked) >= 3):
+            return ranked, "semantic"
+        semantic_hits = ranked
     names = [] if literal or mode == "semantic" else _name_matches(
         conn, query.text, scope, query.file, _concepts(query.text)
     )
-    if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file, bool(names)):
+    if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file, bool(names or semantic_hits)):
         return [], "lexical (insufficient evidence)"
     body = [] if literal else body_nodes(conn, query.text, scope, query.file)
     metadata = lexical_nodes(conn, query.text, 8, scope, query.file, literal=literal)
@@ -431,7 +448,11 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
             # Favor direct terminology in a declaration over incidental mentions.
             alternatives = set(expanded)
             lexical.sort(key=lambda n: not (search_routing.terms(n["name"]) & alternatives))
-    embed = not literal and mode in ("hybrid", "semantic")
+    if semantic_hits:
+        return fuse((semantic_hits, 0.65), (lexical, 0.35)), "hybrid"
+    if fallback:
+        return lexical, fallback
+    embed = not literal and mode == "hybrid"
     if mode == "auto" and not literal:
         wanted = search_routing.terms(query.text) if lexical else set()
         strong = bool(wanted and wanted <= search_routing.terms(lexical[0]["name"]))
@@ -526,12 +547,12 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
             if parsed.file and not parsed.text:
                 cards.extend(_file_cards(conn, parsed.file))
             elif mode == "exact" or re.fullmatch(r"\S+::\S+", query.strip()):
-                cards.append({"status": "not_found", "target": query})
+                cards.append({"status": "not_found", "target": query[:512]})
             else:
                 nodes, used = discover(conn, parsed, scope, mode)
                 lines.append(f"Search mode: {used}.")
                 if nodes:
-                    discovery = mode != "semantic" and not parsed.literal and not parsed.file
+                    discovery = used != "semantic" and mode != "semantic" and not parsed.literal and not parsed.file
                     terms = search_routing.terms(parsed.text) if discovery else set()
                     if terms:
                         defaults = [
