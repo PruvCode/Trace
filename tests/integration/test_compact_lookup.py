@@ -438,3 +438,15 @@ def test_recall_explains_replacement_and_rejects_unrelated_acronyms(repo, fake_e
     hit = project.get_recent_context(repo, "When should workers halt?")[0]
     assert (hit["id"], hit["supersedes"], hit["status"]) == (current, old, "observed")
     assert not project.get_recent_context(repo, "When should SAML workers halt?", mode="semantic")
+
+
+def test_incremental_vectors_reuse_and_remove_deleted_terms(repo, fake_encoder, monkeypatch):
+    project.index_semantics(repo)
+    fake_encoder.queries.clear()
+    monkeypatch.setattr(semantic, "_model", lambda kind: pytest.fail("loaded on an unchanged rebuild"))
+    assert project.index_semantics(repo)["embedded"] == 0
+    (repo / "lib.ts").unlink()
+    assert project.index_semantics(repo)["embedded"] == 0
+    with closing(store.connect(project.db_path(repo))) as conn:
+        assert not conn.execute("SELECT 1 FROM code_lookup_documents d LEFT JOIN graph_nodes g ON g.id=d.node WHERE g.id IS NULL").fetchone()
+        assert not conn.execute("SELECT 1 FROM semantic_vectors v LEFT JOIN graph_nodes g ON g.id=v.key WHERE v.kind='code' AND g.id IS NULL").fetchone()

@@ -86,7 +86,14 @@ class LocalModel:
         self.np = np
         self.spec = spec
         options = ort.SessionOptions()
-        options.intra_op_num_threads = 1
+        try:
+            threads = int(os.environ.get("TRACE_EMBED_THREADS", "4"))
+        except ValueError as exc:
+            raise ValueError("TRACE_EMBED_THREADS must be an integer from 1 to 8") from exc
+        if not 1 <= threads <= 8:
+            raise ValueError("TRACE_EMBED_THREADS must be an integer from 1 to 8")
+        options.intra_op_num_threads = min(os.cpu_count() or 1, threads)
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         options.inter_op_num_threads = 1
         with TemporaryDirectory(prefix="trace-model-") as directory:
             staged = Path(directory)
@@ -162,27 +169,35 @@ def _event_documents(conn):
 
 def rebuild(conn, project):
     """Reuse unchanged vectors and publish the derived index in one transaction."""
-    models = {kind: _model(kind) for kind in ("event", "code")}
     version = conn.execute("PRAGMA data_version").fetchone()[0]
-    code_documents = list(lookup.code_documents(conn, project))
-    documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
-    documents.extend(_event_documents(conn))
     existing = (
         {
             (row["kind"], row["key"]): dict(row)
             for row in conn.execute(
-                "SELECT kind,key,digest,model,vector FROM semantic_vectors",
+                "SELECT kind,key,stamp,digest,model,vector FROM semantic_vectors",
             )
         }
         if _table_exists(conn)
         else {}
     )
+    reusable = set()
+    if existing and conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts' AND sql LIKE '%contentless_delete=1%'"
+    ).fetchone():
+        spec, _ = _spec("code")
+        reusable = {(key, stamp) for key, stamp in conn.execute("SELECT node,stamp FROM code_lookup_documents")
+                    if (old := existing.get(("code", key))) and old["stamp"] == stamp
+                    and old["model"] == spec.version and isinstance(old["vector"], bytes)
+                    and len(old["vector"]) == spec.dimension * 4}
+    code_documents = list(lookup.code_documents(conn, project, reusable=reusable))
+    documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
+    documents.extend(_event_documents(conn))
     rows = []
     pending = {"code": [], "event": []}
     for kind, key, stamp, body in documents:
         spec, _ = _spec(kind)
-        digest = hashlib.sha256(body.encode()).hexdigest()
         old = existing.get((kind, key))
+        digest = old["digest"] if body is None else hashlib.sha256(body.encode()).hexdigest()
         metadata = (kind, key, stamp, digest, spec.version)
         if (
             old
@@ -195,9 +210,16 @@ def rebuild(conn, project):
         else:
             pending[kind].append((metadata, body))
     for kind, changed in pending.items():
+        if not changed:
+            continue
+        model = _model(kind)
+        # Similar-length sequences waste less padding. Keep event order stable
+        # because dynamic quantization can change the ranking of small batches.
+        if kind == "code":
+            changed.sort(key=lambda item: len(item[1]))
         for start in range(0, len(changed), 32):
             batch = changed[start : start + 32]
-            vectors = models[kind].encode([body for _, body in batch])
+            vectors = model.encode([body for _, body in batch])
             for (metadata, _), vector in zip(batch, vectors, strict=True):
                 rows.append((*metadata, vector.tobytes()))
     with conn:
@@ -210,8 +232,14 @@ def rebuild(conn, project):
                 model TEXT NOT NULL, vector BLOB NOT NULL, PRIMARY KEY(kind,key)
             )
         """)
-        conn.execute("DELETE FROM semantic_vectors")
-        conn.executemany("INSERT INTO semantic_vectors VALUES (?,?,?,?,?,?)", rows)
+        remaining = {(row[0], row[1]) for row in rows}
+        conn.executemany("DELETE FROM semantic_vectors WHERE kind=? AND key=?", existing.keys() - remaining)
+        conn.executemany("""
+            INSERT INTO semantic_vectors VALUES (?,?,?,?,?,?)
+            ON CONFLICT(kind,key) DO UPDATE SET stamp=excluded.stamp, digest=excluded.digest,
+                model=excluded.model, vector=excluded.vector
+            WHERE stamp<>excluded.stamp OR digest<>excluded.digest OR model<>excluded.model OR vector<>excluded.vector
+        """, rows)
         lookup.publish_terms(conn, code_documents)
     return {
         "code": sum(row[0] == "code" for row in rows),

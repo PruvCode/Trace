@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import PurePosixPath
 import re
+import sqlite3
 
 from memory.entity_graph import exact_nodes
 from memory import entity_history, episodic, redact, search_routing, source_files, store
@@ -79,7 +80,7 @@ def source_excerpt(project, node, source_hash, *, limit, sources=None):
     return code[:limit], len(code) > limit or end >= start + 60
 
 
-def code_documents(conn, project):
+def code_documents(conn, project, *, reusable=None):
     sources = {}
     previous_path = None
     for row in conn.execute(
@@ -88,6 +89,13 @@ def code_documents(conn, project):
         if row["path"] != previous_path:
             sources.clear()
             previous_path = row["path"]
+        if reusable and (row["id"], row["stamp"]) in reusable:
+            # Verify the file once, even when called outside the CLI refresh path.
+            if row["path"] not in sources:
+                source_excerpt(project, row, row["stamp"], limit=1, sources=sources)
+            if sources.get(row["path"]) is not None:
+                yield row["id"], row["stamp"], None, None
+            continue
         code, _ = source_excerpt(project, row, row["stamp"], limit=1500, sources=sources)
         if code:
             name = redact.redact_text(" ".join(store._identifier_parts(row["name"])))
@@ -99,21 +107,34 @@ def publish_terms(conn, documents):
     conn.execute(
         "CREATE TABLE IF NOT EXISTS code_lookup_documents(id INTEGER PRIMARY KEY, node TEXT UNIQUE, stamp TEXT NOT NULL)"
     )
-    conn.execute("""
+    incremental = sqlite3.sqlite_version_info >= (3, 43, 0)
+    option = ", contentless_delete=1" if incremental else ""
+    conn.execute(f"""
         CREATE VIRTUAL TABLE IF NOT EXISTS code_lookup_fts
-        USING fts5(name, body, content='', tokenize='porter unicode61')
+        USING fts5(name, body, content='', tokenize='porter unicode61'{option})
     """)
-    conn.execute("DELETE FROM code_lookup_documents")
-    conn.execute("INSERT INTO code_lookup_fts(code_lookup_fts) VALUES ('delete-all')")
+    ddl = conn.execute("SELECT sql FROM sqlite_master WHERE name='code_lookup_fts'").fetchone()[0]
+    existing = {}
+    if "contentless_delete=1" in ddl:
+        existing = {row[1]: (row[0], row[2]) for row in conn.execute("SELECT id,node,stamp FROM code_lookup_documents")}
+        keep = {key for key, stamp, _, _ in documents if key in existing and existing[key][1] == stamp}
+        deleted = [(value[0],) for key, value in existing.items() if key not in keep]
+        conn.executemany("DELETE FROM code_lookup_fts WHERE rowid=?", deleted)
+        conn.executemany("DELETE FROM code_lookup_documents WHERE id=?", deleted)
+        documents = [row for row in documents if row[0] not in keep]
+    else:
+        conn.execute("DELETE FROM code_lookup_documents")
+        conn.execute("INSERT INTO code_lookup_fts(code_lookup_fts) VALUES ('delete-all')")
+    start = conn.execute("SELECT coalesce(max(id),0)+1 FROM code_lookup_documents").fetchone()[0]
     conn.executemany(
         "INSERT INTO code_lookup_documents(id,node,stamp) VALUES (?,?,?)",
-        ((index, key, stamp) for index, (key, stamp, _, _) in enumerate(documents, 1)),
+        ((index, key, stamp) for index, (key, stamp, _, _) in enumerate(documents, start)),
     )
     conn.executemany(
         "INSERT INTO code_lookup_fts(rowid,name,body) VALUES (?,?,?)",
         (
             (index, name, " ".join(part for word in _WORD.findall(body) for part in store._identifier_parts(word)))
-            for index, (_, _, name, body) in enumerate(documents, 1)
+            for index, (_, _, name, body) in enumerate(documents, start)
         ),
     )
 
