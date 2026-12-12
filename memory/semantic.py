@@ -181,13 +181,15 @@ def rebuild(conn, project):
         else {}
     )
     reusable = set()
-    if existing and conn.execute(
+    if existing and lookup.has_document_digests(conn) and conn.execute(
         "SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts' AND sql LIKE '%contentless_delete=1%'"
     ).fetchone():
         spec, _ = _spec("code")
-        reusable = {(key, stamp) for key, stamp in conn.execute("SELECT node,stamp FROM code_lookup_documents")
+        reusable = {(key, stamp) for key, stamp, digest in conn.execute(
+                        "SELECT node,stamp,digest FROM code_lookup_documents"
+                    )
                     if (old := existing.get(("code", key))) and old["stamp"] == stamp
-                    and old["model"] == spec.version and isinstance(old["vector"], bytes)
+                    and old["digest"] == digest and old["model"] == spec.version and isinstance(old["vector"], bytes)
                     and len(old["vector"]) == spec.dimension * 4}
     code_documents = list(lookup.code_documents(conn, project, reusable=reusable))
     documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]

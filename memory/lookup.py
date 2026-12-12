@@ -86,6 +86,26 @@ def source_excerpt(project, node, source_hash, *, limit, sources=None):
     return code[:limit], len(code) > limit or end >= start + 60
 
 
+def _leading_comment(lines, start):
+    """Bounded doc text immediately above a declaration in C-family syntax."""
+    result = []
+    block = False
+    for line in reversed(lines[max(0, start - 17):start - 1]):
+        text = line.strip()
+        if not result and text.startswith("#["):
+            continue
+        if not result and text.endswith("*/"):
+            block = True
+        if not (text.startswith(("//", "/*")) or (block and text.startswith("*"))):
+            break
+        description = text.strip("/* ")
+        if description and not description.startswith(("@", "```")):
+            result.append(description)
+        if text.startswith("/*"):
+            break
+    return " ".join(reversed(result))[:480].strip()
+
+
 def code_documents(conn, project, *, reusable=None):
     sources = {}
     previous_path = None
@@ -106,13 +126,25 @@ def code_documents(conn, project, *, reusable=None):
         if code:
             name = redact.redact_text(" ".join(store._identifier_parts(row["name"])))
             path = re.sub(r"[^\w]+", " ", row["path"].replace("_", " "))
+            if row["kind"] in {"function", "method"} and row["language"] != "python":
+                doc = _leading_comment(sources[row["path"]], row["line"])
+                if doc:
+                    code = f"{doc} {code}"
             yield row["id"], row["stamp"], name, redact.redact_text(f"{name}. {path}. {code}")
+
+
+def has_document_digests(conn):
+    return any(col[1] == "digest" for col in conn.execute("PRAGMA table_info(code_lookup_documents)"))
 
 
 def publish_terms(conn, documents):
     conn.execute(
-        "CREATE TABLE IF NOT EXISTS code_lookup_documents(id INTEGER PRIMARY KEY, node TEXT UNIQUE, stamp TEXT NOT NULL)"
+        "CREATE TABLE IF NOT EXISTS code_lookup_documents(id INTEGER PRIMARY KEY, node TEXT UNIQUE, stamp TEXT NOT NULL, digest TEXT)"
     )
+    # A source hash alone cannot detect changes to the indexed document format.
+    if not has_document_digests(conn):
+        conn.execute("ALTER TABLE code_lookup_documents ADD COLUMN digest TEXT")
+    digests = {key: hashlib.sha256(body.encode()).hexdigest() for key, _, _, body in documents if body is not None}
     incremental = sqlite3.sqlite_version_info >= (3, 43, 0)
     option = ", contentless_delete=1" if incremental else ""
     conn.execute(f"""
@@ -122,8 +154,11 @@ def publish_terms(conn, documents):
     ddl = conn.execute("SELECT sql FROM sqlite_master WHERE name='code_lookup_fts'").fetchone()[0]
     existing = {}
     if "contentless_delete=1" in ddl:
-        existing = {row[1]: (row[0], row[2]) for row in conn.execute("SELECT id,node,stamp FROM code_lookup_documents")}
-        keep = {key for key, stamp, _, _ in documents if key in existing and existing[key][1] == stamp}
+        existing = {key: (idx, stamp, digest) for idx, key, stamp, digest in conn.execute(
+            "SELECT id,node,stamp,digest FROM code_lookup_documents"
+        )}
+        keep = {key for key, stamp, _, body in documents if key in existing and existing[key][1] == stamp
+                and (body is None or existing[key][2] == digests[key])}
         deleted = [(value[0],) for key, value in existing.items() if key not in keep]
         conn.executemany("DELETE FROM code_lookup_fts WHERE rowid=?", deleted)
         conn.executemany("DELETE FROM code_lookup_documents WHERE id=?", deleted)
@@ -133,8 +168,8 @@ def publish_terms(conn, documents):
         conn.execute("INSERT INTO code_lookup_fts(code_lookup_fts) VALUES ('delete-all')")
     start = conn.execute("SELECT coalesce(max(id),0)+1 FROM code_lookup_documents").fetchone()[0]
     conn.executemany(
-        "INSERT INTO code_lookup_documents(id,node,stamp) VALUES (?,?,?)",
-        ((index, key, stamp) for index, (key, stamp, _, _) in enumerate(documents, start)),
+        "INSERT INTO code_lookup_documents(id,node,stamp,digest) VALUES (?,?,?,?)",
+        ((index, key, stamp, digests[key]) for index, (key, stamp, _, _) in enumerate(documents, start)),
     )
     conn.executemany(
         "INSERT INTO code_lookup_fts(rowid,name,body) VALUES (?,?,?)",

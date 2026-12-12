@@ -499,3 +499,41 @@ def test_name_candidates_obey_scope_and_file_and_expire(repo):
 def test_multiple_synonyms_only_count_as_one_concept():
     assert len(lookup._concepts("validate verify check")) == 1
     assert len(lookup._concepts("store config settings")) == 3
+
+
+def test_index_preceding_docs_without_changing_source_or_exposing_secrets(tmp_path):
+    path = tmp_path / "queue.go"
+    path.write_text("package queue\n// Quasar backpressure policy.\n// DB_PASSWORD=exampleSensitiveValue\n"
+                    "func Push() {}\n\n// UnrelatedWord\n\nfunc Pop() {}\n")
+    project.init_project(tmp_path)
+    project.index_lookup(tmp_path)
+    with closing(store.connect(project.db_path(tmp_path))) as conn:
+        docs = [row[3] for row in lookup.code_documents(conn, tmp_path)]
+        assert "Quasar" in " ".join(docs)
+        assert "UnrelatedWord" not in " ".join(docs)
+        assert "exampleSensitiveValue" not in " ".join(docs)
+        assert lookup.body_nodes(conn, "backpressure", "code")[0]["name"] == "Push"
+    found = cards(project.lookup_code(tmp_path, "Quasar backpressure", mode="lexical"))[0]
+    assert found["lines"] == [4, 4] and found["code"] == "func Push() {}"
+    path.write_text("package queue\n// Flow control.\nfunc Push() {}\n")
+    project.index_lookup(tmp_path)
+    assert cards(project.lookup_code(tmp_path, "Quasar backpressure"))[0]["status"] == "not_found"
+
+
+def test_legacy_indexes_refresh_when_document_format_changes(repo, fake_encoder):
+    project.index_semantics(repo)
+    with closing(store.connect(project.db_path(repo))) as conn:
+        # Simulate an old derived table and vectors from an earlier document representation.
+        conn.execute("ALTER TABLE code_lookup_documents RENAME TO old_documents")
+        conn.execute("CREATE TABLE code_lookup_documents(id INTEGER PRIMARY KEY, node TEXT UNIQUE, stamp TEXT NOT NULL)")
+        conn.execute("INSERT INTO code_lookup_documents SELECT id,node,stamp FROM old_documents")
+        conn.execute("DROP TABLE old_documents")
+        conn.execute("UPDATE semantic_vectors SET digest='legacy' WHERE kind='code'")
+        conn.commit()
+    project.index_lookup(repo)
+    assert project.index_semantics(repo)["embedded"] > 0
+    assert project.index_semantics(repo)["embedded"] == 0
+    with closing(store.connect(project.db_path(repo))) as conn:
+        assert conn.execute("SELECT count(*) FROM code_lookup_documents").fetchone()[0] > 0
+        assert not conn.execute("SELECT 1 FROM code_lookup_documents d JOIN semantic_vectors v ON d.node=v.key "
+                                "WHERE d.digest IS NULL OR d.digest != v.digest").fetchone()

@@ -52,10 +52,24 @@ constrains both search channels. File-scoped memory searches return findings
  linked to that file. To scope a quoted phrase or Boolean query, supply
 `--file`. Findings linked to changed or missing files carry a freshness warning.
 
-For indexed code questions, TRACE checks that named terms have support
-in the selected files. Longer questions ending in a question mark can need
-two terms in the same indexed excerpt. This reduces unrelated answers but
-can miss paraphrases. Try a shorter query or use an exact symbol.
+For indexed questions, TRACE also checks the words in declaration names.
+For example, `initialise configuration` can locate `init_config`. Related
+words count once, so repeating synonyms cannot supply multiple pieces of
+evidence. This route uses SQLite, respects file and test filters and needs no
+new model. It also works alongside optional automatic and hybrid search.
+Exact symbols, explicit literal queries and vector-only ranking skip this route.
+
+Search also indexes up to 480 characters of nearby `//` or `/* ... */` comments
+directly above non-Python functions and methods. Comments go through the same
+redaction as code. Results still show the declaration's original lines.
+After upgrading, run `trace lookup-index .` for keyword search or
+`trace semantic-index .` to update both indexes. TRACE checks the indexed
+text before reusing vectors from an older index.
+
+Named technologies need support in the selected files. Some multiword
+requests also need two concepts in a declaration or two matching words in a
+single indexed excerpt. These checks reduce unrelated answers but can miss
+paraphrases. Try a shorter question or use an exact symbol when available.
 
 New agent findings linked to a working file can use a saved content hash.
 When a unique symbol is known, edits to unrelated functions can leave that
