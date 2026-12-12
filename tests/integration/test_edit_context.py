@@ -91,3 +91,37 @@ def test_file_names_in_edit_instructions_and_explicit_scope(repo):
 def test_separate_unlinked_contract_files(repo):
     result = cards(project.lookup_code(repo, "calculate", edit_task="Align calculate and JOB_TTL_SECONDS"))
     assert {"invoice.py", "jobs.py"} <= {r["file"] for r in result}
+
+
+def test_shadowed_dependency_distinguishes_real_call_and_alternative(repo):
+    alternate = repo / "pricing.py"
+    alternate.write_text("def net(total):\n    return round(total * 0.8)\n")
+    (repo / "test_math.py").write_text("def net(total): return 0\n")
+    result = cards(project.lookup_code(repo, "calculate"))[0]
+    dependency = next(edge for edge in result["related"] if edge["role"] == "callee")
+    assert dependency["file"] == "math_ops.py"
+    other, = dependency["same_name_not_called_here"]
+    assert other["file"] == "pricing.py" and "round" in other["code"]
+    assert result["callees"] == [["net", "math_ops.py", 1, 3]]
+    with closing(store.connect(project.db_path(repo))) as conn:
+        alternate.write_text("def net(value): return 'new content'\n")
+        stale = lookup.lookup(conn, repo, query="calculate")
+        assert "pricing.py" not in stale and "new content" not in stale
+
+
+def test_joint_edits_preserve_unrelated_format(repo):
+    (repo / "box.py").write_text("def box(data): return {'value': data}\n")
+    (repo / "unbox.py").write_text("def unbox(data): return data['value']\n")
+    (repo / "audit.py").write_text("def audit(data): return {'value': data}\n")
+    project.index_lookup(repo)
+    task = "Update boxing and unboxing to store a label. Leave the audit format alone."
+    rows = cards(project.lookup_code(repo, "record_format", edit_task=task, mode="lexical"))
+    assert set(rows[0]["review_together"]) == {"box.py", "unbox.py"}
+    assert {r["file"] for r in rows[:2]} == {"box.py", "unbox.py"}
+    assert cards(project.lookup_code(repo, "audit", edit_task="Do not edit audit.py"))[0]["status"] == "not_found"
+
+
+def test_joint_edit_keeps_qualified_restrictions(repo):
+    results = cards(project.lookup_code(repo, "calculate", file="invoice.py", edit_task="Change preview and net"))
+    assert len(results) == 1 and results[0]["file"] == "invoice.py"
+    assert "review_together" not in results[0]

@@ -398,7 +398,16 @@ def rank_code(conn, query, lexical, scope, *, file=None, vector_only=False):
         return semantic, "semantic"
     # Give each ranker equal weight so a confident keyword hit can compete
     # with a result found by vector similarity alone.
-    return lookup.fuse((lexical, 0.5), (semantic, 0.5)), mode
+    ranked = lookup.fuse((lexical, 0.5), (semantic, 0.5))
+    if semantic and lexical:
+        # Preserve the consensus winner and a representative of each route.
+        # A lone keyword hit on incidental text should not displace a close
+        # semantic match when no vector candidate supports it.
+        if len(lexical) == 1 and all(r["id"] != lexical[0]["id"] for r in semantic):
+            return [*semantic, *lexical], mode
+        leaders = {ranked[0]["id"], lexical[0]["id"], semantic[0]["id"]}
+        ranked.sort(key=lambda row: row["id"] not in leaders)
+    return ranked, mode
 
 
 def rank_events(conn, query, event_ids, *, file=None, vector_only=False):

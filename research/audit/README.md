@@ -86,9 +86,10 @@ runs or combine a previous build's agent score with new retrieval results.
 Use a dedicated audit environment with `mlx-lm==0.32.2` and a local copy of
 `mlx-community/Qwen2.5-Coder-3B-Instruct-4bit` at revision
 `3dd939c621c08e5753d5b89f35a2642cd83b98ca`. The worker checks the weights
-against a pinned SHA-256 hash. It uses the runner’s Python interpreter in isolated mode.
-The same environment needs the MCP Python
-client and the local audit setup for all three tools described below.
+against a pinned SHA-256 hash. By default it runs in isolated mode
+with the runner’s Python. To keep MLX in a separate environment, add
+`--worker-python /absolute/path/to/mlx-env/bin/python`. The runner still
+needs the MCP Python client and the audit setup for the three tools below.
 The local runner does not use OpenCode. Run only on the trusted fixtures.
 
 ```sh
@@ -167,8 +168,11 @@ file. TRACE also passes that description as the tool's edit_task input.
 Other tools use their existing search arguments. This compares the configured
 workflows. It cannot isolate the effect of ranking alone.
 
-The model chooses listed paths, reads them together, and returns one block
-per file in order. Duplicate paths, unknown paths, missing blocks, or truncated
-responses invalidate the whole edit. The isolated grader evaluates the
-combined result. The scorer reports files selected, changed and passing as
-separate counts, rejects mixed budgets, and leaves the historical rating unset.
+For multi-file runs (`sequential-v3`), the model selects paths using search
+results. It then sees the task and selected files, and rewrites one at a time.
+Where imports can be resolved, the runner asks for the dependency first
+and shows its updated contents when editing the caller. Duplicate or unknown
+paths, empty edits, Python syntax errors and truncated responses invalidate
+the whole group. The isolated grader evaluates the combined result. The
+scorer counts selection, changes and passing tests separately. It rejects
+mixed budgets or editing protocols and leaves the historical rating unset.

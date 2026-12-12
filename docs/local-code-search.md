@@ -35,6 +35,10 @@ relationship occurs. For example, when an import renames a function, the
 call site shows the alias that appears in the file. TRACE follows resolved
 graph edges and checks the file contents against the index before quoting
 them. Missing links can mean a dynamic call could not be resolved.
+When a dependency has another definition with the same name, the
+`same_name_not_called_here` list shows up to two alternatives. TRACE found
+no resolved call from this function to those definitions. Check the import
+and the call site before choosing which implementation to change.
 
 Use `--edit` to describe the intended change, or pass `edit_task` to MCP
 `lookup_code`. This only suggests files. You can provide the task alone, a
@@ -47,6 +51,12 @@ contract. Results show up to four files, one example per file, and reasons
 for each choice. The first result reports `suggested` or `ambiguous` for a tie.
 A missing match returns `not_found`. The ranking is a heuristic. Verify the
 proposed location before editing, especially when several files share a policy.
+
+For a change like “Update packing and unpacking. Leave inventory alone”,
+`review_together` can suggest both sides of the exchange even when the
+functions never call one another. TRACE ranks files mentioned only for
+preservation last. If those are the only matches it returns `not_found`.
+These are suggestions based on wording. Check the requested scope yourself.
 
 Use `--file` to restrict the whole edit lookup. Use `--symbol path::name`
 to choose a starting definition while allowing callers in other files.
@@ -106,7 +116,13 @@ After upgrading, run `trace lookup-index .` for keyword search or
 `trace semantic-index .` to update both indexes. TRACE checks the indexed
 text before reusing vectors from an older index.
 
-Named technologies need support in the selected files. Some multiword
+Hybrid ranking normally keeps the combined winner and the best match from
+each search method in the first three results. When keyword search has just
+one match and vector search finds other candidates but misses that match,
+TRACE lists the vector results first.
+
+In short questions, a capitalized product name in the middle of a sentence
+can require evidence in the selected files. Some multiword
 requests also need two concepts in a declaration or two matching words in a
 single indexed excerpt. These checks reduce unrelated answers but can miss
 paraphrases. Try a shorter question or use an exact symbol when available.

@@ -69,3 +69,38 @@ def test_paraphrase_scope_syntax_and_deleted_source(root):
     assert first(root, '"saving configuration"').get("symbol") != "flush"
     (root / "workers.py").unlink()
     assert first(root, question).get("symbol") != "flush"
+
+
+def test_named_service_needs_evidence_in_selected_scope(root):
+    (root / "notifications.py").write_text("def send_notification(): return True\n")
+    (root / "test_messaging.py").write_text("def send_Orchid_notification(): return False\n")
+    project.index_lookup(root)
+    query = "How does Orchid send a notification?"
+    assert first(root, query) == {"status": "not_found"}
+    assert first(root, query, scope="tests")["symbol"] == "send_Orchid_notification"
+    assert first(root, query, scope="all", file="notifications.py") == {"status": "not_found"}
+    assert first(root, "Send a notification")["symbol"] == "send_notification"
+
+
+def test_competing_size_declarations(root):
+    (root / "records.py").write_text(
+        "def getMessageSize(msg): return len(msg)\n"
+        "def upload_message(msg): return msg\n"
+        "def resize32(buf): return buf\n"
+        "def resize64(buf): return buf\n"
+    )
+    project.index_lookup(root)
+    assert first(root, "Total number of bytes in a message")["symbol"] == "getMessageSize"
+    assert first(root, "resize a 64 bit buffer")["symbol"] == "resize64"
+
+
+def test_hybrid_retains_both_channel_leaders(monkeypatch):
+    from memory import semantic
+
+    lexical = [{"id": i} for i in (1, 3, 4, 5, 6)]
+    dense = [{"id": i} for i in (2, 3, 4, 5, 6)]
+    monkeypatch.setattr(semantic, "_rank", lambda *args, **kwargs: (dense, "hybrid"))
+    ranked, _ = semantic.rank_code(None, "natural question", lexical, "code")
+    assert [r["id"] for r in ranked[:3]] == [3, 1, 2]
+    assert len(set(r["id"] for r in ranked)) == 6
+    assert semantic.rank_code(None, "natural question", lexical, "code", vector_only=True)[0] == dense

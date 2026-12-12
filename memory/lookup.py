@@ -205,12 +205,11 @@ def rebuild_terms(conn, project):
 def _anchors(text):
     """Only require an explicit identifier or a named integration in a short request."""
     required = re.findall(r"\b(?:named|called|identifier|symbol)\s+([A-Za-z]\w*_\w+)\b", text, re.I)
-    if len(text.split()) <= 12:
-        # A proper name qualifying an integration needs local evidence.
-        # Formatting, headings and sentence-initial capitalization do not.
+    # A mid-sentence proper noun in a short question carries meaning even
+    # without "adapter" or "SDK" after it. Ignore headings and title case.
+    if len(text.split()) <= 12 and "\n" not in text:
         required.extend(re.findall(
-            r"(?<=[a-z] )([A-Z][a-z]{3,}) (?=webhooks?\b|configuration\b|integration\b|adapter\b|sdk\b)",
-            text,
+            r"(?<=[a-z] )([A-Z][a-z]{3,})(?= (?:[a-z]|\d)|[?.!]|$)", text
         ))
     return list(dict.fromkeys(required))[:4]
 
@@ -226,6 +225,7 @@ _CODE_CONCEPTS = (
     "normalize normalise canonicalize", "decrease reduce forget remove",
     "auth authentication", "initialize initialise init", "configuration config",
     "directory dir folder", "length len size", "compare equality equal",
+    "filesystem fs", "receiver recv", "hook callback", "answer response", "mem memory",
     "read load fetch", "evict invalidate purge", "retry retries reattempt",
     "expiry expiration lifetime ttl expires", "serialize encode marshal", "deserialize decode unmarshal",
 )
@@ -250,13 +250,17 @@ def _forms(term):
 
 
 def _concepts(text, limit=16):
-    terms = search_routing.terms(text) - _CODE_STOP
+    terms = search_routing.terms(re.sub(r"\bfile systems?\b", "filesystem", text, flags=re.I)) - _CODE_STOP
+    terms -= {"make", "full", "before", "during", "while", "its"}
     groups = []
     if re.search(r"\b(?:stop trying|give up)\b", text, re.I) and terms & {
         "repeated", "retries", "attempts", "errors", "failures",
     }:
         groups.extend((_ALIASES["retry"], _ALIASES["limit"]))
         terms -= {"stop", "trying", "give", "repeated"}
+    if "bytes" in terms and terms & {"count", "number", "total", "length"}:
+        groups.append(_ALIASES["size"])
+        terms -= {"count", "number", "total", "length"}
     for term in sorted(terms)[:limit]:
         aliases = _forms(term)
         if not any(group & aliases for group in groups):
@@ -305,9 +309,12 @@ def _name_matches(conn, text, scope, file, groups):
     ranked = []
     for row in rows:
         parts = {part for term in search_routing.terms(row["name"]) for part in re.findall(r"[^\d]+|\d+", term)}
+        if row["name"].endswith("FS"):
+            parts.add("fs")
         matched = sum(bool(group & parts) for group in groups)
         if matched >= 2 and matched * 3 >= len(groups):
-            ranked.append((matched, row))
+            width = any(word.isdigit() and word in parts for group in groups for word in group)
+            ranked.append((matched + 2 * width, row))
     return [row for _, row in sorted(ranked, key=lambda item: -item[0])][:8]
 
 
@@ -319,7 +326,8 @@ def _supported(conn, text, scope, file, strong=False):
     terms = sorted(search_routing.terms(text) - _CODE_STOP)
     max_terms = 8 if text.rstrip().endswith("?") else 5
     if not strong and not detailed(text) and 4 <= len(terms) <= max_terms and not search_routing.related_terms(text):
-        words = [store.fts_query(term) for term in terms]
+        topical = set(terms) - {"record", "saved", "saving", "create", "created", "written"}
+        words = [store.fts_query(term) for term in (sorted(topical) if len(topical) >= 2 else terms)]
         required.append(" OR ".join(f"({a} AND {b})" for i, a in enumerate(words) for b in words[:i]))
     for match in required:
         if not conn.execute(
@@ -477,12 +485,14 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
     groups = [] if literal or mode == "semantic" else _concepts(query.text)
     names = _name_matches(conn, query.text, scope, query.file, groups)
     concepts = [] if names else _body_concepts(conn, query.text, scope, query.file, groups)
-    strong = bool(names or concepts or semantic_hits)
+    strong = bool(names or semantic_hits or (concepts and len(groups) < 4))
     if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file, strong):
         return [], "lexical (insufficient evidence)"
     body = [] if literal else body_nodes(conn, query.text, scope, query.file)
     metadata = lexical_nodes(conn, query.text, 8, scope, query.file, literal=literal)
     expanded = [] if literal else search_routing.related_terms(query.text)
+    if not literal and {"copy", "without"} <= search_routing.terms(query.text):
+        expanded.extend(("omit", "exclude", "except"))
     related = body_nodes(conn, " ".join(expanded), scope, query.file) if expanded else []
     name_weight = 1.1 if len(groups) <= 3 else 0.85
     lexical = fuse((body, 0.65), (metadata, 0.35), (related, 0.45), (names, name_weight), (concepts, 1.1))

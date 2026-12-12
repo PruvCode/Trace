@@ -1,5 +1,6 @@
 """Live, local search/read/edit trials with one MLX coding model and actual MCP calls."""
 import argparse
+import ast
 import asyncio
 from contextlib import contextmanager, nullcontext
 from hashlib import sha256
@@ -27,9 +28,9 @@ NAMES = {"native": "grep", "graphify": "query_graph", "trace_minilm": "lookup_co
 
 
 @contextmanager
-def worker(model):
+def worker(model, python=sys.executable):
     script = Path(__file__).resolve().with_name("mlx_worker.py")
-    with subprocess.Popen([sys.executable, "-I", str(script)], cwd=model,
+    with subprocess.Popen([str(python), "-I", str(script)], cwd=model,
                           env=dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONPATH=""),
                           text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         if json.loads(proc.stdout.readline()).get("ready") != WEIGHTS:
@@ -88,33 +89,77 @@ def select_files(answer, files, limit):
     if limit == 1:
         name = model_file(answer, files)
         return [name] if name else []
-    paths = [line.strip().strip("`") for line in answer.splitlines() if line.strip()]
+    paths = [re.sub(r"^(?:[-*]|\d+[.)])\s+", "", line.strip()).strip("`")
+             for line in answer.splitlines() if line.strip()]
     if len(paths) > limit or len(set(paths)) != len(paths) or any(p not in files for p in paths):
         return []
     return paths
 
 
-def edit_prompt(context, paths, files, limit):
-    if limit == 1:
-        path = paths[0] if paths else None
-        return (context + "\nChosen file: " + str(path) + "\nFile contents:\n```python\n" + files.get(path, "") +
-                "\n```\nReturn the complete corrected contents of this file in one python code block. Preserve other "
-                "functions and imports. No tests or explanations.")
-    source = "".join(f"\n{path}\n```python\n{files[path]}\n```\n" for path in paths)
-    return (context + "\nSelected files and their contents:" + source +
-            "\nCoordinate changes across these files. Return one complete python code block per file in the "
-            "same order, including unchanged files. No explanations, filenames or tests.")
+def dependency_order(paths, files):
+    """Update imported modules before callers when both were selected."""
+    modules = {p.removesuffix(".py").replace("/", "."): p for p in paths}
+    pending = {}
+    for path in paths:
+        try:
+            tree = ast.parse(files[path])
+        except SyntaxError:
+            return paths
+        imports = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+        imports.update(a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names)
+        pending[path] = {modules[m] for m in imports if m in modules}
+    ordered = []
+    while pending:
+        ready = next((p for p, deps in pending.items() if not deps.intersection(pending)), None)
+        if not ready:
+            return ordered + list(pending)
+        ordered.append(ready)
+        del pending[ready]
+    return ordered
 
 
-def replacements(text, paths, limit):
-    if not paths:
-        return {}
-    if limit == 1:
-        return {paths[0]: completion(text)}
-    blocks = re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", text, re.S | re.I)
-    if len(blocks) != len(paths) or any(not block.strip() for block in blocks):
-        return {}
-    return {p: block.strip() + "\n" for p, block in zip(paths, blocks, strict=True)}
+def edit_prompt(task, paths, files, active, previous):
+    peers = "".join(f"\n{path} ({'updated' if path in previous else 'original'}):\n"
+                    f"```python\n{previous.get(path, files[path])}\n```\n" for path in paths if path != active)
+    return (f"Related source for reference only:{peers}\nFile to rewrite: {active}\n"
+            f"```python\n{files[active]}\n```\nRequested change:\n{task}\n"
+            f"Implement your part of this change in {active}. Adapt calls and return values to agree with "
+            "the new contract. Preserve public names unless explicitly renamed. "
+            f"Output the complete updated {active} in one python code block. No other files, tests or explanation.")
+
+
+def coordinated_edits(generate, contexts, chosen, files, seed, limit):
+    """Keep the 600-token budget per file. Discard an incomplete group as a unit."""
+    chosen = [dependency_order(paths, files) for paths in chosen]
+    results = [dict(input=0, output=0, edits={}, responses=[], invalid=not paths) for paths in chosen]
+    for position in range(limit):
+        active = [i for i, paths in enumerate(chosen) if position < len(paths) and not results[i]["invalid"]]
+        if not active:
+            break
+        prompts = [edit_prompt(contexts[i], chosen[i], files, chosen[i][position], results[i]["edits"])
+                   for i in active]
+        for i, answer in zip(active, generate(prompts, seed + position * 1000, 600), strict=True):
+            result = results[i]
+            result["responses"].append(answer["text"])
+            for k in ("input", "output"):
+                result[k] += answer[k]
+            text = answer["text"].strip()
+            block = re.fullmatch(r"```(?:python|py)?[ \t]*\n(.*?)```", text, re.S | re.I)
+            if block:
+                text = block[1].strip()
+            try:
+                tree = ast.parse(text)
+                valid = bool(tree.body)
+            except (SyntaxError, ValueError):
+                valid = False
+            if answer["output"] >= 600 or not valid or "```" in text:
+                result["invalid"] = True
+                result["edits"].clear()
+                continue
+            result["edits"][chosen[i][position]] = text + "\n"
+    for result in results:
+        result["text"] = json.dumps(result.pop("responses"))
+    return results
 
 
 def completion(text):
@@ -190,22 +235,31 @@ def run_batch(args, generate, rows, control, number):
         rounds = [(r["arm"], r["repetition"] - 1) for r in rows]
         contexts_in = [contexts[a][i][0][:1200] for a, i in rounds]
         instruction = ("Choose the Python file to change. Reply with ONLY one relative filename from the list."
-                       if limit == 1 else f"Choose up to {limit} files to read and edit. Only listed paths, one per line.")
+                       if limit == 1 else f"Select up to {limit} files that must change together. Include affected callers and "
+                       "both sides of a data contract. Exclude files explicitly left unchanged. "
+                       "Reply only with relative paths from the list, one per line.")
         context = [prompt + "\nSearch for " + terms[i] + " returned the following data:\n" + text
                    for (a, i), text in zip(rounds, contexts_in, strict=True)]
         select = [text + "\n" + instruction for text in context]
         t = monotonic()
         decisions = generate(select, seed + 1, 40 * limit)
         chosen = [select_files(r["text"], files, limit) for r in decisions]
-        edit = [edit_prompt(s, paths, files, limit)
-                for s, paths in zip(select if limit == 1 else context, chosen, strict=True)]
-        answers = generate(edit, seed + 2, 600 * limit)
+        if limit == 1:
+            edit = []
+            for text, paths in zip(select, chosen, strict=True):
+                path = paths[0] if paths else None
+                edit.append(text + "\nChosen file: " + str(path) + "\nFile contents:\n```python\n" + files.get(path, "") +
+                            "\n```\nReturn the complete corrected contents of this file in one python code block. Preserve other "
+                            "functions and imports. No tests or explanations.")
+            answers = generate(edit, seed + 2, 600)
+        else:
+            answers = coordinated_edits(generate, [prompt] * len(chosen), chosen, files, seed + 2, limit)
         editing_time = monotonic() - t
         for j, row in enumerate(rows):
             arm, i = rounds[j]
             paths = chosen[j]
             answer = answers[j]
-            edits = replacements(answer["text"], paths, limit)
+            edits = answer["edits"] if limit > 1 else ({paths[0]: completion(answer["text"])} if paths else {})
             duration = query_time + times[arm] + editing_time
             timed_out = duration > 300
             truncated = answer["output"] >= 600 * limit
@@ -227,7 +281,8 @@ def run_batch(args, generate, rows, control, number):
             selection = paths if limit > 1 else (paths[0] if paths else None)
             yield row | dict(model=MODEL, sessions=[uuid4().hex], prompt_hash=digest(prompt), setup_s=round(setup[arm], 3),
                              seconds=round(duration, 3), seed=seed, query=terms[i], selected=selection,
-                             max_files=limit, task_version=control["version"],
+                             max_files=limit, edit_protocol="single" if limit == 1 else "sequential-v3",
+                             task_version=control["version"],
                              context_hash=digest(contexts_in[j]), stream_hash=digest(answer["text"]), calls=calls,
                              exit=0 if finished else 1, timed_out=timed_out, stop=finished, errors=[], files=changes,
                              passed=passed, grader=status, checks=counts, tokens=tokens)
@@ -237,6 +292,8 @@ def main():
     parser = argparse.ArgumentParser()
     for key in ("base", "plan", "model", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--worker-python", type=Path, default=Path(sys.executable),
+                        help="optional isolated Python environment containing mlx-lm")
     parser.add_argument("--max-files", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
@@ -251,11 +308,13 @@ def main():
     if len(previous) % 12 or len(previous) > len(plan["planned"]):
         raise ValueError("Expected a complete task boundary")
     for i, row in enumerate(previous):
+        if args.max_files > 1 and row.get("edit_protocol") != "sequential-v3":
+            raise ValueError("Different edit protocol in earlier results")
         if row.get("max_files", 1) != args.max_files or any(
             row[k] != v for k, v in plan["planned"][i].items()
         ) or row.get("task_version", plan["controls"][i//12]["version"]) != plan["controls"][i//12]["version"]:
             raise ValueError("Different plan or file budget in earlier results")
-    with worker(args.model) as generate, args.output.open("a") as stream:
+    with worker(args.model, args.worker_python.absolute()) as generate, args.output.open("a") as stream:
         for n, control in enumerate(plan["controls"]):
             group = plan["planned"][12*n:12*(n+1)]
             if n * 12 < len(previous):

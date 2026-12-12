@@ -33,6 +33,30 @@ def _links(conn, node, scope, file):
                 break
 
 
+def _other_definitions(conn, project, caller_id, peer, scope, file, sources):
+    """Same spelling does not imply an edge. Keep alternatives separate."""
+    if peer["name"] in {"default", "__init__", "constructor"}:
+        return []
+    rows = conn.execute(
+        f"{lookup.CODE_ROWS} WHERE n.name=? AND n.kind=? AND n.language=? AND n.path<>? "
+        "AND NOT EXISTS (SELECT 1 FROM graph_edges e WHERE e.source_id=? AND e.kind='CALLS' AND e.target_id=n.id) "
+        f"AND n.line IS NOT NULL AND {lookup.SCOPE_FILTERS[scope]} AND (? IS NULL OR n.path=?) "
+        "ORDER BY n.path,n.line,n.id LIMIT 4",
+        (peer["name"], peer["kind"], peer["language"], peer["path"], caller_id, file, file),
+    )
+    result = []
+    for row in rows:
+        code, clipped = lookup.source_excerpt(project, row, row["stamp"], limit=160, sources=sources)
+        if code:
+            item = dict(file=row["path"], line=row["line"], code=code)
+            if clipped:
+                item["code_truncated"] = True
+            result.append(item)
+            if len(result) == 2:
+                break
+    return result
+
+
 def connections(conn, project, node, scope, file, sources):
     """Include one verified example in each direction with its actual use site."""
     shown = set()
@@ -51,6 +75,10 @@ def connections(conn, project, node, scope, file, sources):
                     site=[owner["path"], line, redact.redact_text(lines[line-1]).strip()[:140]])
         if clipped:
             item["code_truncated"] = True
+        if role == "callee":
+            alternatives = _other_definitions(conn, project, node["id"], peer, scope, file, sources)
+            if alternatives:
+                item["same_name_not_called_here"] = alternatives
         yield item
 
 
@@ -78,12 +106,40 @@ def _seeds(conn, query, symbols, task, scope, file, mode):
     return [row["id"] for row in rows[:6]], parsed.file
 
 
+_PRESERVE = re.compile(
+    r"\b(?:leave\s+[^!?\n]{1,100}?\s+(?:alone|unchanged|untouched)|"
+    r"(?:preserve|do not (?:edit|change|modify)|don['’]t (?:edit|change|modify))\s+[^,;!?\n]{1,100}?(?=[,;!?\n]|\.(?:\s|$)|$))",
+    re.I,
+)
+
+
+def _task_evidence(task):
+    # A preservation clause can describe a decoy. Keep the same term when
+    # it also occurs in the requested change (e.g. shared API names).
+    protected = search_routing.terms(" ".join(_PRESERVE.findall(task)))
+    active = _PRESERVE.sub(" ", task)
+    terms = search_routing.terms(active)
+    groups = lookup._concepts(active, limit=64)
+    merged = []
+    for group in groups:
+        stems = {w[:-3] for w in terms & group if w.endswith("ing") and len(w) >= 6}
+        if stems:
+            group = group | stems | {s + "e" for s in stems}
+        for i, other in enumerate(merged):
+            if group & other:
+                merged[i] = group | other
+                break
+        else:
+            merged.append(group)
+    return merged, terms, protected - terms
+
+
 def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
     """Compare a bounded set of definitions and their immediate neighbors by file."""
     ids, file = _seeds(conn, query, symbols, task, scope, file, mode)
     if query and "::" not in query and search_routing.parse(query, file).literal:
         mode = "exact"
-    groups = lookup._concepts(task, limit=64)
+    groups, task_terms, protected = _task_evidence(task)
     filenames = set(re.findall(r"[\w./-]+\.\w+", task))
     # Distinct symbols named in the task can be coupled by a data contract
     # even when neither directly calls the other.
@@ -91,12 +147,16 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
         names = dict.fromkeys(re.findall(r"\b(?:[a-zA-Z]\w*_\w+|[a-z]+[A-Z]\w+)\b", task))
         for name in list(names)[:4]:
             ids.extend(row["id"] for row in exact_nodes(conn, name, file, limit=4))
+        # Multi-part operations may have no direct call between them.
+        stems = {t[:-3] for t in task_terms if t.endswith("ing") and len(t) >= 6}
+        for stem in sorted(stems)[:4]:
+            for form in (stem, stem + "e"):
+                ids.extend(row["id"] for row in exact_nodes(conn, form, file, limit=2))
         for path in sorted(filenames)[:4]:
             ids.extend(row[0] for row in conn.execute(
                 "SELECT id FROM graph_nodes WHERE path=? AND line IS NOT NULL ORDER BY line,id LIMIT 4", (path,)
             ))
     requested = set(re.findall(r"\b\w+\b", task))
-    task_terms = search_routing.terms(task)
     ranked = {}
     seeds = []
 
@@ -112,6 +172,7 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
         path_terms = search_routing.terms(path.stem)
         path_terms.update(w[:-1] for w in tuple(path_terms) if w.endswith("s"))
         path_match = path_terms & task_terms
+        preserve = bool((name | path_terms) & protected)
         role_match = (role != "match" and role.split()[0] in task_terms) or (
             role.startswith("caller") and bool({"calling", "caller", "callers"} & task_terms)
         )
@@ -120,6 +181,8 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
         score = (16 * explicit_file + 4 * named + 12 * role_match + 3 * len(matches) + min(4, len(usage))
                  + 2 * (role == "match") + 4 * len(path_match))
         reasons = [role]
+        if preserve:
+            reasons.append("mentioned for preservation")
         if explicit_file:
             reasons.append("file named in task")
         elif path_match:
@@ -133,8 +196,8 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
         card = lookup._location(node) | dict(reasons=reasons, code=code[:360])
         if clipped or len(code) > 360:
             card["code_truncated"] = True
-        if path not in ranked or score > ranked[path][0]:
-            ranked[path] = (score, card, node)
+        if path not in ranked or (not preserve, score) > (not ranked[path][3], ranked[path][0]):
+            ranked[path] = (score, card, node, preserve)
         return True
 
     for key in list(dict.fromkeys(ids))[:32]:
@@ -149,14 +212,19 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
             consider(peer, f"{role} of {node['name']}")
     if not ranked:
         return [{"status": "not_found"}]
-    ordered = sorted(ranked.values(), key=lambda entry: -entry[0])
-    top, best, node = ordered[0]
-    tied = len(ordered) > 1 and ordered[1][0] == top
+    ordered = sorted(ranked.values(), key=lambda entry: (entry[3], -entry[0]))
+    top, best, node, protected_best = ordered[0]
+    if protected_best:
+        return [{"status": "not_found", "reason": "Only files marked for preservation matched."}]
+    tied = len(ordered) > 1 and not ordered[1][3] and ordered[1][0] == top
     best["status"] = "ambiguous" if tied else "suggested"
     best["candidate_files"] = len(ordered)
+    related_files = [c["file"] for _, c, _, keep in ordered[1:4] if not keep and len(c["reasons"]) > 1]
+    if related_files and (not tied or ordered[1][2]["name"] != node["name"]):
+        best["review_together"] = [best["file"], *related_files]
     if len(ordered) > 4:
         best["more"] = True
     related = list(connections(conn, project, node, scope, file, sources))
     if related:
         best["related"] = related
-    return [card for _, card, _ in ordered[:4]]
+    return [card for _, card, _, _ in ordered[:4]]

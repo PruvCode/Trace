@@ -41,6 +41,8 @@ def verify(plan, trials):
     if len(limits) != 1 or not limits <= {1, 2, 3} or (size != 264 and 1 in limits):
         raise ValueError("Inconsistent file budget")
     limit = limits.pop()
+    if limit > 1 and len({r.get("edit_protocol", "combined-v1") for r in trials}) != 1:
+        raise ValueError("Mixed edit protocols")
     versions = {c["task"]: c.get("version") for c in plan["controls"]}
     prompts, shared_queries = {}, {}
     for row in trials:
