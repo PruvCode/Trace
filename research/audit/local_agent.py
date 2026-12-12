@@ -18,6 +18,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from benchmark import loader, workspace
+from research.audit import contracts
 from research.audit.live import SOURCE, configure, engine, ensure_service, grade, isolated
 from research.audit.mlx_worker import WEIGHTS
 
@@ -48,15 +49,15 @@ def worker(model):
             proc.stdin.close()
 
 
-def search_args(arm, query):
+def search_args(arm, query, task=None):
     if arm == "trace_minilm":
-        return dict(query=query)
+        return dict(query=query, edit_task=task) if task else dict(query=query)
     if arm == "graphify":
         return dict(question=query, depth=2, token_budget=500)
     return dict(config="find", query=query)
 
 
-async def search(arm, root, cfg, env, queries, files):
+async def search(arm, root, cfg, env, queries, files, task=None):
     if arm == "native":
         return [("\n".join(f"{name}:{i}: {line}" for name, code in files.items()
                           for i, line in enumerate(code.splitlines(), 1) if q.lower() in line.lower()), False)
@@ -69,7 +70,7 @@ async def search(arm, root, cfg, env, queries, files):
         if NAMES[arm] not in [t.name for t in (await client.list_tools()).tools]:
             raise RuntimeError(f"Missing tool for {arm}")
         for query in queries:
-            result = await asyncio.wait_for(client.call_tool(NAMES[arm], search_args(arm, query)), timeout=60)
+            result = await asyncio.wait_for(client.call_tool(NAMES[arm], search_args(arm, query, task)), timeout=60)
             text = "\n".join(part.text for part in result.content if part.type == "text")
             results.append((text.replace(str(root), "."), bool(result.is_error or "map find failed:" in text)))
     return results
@@ -83,6 +84,39 @@ def model_file(answer, files):
     return simple[0] if len(simple) == 1 else None
 
 
+def select_files(answer, files, limit):
+    if limit == 1:
+        name = model_file(answer, files)
+        return [name] if name else []
+    paths = [line.strip().strip("`") for line in answer.splitlines() if line.strip()]
+    if len(paths) > limit or len(set(paths)) != len(paths) or any(p not in files for p in paths):
+        return []
+    return paths
+
+
+def edit_prompt(context, paths, files, limit):
+    if limit == 1:
+        path = paths[0] if paths else None
+        return (context + "\nChosen file: " + str(path) + "\nFile contents:\n```python\n" + files.get(path, "") +
+                "\n```\nReturn the complete corrected contents of this file in one python code block. Preserve other "
+                "functions and imports. No tests or explanations.")
+    source = "".join(f"\n{path}\n```python\n{files[path]}\n```\n" for path in paths)
+    return (context + "\nSelected files and their contents:" + source +
+            "\nCoordinate changes across these files. Return one complete python code block per file in the "
+            "same order, including unchanged files. No explanations, filenames or tests.")
+
+
+def replacements(text, paths, limit):
+    if not paths:
+        return {}
+    if limit == 1:
+        return {paths[0]: completion(text)}
+    blocks = re.findall(r"```(?:python|py)?[ \t]*\n(.*?)```", text, re.S | re.I)
+    if len(blocks) != len(paths) or any(not block.strip() for block in blocks):
+        return {}
+    return {p: block.strip() + "\n" for p, block in zip(paths, blocks, strict=True)}
+
+
 def completion(text):
     block = re.search(r"```(?:python|py)?[ \t]*\n(.*?)```", text, re.S | re.I)
     return (block[1] if block else text).strip() + "\n"
@@ -93,12 +127,17 @@ def digest(text):
 
 
 def run_batch(args, generate, rows, control, number):
-    task = loader.load_task(SOURCE / "tasks" / rows[0]["task"], SOURCE)
-    if task.task_version != control["version"] or task.base_commit != control["commit"]:
-        raise ValueError("Task version mismatch")
+    limit = args.max_files
     with TemporaryDirectory() as tmp:
         folder = Path(tmp).resolve()
-        clean = workspace.create_workspace(SOURCE / task.fixture, task.base_commit, folder / "clean")
+        clean = folder / "clean"
+        if rows[0]["task"] in contracts.CASES:
+            task = contracts.fixture(rows[0]["task"], clean)
+        else:
+            task = loader.load_task(SOURCE / "tasks" / rows[0]["task"], SOURCE)
+            if task.task_version != control["version"] or task.base_commit != control["commit"]:
+                raise ValueError("Task version mismatch")
+            clean = workspace.create_workspace(SOURCE / task.fixture, task.base_commit, clean)
         src = folder / "source"
         shutil.copytree(clean, src, ignore=shutil.ignore_patterns(".git", "tests", "test_*", "__pycache__"))
         files = {p.relative_to(src).as_posix(): p.read_text() for p in sorted(src.rglob("*.py")) if p.stat().st_size}
@@ -139,7 +178,9 @@ def run_batch(args, generate, rows, control, number):
                     with ensure_service(args.base, aux) if arm == "scubiee" else nullcontext():
                         setup[arm] = monotonic() - start
                         read = monotonic()
-                        contexts[arm] = asyncio.run(search(arm, root, cfg, env, terms, files))
+                        contexts[arm] = asyncio.run(search(
+                            arm, root, cfg, env, terms, files, task.prompt if limit > 1 else None
+                        ))
                         times[arm] = (monotonic() - read) / 3
                 if not any("engine not running" in text for text, _ in contexts[arm]):
                     break
@@ -148,40 +189,45 @@ def run_batch(args, generate, rows, control, number):
                 raise RuntimeError("Disconnected engine. Resume at current task boundary.")
         rounds = [(r["arm"], r["repetition"] - 1) for r in rows]
         contexts_in = [contexts[a][i][0][:1200] for a, i in rounds]
-        select = [prompt + "\nSearch for " + terms[i] + " returned the following data:\n" + text +
-                  "\nChoose the Python file to change. Reply with ONLY one relative filename from the list."
-                  for (a, i), text in zip(rounds, contexts_in, strict=True)]
+        instruction = ("Choose the Python file to change. Reply with ONLY one relative filename from the list."
+                       if limit == 1 else f"Choose up to {limit} files to read and edit. Only listed paths, one per line.")
+        context = [prompt + "\nSearch for " + terms[i] + " returned the following data:\n" + text
+                   for (a, i), text in zip(rounds, contexts_in, strict=True)]
+        select = [text + "\n" + instruction for text in context]
         t = monotonic()
-        decisions = generate(select, seed + 1, 40)
-        chosen = [model_file(r["text"], files) for r in decisions]
-        edit = [s + "\nChosen file: " + str(f) + "\nFile contents:\n```python\n" + files.get(f, "") +
-                "\n```\nReturn the complete corrected contents of this file in one python code block. Preserve other "
-                "functions and imports. No tests or explanations." for s, f in zip(select, chosen, strict=True)]
-        answers = generate(edit, seed + 2, 600)
+        decisions = generate(select, seed + 1, 40 * limit)
+        chosen = [select_files(r["text"], files, limit) for r in decisions]
+        edit = [edit_prompt(s, paths, files, limit)
+                for s, paths in zip(select if limit == 1 else context, chosen, strict=True)]
+        answers = generate(edit, seed + 2, 600 * limit)
         editing_time = monotonic() - t
         for j, row in enumerate(rows):
             arm, i = rounds[j]
-            path = chosen[j]
+            paths = chosen[j]
             answer = answers[j]
-            code = completion(answer["text"])
+            edits = replacements(answer["text"], paths, limit)
             duration = query_time + times[arm] + editing_time
             timed_out = duration > 300
-            truncated = answer["output"] >= 600
+            truncated = answer["output"] >= 600 * limit
             target = folder / f"trial-{j}"
             grader = folder / f"grader-{j}"
             shutil.copytree(src, target)
             shutil.copytree(clean, grader, ignore=shutil.ignore_patterns(".git"))
-            if path and not timed_out:
+            if timed_out or (limit > 1 and truncated):
+                edits = {}
+            for path, code in edits.items():
                 (target / path).write_text(code)
             passed, changes, status, counts = grade(task, grader, target)
             calls = [[arm.split("_")[0] + "_" + NAMES[arm] if arm != "native" else "grep",
                       "error" if contexts[arm][i][1] else "completed", len(contexts_in[j])],
-                     ["read", "completed" if path else "error", len(files.get(path, ""))],
-                     ["edit", "completed" if path and not timed_out else "error", len(code)]]
+                     ["read", "completed" if paths else "error", sum(len(files[p]) for p in paths)],
+                     ["edit", "completed" if edits else "error", sum(map(len, edits.values()))]]
             tokens = {k: sum(r[k] for r in [queries[i], decisions[j], answer]) for k in ("input", "output")}
-            finished = bool(path and not timed_out and not truncated)
+            finished = bool(edits and not truncated)
+            selection = paths if limit > 1 else (paths[0] if paths else None)
             yield row | dict(model=MODEL, sessions=[uuid4().hex], prompt_hash=digest(prompt), setup_s=round(setup[arm], 3),
-                             seconds=round(duration, 3), seed=seed, query=terms[i], selected=path,
+                             seconds=round(duration, 3), seed=seed, query=terms[i], selected=selection,
+                             max_files=limit, task_version=control["version"],
                              context_hash=digest(contexts_in[j]), stream_hash=digest(answer["text"]), calls=calls,
                              exit=0 if finished else 1, timed_out=timed_out, stop=finished, errors=[], files=changes,
                              passed=passed, grader=status, checks=counts, tokens=tokens)
@@ -191,14 +237,24 @@ def main():
     parser = argparse.ArgumentParser()
     for key in ("base", "plan", "model", "output"):
         parser.add_argument(key, type=Path)
+    parser.add_argument("--max-files", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
     trusted = {str(p.parent.relative_to(SOURCE / "tasks")) for p in (SOURCE / "tasks").glob("[ABCD]_*/task_*/task.yaml")}
-    if {c["task"] for c in plan["controls"]} != trusted:
+    if plan.get("suite") == "contracts":
+        if args.max_files < 2 or plan != contracts.plan():
+            raise ValueError("Use the frozen contracts plan with --max-files 2 or 3")
+        contracts.check_baseline()
+    elif len(plan["planned"]) != 264 or {c["task"] for c in plan["controls"]} != trusted:
         raise ValueError("Only use this checkout's synthetic control tasks")
     previous = [json.loads(line) for line in args.output.read_text().splitlines()] if args.output.exists() else []
-    if len(previous) % 12 or len(plan["planned"]) != 264:
+    if len(previous) % 12 or len(previous) > len(plan["planned"]):
         raise ValueError("Expected a complete task boundary")
+    for i, row in enumerate(previous):
+        if row.get("max_files", 1) != args.max_files or any(
+            row[k] != v for k, v in plan["planned"][i].items()
+        ) or row.get("task_version", plan["controls"][i//12]["version"]) != plan["controls"][i//12]["version"]:
+            raise ValueError("Different plan or file budget in earlier results")
     with worker(args.model) as generate, args.output.open("a") as stream:
         for n, control in enumerate(plan["controls"]):
             group = plan["planned"][12*n:12*(n+1)]

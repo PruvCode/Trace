@@ -68,3 +68,66 @@ def test_evidence_files_stay_in_results_folder(tmp_path):
         pytest.skip("Creating local symlinks is unavailable")
     with pytest.raises(ValueError, match="inside the results directory"):
         evaluate(folder)
+
+
+def test_multi_file_selection_and_complete_edits():
+    from research.audit.local_agent import replacements, search_args, select_files
+
+    files = {"a.py": "a", "b.py": "b", "lib/b.py": "c"}
+    assert select_files("a.py\nb.py", files, 2) == ["a.py", "b.py"]
+    for invalid in ("../a.py", "a.py\na.py", "a.py\nb.py\nlib/b.py", "tests/test_x.py", "a.py\nmissing.py"):
+        assert select_files(invalid, files, 2) == []
+    block = "```python\nx = 1\n```"
+    assert replacements(block, ["a.py", "b.py"], 2) == {}
+    assert replacements(block, ["a.py"], 1) == {"a.py": "x = 1\n"}
+    assert search_args("trace_minilm", "x") == {"query": "x"}
+    assert search_args("trace_minilm", "x", "change y")["edit_task"] == "change y"
+
+
+def test_multi_file_matrix_cannot_mix_file_budgets_or_invent_changes():
+    from research.audit import contracts
+    from research.audit.score_live import verify
+
+    plan = contracts.plan()
+    versions = {r["task"]: r["version"] for r in plan["controls"]}
+    rows = [r | dict(sessions=[str(i)], model="unit", prompt_hash="abc", files={}, query="demo",
+                     selected=[], max_files=2, task_version=versions[r["task"]], passed=False, grader=1, checks=[0, 1])
+            for i, r in enumerate(plan["planned"])]
+    verify(plan, rows)
+    with pytest.raises(ValueError, match="file budget"):
+        verify(plan, [rows[0] | dict(max_files=1), *rows[1:]])
+    with pytest.raises(ValueError, match="multi-file"):
+        verify(plan, [rows[0] | dict(files={"missing.py": "hash"}), *rows[1:]])
+
+
+@pytest.mark.skipif(__import__("sys").platform != "darwin", reason="uses local macOS sandbox grader")
+def test_coordinated_edits_through_isolated_grader(tmp_path):
+    from types import SimpleNamespace
+
+    from research.audit import contracts, local_agent
+
+    contracts.check_baseline()
+    plan = contracts.plan()
+    for number, control in enumerate(plan["controls"]):
+        row = next(r for r in plan["planned"] if r["task"] == control["task"] and r["arm"] == "native")
+        if control["task"] == "wire":
+            paths = ["pack.py", "unpack.py"]
+            code = ["def pack(kg): return {'grams': round(kg * 1000)}", "def unpack(record): return record['grams'] / 1000"]
+        else:
+            paths = ["prices.py", "orders.py"]
+            code = ["def price(total, *, discount): return total * (1 - discount / 100)",
+                    "from prices import price\ndef checkout(total, fraction): return price(total, discount=fraction * 100)"]
+
+        def generate(prompts, seed, limit):
+            if limit == 32:
+                text = "def"
+            elif limit == 80:
+                text = "\n".join(paths)
+            else:
+                assert all(contracts.CASES[row["task"]][1][p] in prompts[0] for p in paths)
+                text = "\n".join(f"```python\n{s}\n```" for s in code)
+            return [dict(text=text, input=10, output=10) for _ in prompts]
+
+        args = SimpleNamespace(base=tmp_path, max_files=2)
+        result, = local_agent.run_batch(args, generate, [row], control, number)
+        assert result["passed"] and result["stop"] and set(result["files"]) == set(paths)

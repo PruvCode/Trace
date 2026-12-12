@@ -23,15 +23,33 @@ def verify(plan, trials):
 
     expected = {(c["task"], i, arm) for c in plan["controls"] if c["expected_failure"]
                 for i in range(1, 4) for arm in ARMS}
-    if len(expected) != 264 or Counter(map(key, trials)) != Counter(expected):
+    size = 264
+    if plan.get("suite") == "contracts":
+        from research.audit import contracts
+
+        if plan != contracts.plan():
+            raise ValueError("Unexpected contract plan")
+        size = len(plan["planned"])
+    if len(expected) != size or Counter(map(key, trials)) != Counter(expected):
         raise ValueError("Missing, duplicate or unexpected run")
     if [key(row) for row in trials] != [key(row) for row in plan["planned"]]:
         raise ValueError("Unexpected run order")
     sessions = [s for r in trials for s in r["sessions"]]
     if len(set(sessions)) != len(sessions) or len({r["model"] for r in trials}) != 1:
         raise ValueError("Repeated session or inconsistent model")
+    limits = {r.get("max_files", 1) for r in trials}
+    if len(limits) != 1 or not limits <= {1, 2, 3} or (size != 264 and 1 in limits):
+        raise ValueError("Inconsistent file budget")
+    limit = limits.pop()
+    versions = {c["task"]: c.get("version") for c in plan["controls"]}
     prompts, shared_queries = {}, {}
     for row in trials:
+        if limit > 1:
+            chosen = row.get("selected")
+            if (not isinstance(chosen, list) or len(set(chosen)) != len(chosen) or len(chosen) > limit
+                    or not set(row["files"]) <= set(chosen) or row.get("task_version") != versions[row["task"]]
+                    or "query" not in row or (size != 264 and row["passed"] and len(row["files"]) < 2)):
+                raise ValueError("Invalid multi-file evidence")
         group = row["arm"], row["task"]
         if "query" in row:
             # Local runs share a prompt and sampled search within a repetition.
@@ -52,7 +70,11 @@ def verify(plan, trials):
 def arm_metrics(trials):
     n = len(trials)
     passed = Counter(r["task"] for r in trials if r["passed"])
-    return dict(n=n, passes=sum(passed.values()), clean=sum(map(clean, trials)),
+    return dict(n=n, max_files=trials[0].get("max_files", 1),
+                multi_selected=sum(isinstance(r.get("selected"), list) and len(r["selected"]) > 1 for r in trials),
+                multi_changed=sum(len(r["files"]) > 1 for r in trials),
+                multi_passed=sum(len(r["files"]) > 1 and r["passed"] for r in trials),
+                passes=sum(passed.values()), clean=sum(map(clean, trials)),
                 all_three=sum(k == 3 for k in passed.values()),
                 majority=sum(k >= 2 for k in passed.values()),
                 checks=sum(r["checks"][0] for r in trials), total=sum(r["checks"][1] for r in trials),
@@ -77,6 +99,8 @@ def evaluate(folder):
     rows = [json.loads(line) for line in data_file("graded.jsonl").read_text().splitlines()]
     verify(read("controls"), rows)
     arms = {a: arm_metrics([r for r in rows if r["arm"] == a]) for a in ARMS}
+    if rows[0].get("max_files", 1) > 1:
+        return dict(arms=arms, score=None, suite=read("controls").get("suite", "controls"))
     tr = arms["trace_minilm"]
     retrieval = read("balanced-after-mini")
     locations = score(retrieval["code"])

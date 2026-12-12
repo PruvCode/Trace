@@ -124,3 +124,31 @@ from its parent directory and keep the input files inside the results folder. Th
 scorer checks the trial order, duplicates, model consistency, grading evidence
 and denominators before calculating a rating. A completed tool call proves
 the tool responded. It does not demonstrate that the model used the answer.
+
+## Multi-file trials
+
+Use a fresh directory for each file budget. The default is one file. Pass
+`--max-files 2` or `--max-files 3` to the local runner with the existing
+22 controls, or use the two dedicated contract tasks below. The contract
+tasks change a wire format and a function signature. Each requires two
+coordinated updates and has an unrelated file to preserve.
+
+```sh
+mkdir -p contracts
+python -m research.audit.contracts contracts/controls.json
+python -m research.audit.local_agent "$BASE" contracts/controls.json "$MODEL_DIR" contracts/graded.jsonl --max-files 2
+python -m research.audit.score_live contracts
+```
+
+The plan checks both untouched fixtures before scheduling 24 local trials.
+All arms share the generated query per repetition, the same task description,
+1,200 characters of search results, and 600 generation tokens per allowed
+file. TRACE also passes that description as the tool's edit_task input.
+Other tools use their existing search arguments. This compares the configured
+workflows. It cannot isolate the effect of ranking alone.
+
+The model chooses listed paths, reads them together, and returns one block
+per file in order. Duplicate paths, unknown paths, missing blocks, or truncated
+responses invalidate the whole edit. The isolated grader evaluates the
+combined result. The scorer reports files selected, changed and passing as
+separate counts, rejects mixed budgets, and leaves the historical rating unset.
