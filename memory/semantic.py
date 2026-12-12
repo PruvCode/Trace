@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import stat
 from tempfile import TemporaryDirectory
+from threading import Lock
 
 from memory import episodic, lookup, redact, search_routing
 
@@ -242,6 +243,16 @@ def rebuild(conn, project):
                 model=excluded.model, vector=excluded.vector
             WHERE stamp<>excluded.stamp OR digest<>excluded.digest OR model<>excluded.model OR vector<>excluded.vector
         """, rows)
+        # A generation belongs to the same SQLite snapshot as the vectors.
+        # Out-of-band edits invalidate the generation, including on other connections.
+        conn.execute("CREATE TABLE IF NOT EXISTS code_vector_snapshot(token BLOB PRIMARY KEY)")
+        for action in ("INSERT", "DELETE", "UPDATE"):
+            conn.execute(f"""
+                CREATE TRIGGER IF NOT EXISTS invalidate_code_{action} AFTER {action} ON semantic_vectors
+                BEGIN DELETE FROM code_vector_snapshot; END
+            """)
+        conn.execute("INSERT INTO code_vector_snapshot SELECT randomblob(16) WHERE NOT EXISTS "
+                     "(SELECT 1 FROM code_vector_snapshot)")
         lookup.publish_terms(conn, code_documents)
     return {
         "code": sum(row[0] == "code" for row in rows),
@@ -249,6 +260,71 @@ def rebuild(conn, project):
         "embedded": sum(map(len, pending.values())),
         "limit_per_kind": MAX_DOCUMENTS,
     }
+
+
+# One immutable matrix (at most 10,000 x 768 float32), no source, events,
+# queries or connection objects. In-memory and legacy databases bypass reuse.
+_matrix_lock = Lock()
+_matrix_cache = None
+
+
+def _code_matrix(conn, spec, np):
+    global _matrix_cache
+    database = conn.execute("PRAGMA database_list").fetchone()[2]
+    token = None
+    if database and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='code_vector_snapshot'").fetchone():
+        token = conn.execute("SELECT token FROM code_vector_snapshot").fetchone()
+    key = (database, token[0], spec.version) if token else None
+    with _matrix_lock:
+        if key and _matrix_cache and _matrix_cache[0] == key:
+            return _matrix_cache[1:]
+        # Fetch in stable ID order for ties. Avoid decoding every graph row
+        # or copying the matrix through a list of sqlite.Row objects.
+        cursor = conn.execute(
+            "SELECT key, vector FROM semantic_vectors WHERE kind='code' AND model=? "
+            "AND typeof(vector)='blob' AND length(vector)=? AND length(key)<=128 ORDER BY key LIMIT ?",
+            (spec.version, spec.dimension * 4, MAX_DOCUMENTS),
+        )
+        ids, data = [], bytearray()
+        for node, blob in cursor:
+            ids.append(node)
+            data.extend(blob)
+        matrix = np.frombuffer(data, dtype="<f4").reshape((-1, spec.dimension))
+        matrix.flags.writeable = False
+        if key:
+            _matrix_cache = (key, tuple(ids), matrix)
+        return ids, matrix
+
+
+def _code_search(conn, spec, query, scope, file):
+    try:
+        model = _model("code")
+        np = model.np
+        ids, matrix = _code_matrix(conn, spec, np)
+        if not ids:
+            return [], "lexical (semantic index has no current candidates)"
+        clean = redact.redact_text(query[:512])
+        scores = matrix @ model.encode([spec.query_prefix + clean])[0]
+        eligible = np.flatnonzero(np.isfinite(scores) & (scores >= MIN_SIMILARITY["code"]))
+        order = eligible[np.argsort(-scores[eligible], kind="stable")]
+    except (ValueError, OSError, ImportError, RuntimeError):
+        return [], "lexical (local model unavailable)"
+    # Scope and source stamps are checked in the current transaction even
+    # after cache hits. Continue until 12 eligible rows or pool exhaustion.
+    sql = (
+        "SELECT n.*, f.source_hash AS stamp FROM json_each(?) j CROSS JOIN graph_nodes n ON n.id=j.value "
+        "JOIN structural_fragments f ON f.file=n.path "
+        "JOIN semantic_vectors v ON v.kind='code' AND v.key=n.id AND v.stamp=f.source_hash "
+        f"WHERE v.model=? AND n.line IS NOT NULL AND {lookup.discovery_filter(query, scope)} "
+        "AND (? IS NULL OR n.path=?) ORDER BY j.key LIMIT ?"
+    )
+    rows = []
+    for start in range(0, len(order), 64):
+        keys = json.dumps([ids[i] for i in order[start:start+64]])
+        rows.extend(conn.execute(sql, (keys, spec.version, file, file, 12-len(rows))))
+        if len(rows) == 12:
+            break
+    return rows, "hybrid" if rows else "lexical (no close semantic matches)"
 
 
 def _rank(conn, query, kind, scope="all", *, file=None):
@@ -260,18 +336,19 @@ def _rank(conn, query, kind, scope="all", *, file=None):
     if not folder:
         return [], "lexical (local model unavailable)"
     if kind == "code":
-        sql = lookup.CODE_ROWS + (
-            " JOIN semantic_vectors v ON v.key=n.id AND v.stamp=f.source_hash "
-            f"WHERE v.kind='code' AND v.model=? AND n.line IS NOT NULL AND {lookup.discovery_filter(query, scope)}"
-        )
-        sql += " AND (? IS NULL OR n.path=?)"
-        parameters = (spec.version, file, file)
-    else:
-        sql = _EVENT_ROWS.replace(
-            "FROM events e", "FROM events e JOIN semantic_vectors v ON v.key=CAST(e.id AS TEXT) AND v.stamp=e.timestamp"
-        )
-        sql += " AND v.kind='event' AND v.model=? AND (? IS NULL OR replace(e.file, char(92), '/')=?)"
-        parameters = (_scope(conn), spec.version, file, file)
+        own_transaction = not conn.in_transaction
+        if own_transaction:
+            conn.execute("BEGIN")
+        try:
+            return _code_search(conn, spec, query, scope, file)
+        finally:
+            if own_transaction:
+                conn.rollback()
+    sql = _EVENT_ROWS.replace(
+        "FROM events e", "FROM events e JOIN semantic_vectors v ON v.key=CAST(e.id AS TEXT) AND v.stamp=e.timestamp"
+    )
+    sql += " AND v.kind='event' AND v.model=? AND (? IS NULL OR replace(e.file, char(92), '/')=?)"
+    parameters = (_scope(conn), spec.version, file, file)
     sql = sql.replace("SELECT ", "SELECT v.vector AS embedding, ", 1)
     rows = conn.execute(sql, parameters).fetchall()
     if not rows:
