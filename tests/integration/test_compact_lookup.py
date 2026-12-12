@@ -428,3 +428,13 @@ def test_missing_product_name_does_not_return_generic_handlers(repo):
         result = cards(project.lookup_code(repo, f"Where is {name} webhook handling implemented?"))
         assert result == [{"status": "not_found"}]
     assert cards(project.lookup_code(repo, "handleWebhook"))[0]["file"] == "payments.ts"
+
+
+def test_recall_explains_replacement_and_rejects_unrelated_acronyms(repo, fake_encoder):
+    with closing(store.connect(project.db_path(repo))) as conn:
+        old = record(conn, "Abort on any problem.")
+        current = record(conn, "Abort when retries run out.", payload={"supersedes": old, "status": "observed"})
+    project.index_semantics(repo)
+    hit = project.get_recent_context(repo, "When should workers halt?")[0]
+    assert (hit["id"], hit["supersedes"], hit["status"]) == (current, old, "observed")
+    assert not project.get_recent_context(repo, "When should SAML workers halt?", mode="semantic")

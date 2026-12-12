@@ -133,7 +133,7 @@ _CONCEPT_TERMS = (
     ({"yes"}, ("confirm", "prompt")),
     ({"duplicate", "request"}, ("idempotency",)),
     ({"throttle"}, ("retry", "backoff", "rate", "limit")),
-    ({"circular", "imports"}, ("dependency", "cycle", "decouple")),
+    ({"circular", "imports"}, ("dependency", "cycle", "decouple", "events", "event bus")),
     ({"persist", "disk"}, ("save", "write", "storage")),
     ({"retry", "delay"}, ("backoff",)),
     ({"cache", "remove"}, ("evict", "invalidate")),

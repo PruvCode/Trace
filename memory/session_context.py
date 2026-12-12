@@ -197,6 +197,7 @@ def search_context(
 
     events = find_events(parsed.text, natural)
     hybrid_ranks = {}
+    exact = []
     messages = find_messages(parsed.text, natural)
     embed = natural and bool(parsed.text) and mode in ("hybrid", "semantic")
     if mode == "auto" and natural and parsed.text:
@@ -268,8 +269,17 @@ def search_context(
         }
         if stale:
             record["freshness"] = stale
-        candidates.append((0 if hybrid_ranks else event.search_tier, bool(stale),
-                           hybrid_ranks.get(event.id, order), record))
+        if isinstance(event.payload, dict):
+            if event.payload.get("status"):
+                record["status"] = event.payload["status"]
+            if event.payload.get("supersedes"):
+                record["supersedes"] = event.payload["supersedes"]
+        rank = hybrid_ranks.get(event.id, order)
+        if hybrid_ranks and event.id not in exact:
+            # Prefer evidence and corrections among near neighbors.
+            rank += 1.1 * bool(not event.evidence_refs and not record.get("supersedes"))
+            rank += 1.1 * bool(record.get("status") == "hypothesis")
+        candidates.append((0 if hybrid_ranks else event.search_tier, bool(stale), rank, record))
     candidates.extend(
         (msg.search_tier + (1 if hybrid_ranks else 0)
          + (3 if events and msg.role == "user" and msg.content.rstrip().endswith("?") else 0),

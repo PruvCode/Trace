@@ -10,7 +10,7 @@ import re
 import stat
 from tempfile import TemporaryDirectory
 
-from memory import episodic, lookup, redact
+from memory import episodic, lookup, redact, search_routing
 
 
 @dataclass(frozen=True)
@@ -153,7 +153,11 @@ def _event_documents(conn):
     for row in conn.execute(_EVENT_ROWS + " ORDER BY e.id DESC LIMIT ?", (_scope(conn), MAX_DOCUMENTS)):
         payload = json.loads(row["payload"])
         if not _is_captured_tool_activity(payload) and (finding := _finding_text(payload)):
-            yield "event", str(row["id"]), row["timestamp"], redact.redact_text(finding[:1800])
+            # The uncased tokenizer already splits underscores but loses camel-case boundaries.
+            aliases = " ".join(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", word)
+                               for word in re.findall(r"\b[a-zA-Z]*[a-z][A-Z][a-zA-Z]*\b", finding[:1800]))
+            body = (finding[:1800] + " " + aliases[:256]).strip()
+            yield "event", str(row["id"]), row["timestamp"], redact.redact_text(body)
 
 
 def rebuild(conn, project):
@@ -249,12 +253,23 @@ def _rank(conn, query, kind, scope="all", *, file=None):
             row for row in rows if isinstance(row["embedding"], bytes) and len(row["embedding"]) == spec.dimension * 4
         ]
         matrix = np.frombuffer(b"".join(row["embedding"] for row in valid), dtype="<f4").reshape((-1, spec.dimension))
-        scores = matrix @ model.encode([spec.query_prefix + redact.redact_text(query[:512])])[0]
+        clean = redact.redact_text(query[:512])
+        scores = matrix @ model.encode([spec.query_prefix + clean])[0]
+        if kind == "event" and not (scores >= MIN_SIMILARITY[kind]).any():
+            aliases = search_routing.related_terms(clean)
+            if aliases:
+                scores = matrix @ model.encode([clean + " " + " ".join(aliases)])[0]
     except Exception:
         # Explicit queries stay usable when the optional model or native runtime is unavailable.
         return [], "lexical (local model unavailable)"
+    # Require explicit acronym evidence for technology-specific memory questions.
+    required = {t.casefold() for t in re.findall(r"\b[A-Z]{4,}\b", query)} if kind == "event" else set()
+    required.difference_update({"http", "https", "json", "html", "code"})
+    if query.isupper():
+        required.clear()
     ranked = sorted(
-        ((float(score), row) for score, row in zip(scores, valid, strict=True) if score >= MIN_SIMILARITY[kind]),
+        ((float(score), row) for score, row in zip(scores, valid, strict=True)
+         if score >= MIN_SIMILARITY[kind] and (not required or required <= search_routing.terms(row["payload"]))),
         key=lambda item: (-item[0], str(item[1]["id"])),
     )
     return [row for _, row in ranked[:12]], "hybrid" if ranked else "lexical (no close semantic matches)"
