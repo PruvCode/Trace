@@ -21,6 +21,9 @@ def test_symbol_snapshot_edit_move_and_delete(tmp_path):
         stamp = file.stat().st_mtime_ns
         file.write_text("# comment\n" + code.replace("2", "3"))
         assert status() == "current"
+        for prefix in ("async ", "@cached\n"):
+            file.write_text(prefix + code)
+            assert status() == "stale"
         file.write_text(code.replace("charge", "renamed"))
         os.utime(file, ns=(stamp, stamp))
         assert status() == "stale"

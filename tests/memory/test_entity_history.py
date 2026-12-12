@@ -50,7 +50,10 @@ def test_graph_history_joins_canonical_records_without_exporting_contents(tmp_pa
         assert "Private synthetic source body" in evidence.expand(conn, repo, ref, task_id=task)
         source.write_text("def refresh():\n    return 3\n", encoding="utf-8")
         assert entity_history.get(conn, repo, new)["freshness"] == "stale"
-        assert entity_history.get(conn, repo, old)["freshness"] == "current"
+        # The service body changed, even though the separate Git evidence did not.
+        prior = entity_history.get(conn, repo, old)
+        assert prior["freshness"] == "stale"
+        assert next(ref for ref in prior["evidence"] if ref["type"] == "git")["freshness"] == "current"
 
     entry = obsidian_graph.export(repo, vault)
     default = json.loads(entry.read_text().split("\n", 1)[1])

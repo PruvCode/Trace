@@ -545,12 +545,12 @@ def _rows_to_dicts(rows) -> list[dict]:
 
 
 def find_definition(conn: sqlite3.Connection, name: str, limit: int = 10) -> list[dict]:
-    """Exact-name definitions, ordered deterministically by file then line."""
+    """Prefer code to headings, then order by file and line."""
     if not name or not name.strip():
         return []
     rows = conn.execute(
         "SELECT name, kind, file, line, signature FROM symbols"
-        " WHERE name = ? ORDER BY file, line LIMIT ?",
+        " WHERE name = ? ORDER BY kind = 'heading', file, line LIMIT ?",
         (name.strip(), clamp_limit(limit)),
     ).fetchall()
     if not rows and ("::" in name or "." in name or len(name) == 32):

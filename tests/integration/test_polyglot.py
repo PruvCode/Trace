@@ -38,7 +38,7 @@ def test_polyglot_dependency_sources(tmp_path):
         "api.c": '#include "api.h"\nint sample() {return 1;}',
         "schema.sql": "CREATE TABLE orders (id INTEGER);",
         "report.sql": "CREATE VIEW recent AS SELECT * FROM orders;",
-        "guide.md": "# How to run\n\n\x60\x60\x60\n## Hidden\n\x60\x60\x60\n",
+        "about.md": "# How to run\n\n\x60\x60\x60\n## Hidden\n\x60\x60\x60\n",
     }
     for file, text in files.items():
         (tmp_path / file).write_text(text)
@@ -52,8 +52,9 @@ def test_polyglot_dependency_sources(tmp_path):
 
 def test_docs_cannot_shadow_code(tmp_path):
     (tmp_path / "entry.py").write_text("class Result: pass")
-    (tmp_path / "guide.md").write_text("# Result\nInstructions for usage.\n")
+    (tmp_path / "about.md").write_text("# Result\nInstructions for usage.\n")
     project.init_project(tmp_path)
-    assert project.find_definitions(tmp_path, "guide.md::Result")[0]["file"] == "guide.md"
+    assert project.find_definitions(tmp_path, "Result")[0]["file"] == "entry.py"
+    assert project.find_definitions(tmp_path, "about.md::Result")[0]["file"] == "about.md"
     assert '"file":"entry.py"' in project.lookup_code(tmp_path, "Result")
-    assert '"file":"guide.md"' in project.lookup_code(tmp_path, "guide.md::Result")
+    assert '"file":"about.md"' in project.lookup_code(tmp_path, "about.md::Result")

@@ -1,4 +1,5 @@
 """Compare linked evidence with the working tree, including same-timestamp edits."""
+import ast
 import hashlib
 from pathlib import Path
 
@@ -21,12 +22,20 @@ def _symbol_hash(path, data, symbol):
     if len(matches) != 1:
         return None
     d = matches[0]
-    lines = data.split(b"\n")[d.line - 1:d.end_line]
-    if not lines:
-        return None
-    lines[-1] = lines[-1][:d.end_column]
-    lines[0] = lines[0][d.column:]
-    return _digest(b"\n".join(lines))
+    # Include declaration modifiers (for example async) and any Python decorators.
+    first = d.line
+    if suffix == ".py":
+        try:
+            tree = ast.parse(data)
+        except (SyntaxError, ValueError, RecursionError):
+            return None
+        for node in ast.walk(tree):
+            if (isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                    and node.lineno == first and node.name == name and node.decorator_list):
+                first = node.decorator_list[0].lineno
+                break
+    lines = data.split(b"\n")[first - 1:d.end_line]
+    return _digest(b"\n".join(lines)) if lines else None
 
 
 def capture(conn, root, event_id, event):
