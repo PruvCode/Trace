@@ -192,13 +192,16 @@ def rebuild_terms(conn, project):
 
 
 def _anchors(text):
-    # A named technology in a question needs its own evidence. Never require
-    # ordinary sentence-initial capitalization or protocol abbreviations.
-    words = re.findall(r"\b[A-Za-z][A-Za-z0-9]*\b", text)
-    if not words or not any(w.islower() for w in words):
-        return []
-    return [w for w in words[1:] if len(w) >= 4 and w.istitle()
-            and w.lower() not in store._QUERY_STOP and "-" + w not in text and w + "-" not in text]
+    """Only require an explicit identifier or a named integration in a short request."""
+    required = re.findall(r"\b(?:named|called|identifier|symbol)\s+([A-Za-z]\w*_\w+)\b", text, re.I)
+    if len(text.split()) <= 12:
+        # A proper name qualifying an integration needs local evidence.
+        # Formatting, headings and sentence-initial capitalization do not.
+        required.extend(re.findall(
+            r"(?<=[a-z] )([A-Z][a-z]{3,}) (?=webhooks?\b|configuration\b|integration\b|adapter\b|sdk\b)",
+            text,
+        ))
+    return list(dict.fromkeys(required))[:4]
 
 
 # Keep programming vocabulary separate from memory search. A group counts as
