@@ -63,10 +63,18 @@ def arm_metrics(trials):
 
 
 def evaluate(folder):
-    def read(name):
-        return json.loads((folder / (name + ".json")).read_text())
+    def data_file(name):
+        path = (folder / name).resolve(strict=True)
+        if not path.is_relative_to(folder) or not path.is_file():
+            raise ValueError("Expected a file inside the results directory")
+        return path
 
-    rows = [json.loads(line) for line in (folder / "graded.jsonl").read_text().splitlines()]
+    folder = folder.resolve(strict=True)
+
+    def read(name):
+        return json.loads(data_file(name + ".json").read_text())
+
+    rows = [json.loads(line) for line in data_file("graded.jsonl").read_text().splitlines()]
     verify(read("controls"), rows)
     arms = {a: arm_metrics([r for r in rows if r["arm"] == a]) for a in ARMS}
     tr = arms["trace_minilm"]
@@ -99,6 +107,11 @@ def evaluate(folder):
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
 
-    print(json.dumps(evaluate(Path(sys.argv[1])), indent=2))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    directory = parser.parse_args().folder.resolve(strict=True)
+    if not directory.is_relative_to(Path.cwd()) or not directory.is_dir():
+        parser.error("Choose a results directory under the working directory")
+    print(json.dumps(evaluate(directory), indent=2))

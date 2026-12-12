@@ -30,6 +30,9 @@ def test_symbol_snapshot_edit_move_and_delete(tmp_path):
         assert "may be stale" in session_context.search_context(conn, "billing", project_root=tmp_path)[0]["freshness"]
         file.write_text(code)
         assert status() == "current"
+        file.write_bytes(b"\0")
+        assert status() == "unknown"
+        file.write_text(code)
         file.rename(tmp_path / "new.py")
         structural.ensure_structural_memory(tmp_path)
         assert status() == "moved"

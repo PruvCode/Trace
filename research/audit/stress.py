@@ -4,7 +4,6 @@ import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import sys
 
 from memory import change_impact, episodic, session_context, store, task_library, structural
 from trace_memory.project import init_project
@@ -88,6 +87,4 @@ def check(root, topic, i):
 if __name__ == "__main__":
     with TemporaryDirectory() as temp:
         results = [check(Path(temp).resolve() / topic, topic, i) for i, topic in enumerate(TOPICS)]
-    Path(sys.argv[1]).write_text(json.dumps(results, indent=2))
-    for kind in ("graph", "memory"):
-        print(kind, {k: sum(row[kind][k] for row in results) for k in results[0][kind]})
+    print(json.dumps(results, indent=2))

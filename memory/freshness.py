@@ -72,12 +72,11 @@ def check(conn, root, event_id, file):
     if row is None:
         return None
     path = file.replace("\\", "/")
-    root = root.resolve()
+    root = root.absolute()
     try:
-        data = source_files.read_source(root, path)
-        if data is None:
-            if (root / path).exists():
-                return "unknown", f"freshness unknown: {path} is unavailable"
+        try:
+            data = source_files.read_source(root, path, raise_missing=True)
+        except FileNotFoundError:
             matches = conn.execute("SELECT file FROM structural_fragments WHERE source_hash=? LIMIT 2",
                                    (row["digest"],)).fetchall()
             if len(matches) == 1 and matches[0][0] != path:
@@ -85,6 +84,8 @@ def check(conn, root, event_id, file):
                 if other is not None and _digest(other) == row["digest"]:
                     return "moved", f"may be stale: {path} moved to {matches[0][0]}"
             return "deleted", f"may be stale: {path} no longer exists"
+        if data is None:
+            return "unknown", f"freshness unknown: {path} is unavailable"
         if _digest(data) == row["digest"]:
             return "current", None
         if row["symbol_digest"] and _symbol_hash(path, data, row["symbol"]) == row["symbol_digest"]:

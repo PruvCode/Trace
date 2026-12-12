@@ -23,7 +23,7 @@ def _redirected(info: os.stat_result) -> bool:
     )
 
 
-def regular_file(root: Path, name: str) -> os.stat_result | None:
+def regular_file(root: Path, name: str, *, raise_missing=False) -> os.stat_result | None:
     parts = name.split("/")
     if (
         not name or len(name) > 1024 or "\\" in name or ":" in name
@@ -39,6 +39,9 @@ def regular_file(root: Path, name: str) -> os.stat_result | None:
         info = path.lstat()
         if stat.S_ISREG(info.st_mode) and not _redirected(info) and path.resolve() == path:
             return info
+    except FileNotFoundError:
+        if raise_missing:
+            raise
     except (OSError, RuntimeError, ValueError):
         pass
     return None
@@ -74,8 +77,9 @@ def inventory(root: Path, source_suffixes: tuple[str, ...] | None = None) -> dic
     return {name: info for name in sorted(set(candidates)) if (info := regular_file(root, name)) is not None}
 
 
-def read_source(root: Path, name: str) -> bytes | None:
-    info = regular_file(root, name)
+def read_source(root: Path, name: str, *, raise_missing=False) -> bytes | None:
+    """Only report a missing file after validating the repository-relative name."""
+    info = regular_file(root, name, raise_missing=raise_missing)
     if info is None or info.st_size > MAX_FILE_BYTES:
         return None
     with (root / name).open("rb") as handle:

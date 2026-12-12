@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from uuid import uuid4
@@ -25,8 +26,9 @@ NAMES = {"native": "grep", "graphify": "query_graph", "trace_minilm": "lookup_co
 
 
 @contextmanager
-def worker(python, model):
-    with subprocess.Popen([python, str(Path(__file__).with_name("mlx_worker.py")), model],
+def worker(model):
+    script = Path(__file__).resolve().with_name("mlx_worker.py")
+    with subprocess.Popen([sys.executable, "-I", str(script)], cwd=model,
                           env=dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONPATH=""),
                           text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         if json.loads(proc.stdout.readline()).get("ready") != WEIGHTS:
@@ -187,7 +189,7 @@ def run_batch(args, generate, rows, control, number):
 
 def main():
     parser = argparse.ArgumentParser()
-    for key in ("base", "plan", "python", "model", "output"):
+    for key in ("base", "plan", "model", "output"):
         parser.add_argument(key, type=Path)
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
@@ -197,7 +199,7 @@ def main():
     previous = [json.loads(line) for line in args.output.read_text().splitlines()] if args.output.exists() else []
     if len(previous) % 12 or len(plan["planned"]) != 264:
         raise ValueError("Expected a complete task boundary")
-    with worker(args.python, args.model) as generate, args.output.open("a") as stream:
+    with worker(args.model) as generate, args.output.open("a") as stream:
         for n, control in enumerate(plan["controls"]):
             group = plan["planned"][12*n:12*(n+1)]
             if n * 12 < len(previous):

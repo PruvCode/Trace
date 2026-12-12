@@ -53,3 +53,18 @@ def test_live_partial_credit_counts_only_finished_checks():
     task.eval_command = ["python", "-m", "pytest"]
     result.stdout = "2 failed, 3 passed in 0.2s"
     assert checks(task, result) == (3, 5)
+
+
+def test_evidence_files_stay_in_results_folder(tmp_path):
+    from research.audit.score_live import evaluate
+
+    folder = tmp_path / "results"
+    folder.mkdir()
+    evidence = tmp_path / "empty.jsonl"
+    evidence.touch()
+    try:
+        (folder / "graded.jsonl").symlink_to(evidence)
+    except OSError:
+        pytest.skip("Creating local symlinks is unavailable")
+    with pytest.raises(ValueError, match="inside the results directory"):
+        evaluate(folder)

@@ -9,7 +9,7 @@ python -m research.audit.expand snapshots first.json
 python -m research.audit.expand snapshots second.json --second
 python -m research.audit.replay first.json snapshots result.json
 python -m research.audit.replay second.json snapshots auto.json --vectors
-python -m research.audit.stress stress.json
+python -m research.audit.stress > stress.json
 python -m research.audit.controls plan.json
 ```
 
@@ -63,17 +63,18 @@ runs or combine a previous build's agent score with new retrieval results.
 
 ## Local live agent comparison on Apple silicon
 
-Use a separate environment with `mlx-lm==0.32.2` and a local copy of
+Use a dedicated audit environment with `mlx-lm==0.32.2` and a local copy of
 `mlx-community/Qwen2.5-Coder-3B-Instruct-4bit` at revision
 `3dd939c621c08e5753d5b89f35a2642cd83b98ca`. The worker checks the weights
-against a pinned SHA-256 hash. The main environment needs the MCP Python
+against a pinned SHA-256 hash. It uses the runner’s Python interpreter in isolated mode.
+The same environment needs the MCP Python
 client and the local audit setup for all three tools described below.
 The local runner does not use OpenCode. Run only on the trusted fixtures.
 
 ```sh
 mkdir -p results
 python -m research.audit.controls results/controls.json
-python -m research.audit.local_agent "$BASE" results/controls.json "$MLX_PYTHON" "$MODEL_DIR" results/graded.jsonl
+python -m research.audit.local_agent "$BASE" results/controls.json "$MODEL_DIR" results/graded.jsonl
 ```
 
 Each task gets three sampled queries from the model. Each query is shared
@@ -118,7 +119,8 @@ hashes, outcomes and call metadata, excluding private reasoning and tool bodies.
 `balanced.json` pairs one new exact request with one description for each of
 21 targets. It includes 21 absent features. Use the same snapshot revisions
 as above. Use `python -m research.audit.score_live RESULTS` on the extracted
-audit evidence folder containing the matrix and the component inputs. The
+audit evidence folder containing the matrix and the component inputs. Run
+from its parent directory and keep the input files inside the results folder. The
 scorer checks the trial order, duplicates, model consistency, grading evidence
 and denominators before calculating a rating. A completed tool call proves
 the tool responded. It does not demonstrate that the model used the answer.
