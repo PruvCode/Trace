@@ -33,7 +33,11 @@ _EXECUTABLE = (
 
 def discovery_filter(query, scope):
     scope_filter = SCOPE_FILTERS[scope]
-    return scope_filter if _DECLARATION_QUERY.search(query) else f"{scope_filter} AND {_EXECUTABLE}"
+    if re.search(r"\b(readme|markdown|documentation|docs|adr|guide)\b", query, re.I):
+        return f"{scope_filter} AND n.kind='heading'"
+    if _DECLARATION_QUERY.search(query) or re.search(r"\b(sql|tables?|views?|structs?)\b", query, re.I):
+        return f"{scope_filter} AND n.kind!='heading'"
+    return f"{scope_filter} AND {_EXECUTABLE}"
 
 
 def lexical_nodes(conn, query, limit, scope, file=None, *, literal=False):
@@ -84,7 +88,7 @@ def code_documents(conn, project, *, reusable=None):
     sources = {}
     previous_path = None
     for row in conn.execute(
-        CODE_ROWS + " WHERE n.line IS NOT NULL ORDER BY n.path,n.line,n.id LIMIT ?", (MAX_DOCUMENTS,)
+        CODE_ROWS + " WHERE n.line IS NOT NULL ORDER BY n.kind='heading',n.path,n.line,n.id LIMIT ?", (MAX_DOCUMENTS,)
     ):
         if row["path"] != previous_path:
             sources.clear()

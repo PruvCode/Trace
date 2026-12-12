@@ -9,7 +9,7 @@ import json
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
-from memory import store
+from memory import polyglot, store
 from memory.code_graph import Resolution
 from memory.graph_model import Fragment
 from memory.web_structure import TS_SUFFIXES
@@ -54,6 +54,8 @@ def _id(*parts) -> str:
 
 def _language(path: str) -> str:
     suffix = PurePosixPath(path).suffix.lower()
+    if suffix in polyglot.LANGUAGES:
+        return polyglot.LANGUAGES[suffix]
     if suffix in TS_SUFFIXES:
         return "typescript"
     return {".py": "python", ".astro": "astro", ".gs": "apps-script"}.get(suffix, "javascript")
@@ -295,7 +297,8 @@ def exact_nodes(conn, selector, file=None, limit=5):
     rows = conn.execute(sql.format(condition), (*parameters, file, file, limit)).fetchall()
     if rows or separator:
         return rows
-    return conn.execute(sql.format("name=?"), (selector, file, file, limit)).fetchall()
+    matches = conn.execute(sql.format("name=? AND kind!='heading'"), (selector, file, file, limit)).fetchall()
+    return matches or conn.execute(sql.format("name=? AND kind='heading'"), (selector, file, file, limit)).fetchall()
 
 
 def callers(conn, selector: str, limit: int = 10, offset: int = 0, *, include_unresolved: bool = False) -> dict:

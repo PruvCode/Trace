@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
-from memory import typescript_config
+from memory import polyglot, typescript_config
 from memory.graph_model import Fragment, Observation
 from memory.web_structure import TS_SUFFIXES, WEB_SUFFIXES
 
@@ -146,7 +146,8 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
             ts_configs: dict[str, typescript_config.Config] | None = None,
             output_mappings: dict[str, set[tuple[str, str]]] | None = None) -> list[Resolution]:
     python_files = {file for file in fragments if file.lower().endswith(".py")}
-    web_files = set(fragments) - python_files
+    other = {p: f for p, f in fragments.items() if PurePosixPath(p).suffix.lower() in polyglot.LANGUAGES}
+    web_files = set(fragments) - python_files - other.keys()
     exports = _package_exports(packages, web_files, output_mappings or {})
     type_declarations = {
         (path, item.name, item.line) for path in web_files for item in fragments[path].definitions
@@ -233,8 +234,10 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
                 pending.append((target, member if original == "*" else original))
         return next(iter(matches), None)
 
-    result = []
+    result = [Resolution(path, obs, *target) for path, obs, target in polyglot.targets(other)]
     for path, fragment in fragments.items():
+        if path in other:
+            continue
         targets = {}
         for observation in fragment.observations:
             module, symbol, level = observation.module, observation.symbol, observation.level

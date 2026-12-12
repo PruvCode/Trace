@@ -15,6 +15,13 @@ dependencies = [
     "tree-sitter-javascript>=0.25,<0.26",
     "tree-sitter-typescript>=0.23.2,<0.24",
     "tree-sitter-html>=0.23.2,<0.24",
+    "tree-sitter-go~=0.25.0",
+    "tree-sitter-rust~=0.24.2",
+    "tree-sitter-java~=0.23.5",
+    "tree-sitter-c~=0.24.2",
+    "tree-sitter-cpp~=0.23.4",
+    "tree-sitter-markdown~=0.5.4",
+    "tree-sitter-sql~=0.3.13",
     # Phase 4.1 real-agent adapter: OpenAI-compatible client only.
     # Lazy use: the automated suite runs keyless via fakes; only real
     # (manual, credentialed) runs touch this package.

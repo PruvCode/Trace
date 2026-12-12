@@ -77,7 +77,7 @@ namespace Nested { export function deep() { helper(); } }
 
     stats = project.init_project(root)
     database = project.db_path(root)
-    assert stats["parsed_files"] == 6
+    assert stats["parsed_files"] == 7
     with closing(store.connect(database)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         run = only(conn, "run", "pkg/service.py")
@@ -112,7 +112,8 @@ namespace Nested { export function deep() { helper(); } }
         render = only(conn, "render", "apps/web/Component.astro")
         assert render["byte_column"] == (root / render["path"]).read_bytes().index(b"render") + 1
         assert outgoing(conn, render)[0]["target_id"] == ts_helper["id"]
-        assert only(conn, "reference.md")["source_status"] == "inventory"
+        assert only(conn, "reference.md")["source_status"] == "indexed"
+        assert only(conn, "inventory only")["kind"] == "heading"
         assert not entity_graph.query(conn, name=".env")["matches"]
         assert store.find_definition(conn, "run")[0]["kind"] in {"function", "method"}
 
@@ -159,7 +160,7 @@ def test_incremental_graph_updates_unchanged_callers_and_matches_clean_build(tmp
 
     consumer.write_text("import { run } from './renamed';\nexport function caller() { run(); }\n", encoding="utf-8")
     write(root, "docs/new.md", "# inventory\n")
-    assert structural.ensure_structural_memory(root)["parsed_files"] == 1
+    assert structural.ensure_structural_memory(root)["parsed_files"] == 2
     with closing(store.connect(database)) as conn:
         assert outgoing(conn, caller)[0]["target_id"] == only(conn, "run")["id"]
         assert only(conn, "new.md")["kind"] == "file"

@@ -18,7 +18,7 @@ import zlib
 import tree_sitter_python
 from tree_sitter import Language, Parser, Query, QueryCursor
 
-from memory import code_graph, entity_graph, python_structure, source_files, typescript_config, web_structure
+from memory import code_graph, entity_graph, polyglot, python_structure, source_files, typescript_config, web_structure
 from memory import store as store_mod
 from memory.graph_model import Definition, Fragment
 
@@ -171,8 +171,8 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
 
 
 INDEX_VERSION = "trace-entity-graph-4"
-PARSER_VERSION = 7
-CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES)
+PARSER_VERSION = 8
+CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES, *polyglot.LANGUAGES)
 
 
 def _fingerprint(root: Path, files, observed: dict[str, str | None] | None = None) -> str:
@@ -194,6 +194,8 @@ def _fingerprint(root: Path, files, observed: dict[str, str | None] | None = Non
 
 
 def _parse(path: str, source: bytes, suffix: str) -> Fragment:
+    if suffix in polyglot.LANGUAGES:
+        return polyglot.extract(source, suffix)
     if suffix != ".py":
         return web_structure.extract(source, suffix)
     tree = _parser().parse(source)

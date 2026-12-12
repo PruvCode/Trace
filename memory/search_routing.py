@@ -42,7 +42,7 @@ _SOURCE_SUFFIXES = frozenset(
         "txt",
         "go",
         "rs",
-        "java",
+        "java", "c", "h", "cpp", "cc", "hpp", "cxx", "markdown",
     }
 )
 _OUTSIDE = re.compile(r'(?<!\S)["`]?(?:[a-zA-Z]:[/\\]|\.\.[/\\]|[/\\])[^\s]+\.[a-zA-Z][a-zA-Z0-9]*')
