@@ -407,7 +407,7 @@ def find_definitions(project: Path, name: str, limit: int = 10) -> list[dict]:
 
 
 def lookup_code(project: Path, query: str = "", symbols=(), *, semantic: bool | None = None,
-                mode=None, scope: str = "code", file: str | None = None) -> str:
+                mode=None, scope: str = "code", file: str | None = None, edit_task: str | None = None) -> str:
     from memory import lookup
 
     project = project.resolve()
@@ -415,7 +415,7 @@ def lookup_code(project: Path, query: str = "", symbols=(), *, semantic: bool | 
     with closing(store_mod.connect(require_db(project))) as conn:
         conn.execute("BEGIN")
         return lookup.lookup(conn, project, query=query, symbols=symbols, semantic=semantic,
-                             mode=mode, scope=scope, file=file)
+                             mode=mode, scope=scope, file=file, edit_task=edit_task)
 
 
 def index_semantics(project: Path) -> dict:

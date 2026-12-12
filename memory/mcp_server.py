@@ -153,8 +153,8 @@ def _connect(*, refresh: bool = True) -> sqlite3.Connection:
 @_user_errors
 def lookup_code(query: str = "", symbols: list[str] | None = None, semantic: bool | None = None,
                 scope: Literal["code", "tests", "all"] = "code", mode: Mode | None = None,
-                file: str | None = None) -> str:
-    """Get code and resolved calls. Symbols are exact. Discovery routes automatically unless mode is set."""
+                file: str | None = None, edit_task: str | None = None) -> str:
+    """Get definitions and resolved calls. Supply edit_task to rank files for a change. This never edits files."""
     from memory import lookup
 
     root = _project_root()
@@ -163,7 +163,7 @@ def lookup_code(query: str = "", symbols: list[str] | None = None, semantic: boo
     with closing(_connect()) as conn:
         conn.execute("BEGIN")
         return lookup.lookup(conn, root.resolve(), query=query, symbols=symbols or (), semantic=semantic,
-                             mode=mode, scope=scope, file=file)
+                             mode=mode, scope=scope, file=file, edit_task=edit_task)
 
 
 @server.tool(annotations=LOCAL_READ)

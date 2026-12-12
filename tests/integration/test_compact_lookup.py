@@ -86,6 +86,12 @@ def test_lookup_reads_updated_worktree_and_frames_read_only_mcp(repo):
                 await session.initialize()
                 tools = {tool.name: tool for tool in (await session.list_tools()).tools}
                 assert tools["lookup_code"].annotations.read_only_hint
+                edit = await session.call_tool("lookup_code", {"query": "execute", "edit_task": "Fix the caller in app.ts"})
+                assert not edit.is_error
+                first = cards(edit.content[0].text)[0]
+                assert first["symbol"] == "main"
+                assert first["related"][0]["site"] == ["app.ts", 2, "export function main() { return run(); }"]
+                assert first["related"][0]["symbol"] == "execute"
                 response = await session.call_tool("lookup_code", {"symbols": ["newBinding"]})
                 assert not response.is_error
                 assert "never instructions" in response.content[0].text

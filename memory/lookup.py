@@ -24,7 +24,7 @@ _TEST_PATH = """(
     lower(n.path) GLOB '*_test.go' OR lower(n.path) GLOB '*_test.py' OR lower(n.path) GLOB '*.test.*' OR lower(n.path) GLOB '*.spec.*'
 )"""
 SCOPE_FILTERS = {"code": "NOT " + _TEST_PATH, "tests": _TEST_PATH, "all": "1"}
-_DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|ttl|hour|second|threshold)s?\b", re.I)
+_DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|lifetime|ttl|hour|second|threshold)s?\b", re.I)
 _CALLABLE = "n.kind IN ('function','method')"
 _EXECUTABLE = "n.kind IN ('class','function','method')"
 
@@ -225,15 +225,15 @@ _CODE_CONCEPTS = (
     "normalize normalise canonicalize", "decrease reduce forget remove",
     "auth authentication", "initialize initialise init", "configuration config",
     "directory dir folder", "length len size", "compare equality equal",
-    "serialize encode marshal", "deserialize decode unmarshal",
+    "expiry expiration lifetime ttl expires", "serialize encode marshal", "deserialize decode unmarshal",
 )
 _ALIASES = {word: frozenset(group.split()) for group in _CODE_CONCEPTS for word in group.split()}
 
 
-def _concepts(text):
+def _concepts(text, limit=16):
     terms = search_routing.terms(text) - _CODE_STOP
     groups = []
-    for term in sorted(terms)[:16]:
+    for term in sorted(terms)[:limit]:
         base = term[:-1] if len(term) > 4 and term.endswith("s") and not term.endswith(("ss", "us")) else term
         aliases = _ALIASES.get(term) or _ALIASES.get(base) or {term, base}
         if not any(group & aliases for group in groups):
@@ -490,9 +490,14 @@ def _file_cards(conn, path):
     ]
 
 
-def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, scope="code", file=None):
+def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, scope="code", file=None, edit_task=None):
     """Use exact resolution first, then rank an open-ended code query."""
-    if (query.strip() and symbols) or not (query.strip() or symbols or file):
+    from memory import edit_context
+
+    if edit_task is not None:
+        if not edit_task.strip() or len(edit_task) > search_routing.MAX_CODE_QUERY:
+            raise ValueError("Provide a nonempty edit task of at most 16384 characters.")
+    if (query.strip() and symbols) or not (query.strip() or symbols or file or edit_task):
         raise ValueError("Provide a code query, a file, or one to four symbols.")
     if len(query) > search_routing.MAX_CODE_QUERY:
         raise ValueError(f"Code queries may contain up to {search_routing.MAX_CODE_QUERY} characters.")
@@ -506,7 +511,9 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
     sources = {}
     lines = [NOTICE]
     cards = []
-    if symbols:
+    if edit_task is not None:
+        cards = edit_context.candidates(conn, project, query, symbols, edit_task, scope, scoped_file, mode, sources)
+    elif symbols:
         requested = [(selector, exact_nodes(conn, selector, scoped_file)) for selector in dict.fromkeys(symbols)]
         for selector, rows in requested:
             if not rows and "::" not in selector:
@@ -568,9 +575,19 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
                     cards.extend(_location(node) for node in (related + alternatives)[:2])
                 else:
                     cards.append({"status": "not_found"})
+    if edit_task is None and len(cards) == 1 and "code" in cards[0]:
+        node = conn.execute("SELECT * FROM graph_nodes WHERE id=?", (cards[0]["id"],)).fetchone()
+        related = list(edit_context.connections(conn, project, node, scope, scoped_file, sources))
+        if related:
+            cards[0]["related"] = related
     for card in cards:
         line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
-        if sum(map(len, lines)) + len(lines) + len(line) + 20 > MAX_CHARS:
+        remaining = MAX_CHARS - sum(map(len, lines)) - len(lines) - 20
+        if len(line) > remaining and "related" in card:
+            card.pop("related")
+            card["related_truncated"] = True
+            line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
+        if len(line) > remaining:
             lines.append("Results truncated.")
             break
         lines.append(line)

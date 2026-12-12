@@ -89,6 +89,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--file", help="restrict discovery or symbol lookup to a repository-relative file")
     p.add_argument("--scope", choices=("code", "tests", "all"), default="code", help="discovery scope")
     p.add_argument("--project", default=".", help="project directory")
+    p.add_argument("--edit", dest="edit_task", help="rank possible files for this change without editing them")
     p.set_defaults(func=cmd_lookup)
 
     p = sub.add_parser("semantic-index", help="build optional offline code and memory vectors")
@@ -1231,7 +1232,7 @@ def cmd_capture(args) -> int:
 def cmd_lookup(args) -> int:
     try:
         result = project_mod.lookup_code(Path(args.project), args.query, args.symbol, mode=args.mode,
-                                         scope=args.scope, file=args.file)
+                                         scope=args.scope, file=args.file, edit_task=args.edit_task)
     except ValueError as exc:
         raise project_mod.TraceUserError("could not look up code", str(exc), "See trace lookup --help.") from exc
     print(result)
