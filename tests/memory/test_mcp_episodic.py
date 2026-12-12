@@ -16,6 +16,7 @@ EXPECTED_TOOLS = [
     "find_callers",
     "find_change_impact",
     "find_definition",
+    "find_import_cycles",
     "get_git_history",
     "get_rules",
     "get_task_context",

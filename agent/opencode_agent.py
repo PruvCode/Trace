@@ -43,6 +43,7 @@ MEMORY_TOOL_NAMES = frozenset(
         "lookup_code",
         "find_callers",
         "find_change_impact",
+        "find_import_cycles",
         "search_symbols",
         "record_event",
         "search_events",

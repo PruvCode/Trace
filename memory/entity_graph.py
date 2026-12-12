@@ -9,7 +9,7 @@ import json
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
-from memory import store
+from memory import polyglot, store
 from memory.code_graph import Resolution
 from memory.graph_model import Fragment
 from memory.web_structure import TS_SUFFIXES
@@ -54,6 +54,8 @@ def _id(*parts) -> str:
 
 def _language(path: str) -> str:
     suffix = PurePosixPath(path).suffix.lower()
+    if suffix in polyglot.LANGUAGES:
+        return polyglot.LANGUAGES[suffix]
     if suffix in TS_SUFFIXES:
         return "typescript"
     return {".py": "python", ".astro": "astro", ".gs": "apps-script"}.get(suffix, "javascript")
@@ -233,6 +235,9 @@ def query(conn, node_id: str | None = None, name: str | None = None, limit: int 
     header = {"index_generation": stamp["file_mtimes"], "revision_kind": "working-tree", "limit": limit, "offset": offset}
     if name is not None:
         query_text = name.strip()
+        if "::" in query_text:
+            rows = exact_nodes(conn, query_text, limit=offset + limit + 1)[offset:]
+            return {**header, "matches": [_node_result(row) for row in rows[:limit]], "has_more": len(rows) > limit}
         rows = conn.execute(
             "SELECT n.*, f.source_hash FROM graph_nodes n LEFT JOIN structural_fragments f ON f.file=n.path"
             " WHERE n.name=? OR n.qualified_name=? OR n.path=? ORDER BY n.path, n.line, n.kind, n.id LIMIT ? OFFSET ?",
@@ -276,22 +281,33 @@ def query(conn, node_id: str | None = None, name: str | None = None, limit: int 
     return result
 
 
+def exact_nodes(conn, selector, file=None, limit=5):
+    selector = selector.strip().replace("\\", "/")
+    path, separator, name = selector.removeprefix("./").partition("::")
+    if separator:
+        condition = "path=? AND (name=? OR qualified_name=?)"
+        parameters = (path, name, f"{path}.{name}")
+    else:
+        condition = "id=? OR qualified_name=?"
+        parameters = (selector, selector)
+    sql = (
+        "SELECT * FROM graph_nodes WHERE line IS NOT NULL AND ({}) AND (? IS NULL OR path=?) "
+        "ORDER BY path,line,id LIMIT ?"
+    )
+    rows = conn.execute(sql.format(condition), (*parameters, file, file, limit)).fetchall()
+    if rows or separator:
+        return rows
+    matches = conn.execute(sql.format("name=? AND kind!='heading'"), (selector, file, file, limit)).fetchall()
+    return matches or conn.execute(sql.format("name=? AND kind='heading'"), (selector, file, file, limit)).fetchall()
+
+
 def callers(conn, selector: str, limit: int = 10, offset: int = 0, *, include_unresolved: bool = False) -> dict:
     """Page through resolved call sites for one exact graph definition."""
     if not 0 <= offset <= 1_000_000:
         raise ValueError("caller offset must be between 0 and 1000000")
     limit = store.clamp_limit(limit)
-    selector = selector.strip().replace("\\", "/")
-    rows = conn.execute(
-        "SELECT id, name, qualified_name, path, line FROM graph_nodes "
-        "WHERE line IS NOT NULL AND (id=? OR qualified_name=?) "
-        "ORDER BY path, line, byte_column, id LIMIT 11", (selector, selector),
-    ).fetchall()
-    if not rows:
-        rows = conn.execute(
-            "SELECT id, name, qualified_name, path, line FROM graph_nodes WHERE line IS NOT NULL AND name=? "
-            "ORDER BY path, line, byte_column, id LIMIT 11", (selector,),
-        ).fetchall()
+    rows = [{key: row[key] for key in ("id", "name", "qualified_name", "path", "line")}
+            for row in exact_nodes(conn, selector, limit=11)]
     page = {"status": "ok", "callers": [], "total": 0, "offset": offset, "limit": limit, "next_offset": None}
     if not rows:
         return {**page, "status": "not_found"}

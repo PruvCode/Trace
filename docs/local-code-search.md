@@ -16,6 +16,11 @@ needs no model or extra dependencies. Rerun it after source changes to include
 new and changed excerpts. The default discovery scope is production code.
 Use `--scope tests` or `--scope all` to include tests in discovery.
 
+File queries such as `trace lookup src/main.ts` show a short inventory.
+To select a specific declaration, use `trace lookup --symbol src/main.ts::run`.
+For impact, use `trace graph --impact src/main.ts::run`. Inspect circular
+imports with `trace graph --cycles`.
+
 ## Search modes
 
 See the [retrieval architecture](architecture/retrieval.md) for the
@@ -46,6 +51,30 @@ A repository-relative source path in a question or an explicit `--file` option
 constrains both search channels. File-scoped memory searches return findings
  linked to that file. To scope a quoted phrase or Boolean query, supply
 `--file`. Findings linked to changed or missing files carry a freshness warning.
+
+For indexed questions, TRACE also checks the words in declaration names.
+For example, `initialise configuration` can locate `init_config`. Related
+words count once, so repeating synonyms cannot supply multiple pieces of
+evidence. This route uses SQLite, respects file and test filters and needs no
+new model. It also works alongside optional automatic and hybrid search.
+Exact symbols, explicit literal queries and vector-only ranking skip this route.
+
+Search also indexes up to 480 characters of nearby `//` or `/* ... */` comments
+directly above non-Python functions and methods. Comments go through the same
+redaction as code. Results still show the declaration's original lines.
+After upgrading, run `trace lookup-index .` for keyword search or
+`trace semantic-index .` to update both indexes. TRACE checks the indexed
+text before reusing vectors from an older index.
+
+Named technologies need support in the selected files. Some multiword
+requests also need two concepts in a declaration or two matching words in a
+single indexed excerpt. These checks reduce unrelated answers but can miss
+paraphrases. Try a shorter question or use an exact symbol when available.
+
+New agent findings linked to a working file can use a saved content hash.
+When a unique symbol is known, edits to unrelated functions can leave that
+finding current. Reindexing can identify a move to a single identical file.
+Older records without snapshots still use their prior freshness checks.
 
 ## Memory query fallback
 
@@ -102,6 +131,13 @@ For higher-quality code ranking on the comparison set, optionally set
 CodeRankEmbed uses more disk space and runs solely on CPU in TRACE.
 Rerun `trace semantic-index .` after changing the configured model.
 Finding recall continues to use MiniLM.
+
+Use `trace semantic-index . --background` to start a local worker. Read
+its reported log in `.agent-memory` to confirm completion or see errors.
+The default inference thread count is four. Set `TRACE_EMBED_THREADS`
+to an integer from 1 through 8 to adjust it. SQLite 3.43 and later can
+reuse unchanged keyword rows on indexes built with contentless deletion.
+Older indexes still rebuild their keyword rows.
 
 For MCP set `TRACE_SEMANTIC_MODEL_DIR` in the server process environment.
 The model is loaded on the first query that needs it in each process. A missing

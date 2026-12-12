@@ -212,7 +212,7 @@ def search_symbols(query: str, limit: int = 10) -> list[dict]:
 @server.tool(annotations=LOCAL_READ)
 @_user_errors
 def find_change_impact(target: str, depth: int = 2, limit: int = 10) -> dict:
-    """Find potentially affected files and tests from a node ID, exact symbol, or relative file path.
+    """Find files and tests affected by a path::symbol, node ID, exact symbol, or relative file path.
 
     Returns resolved static dependency chains with source locations. Depth is 1–5.
     If the target is ambiguous, retry with a candidate node ID.
@@ -220,6 +220,15 @@ def find_change_impact(target: str, depth: int = 2, limit: int = 10) -> dict:
     with closing(_connect()) as conn:
         conn.execute("BEGIN")
         return redact_mod.redact_value(change_impact.query(conn, target, depth, limit))
+
+
+@server.tool(annotations=LOCAL_READ)
+@_user_errors
+def find_import_cycles(limit: int = 10) -> dict:
+    """List groups of files that import one another, directly or indirectly."""
+    with closing(_connect()) as conn:
+        conn.execute("BEGIN")
+        return redact_mod.redact_value(change_impact.cycles(conn, limit))
 
 
 @server.tool()

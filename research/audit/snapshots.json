@@ -1,0 +1,51 @@
+{
+  "django": {
+    "url": "https://github.com/django/django.git",
+    "revision": "f608b2407eb85b6874ba1b80c7fd4967bfef8164",
+    "cone": [
+      "django/db/models"
+    ]
+  },
+  "fastapi": {
+    "url": "https://github.com/fastapi/fastapi.git",
+    "revision": "a11076c7e22a1d756f3641e7e4a8d8b4b886b229",
+    "cone": [
+      "fastapi"
+    ]
+  },
+  "gin": {
+    "url": "https://github.com/gin-gonic/gin.git",
+    "revision": "eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8",
+    "cone": [
+      "binding"
+    ]
+  },
+  "next.js": {
+    "url": "https://github.com/vercel/next.js.git",
+    "revision": "2b11162c804dbff92b5b9e8314ff9de3a3994258",
+    "cone": [
+      "packages/next/src/shared/lib"
+    ]
+  },
+  "react": {
+    "url": "https://github.com/facebook/react.git",
+    "revision": "bd1b10d8245dafb4aa78bd459ea546464fd0faa0",
+    "cone": [
+      "packages/react/src"
+    ]
+  },
+  "sqlite": {
+    "url": "https://github.com/sqlite/sqlite.git",
+    "revision": "6e5523c7d53e76269b6ad902ca817772e4e90e2e",
+    "cone": [
+      "src"
+    ]
+  },
+  "tokio": {
+    "url": "https://github.com/tokio-rs/tokio.git",
+    "revision": "d92e3356a282933fa498d096f0f4cd15f2fe8185",
+    "cone": [
+      "tokio/src/sync"
+    ]
+  }
+}

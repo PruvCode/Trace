@@ -93,6 +93,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("semantic-index", help="build optional offline code and memory vectors")
     _project_arg(p)
+    p.add_argument("--background", action="store_true", help="run offline indexing separately and print the log path")
     p.set_defaults(func=cmd_semantic_index)
 
     p = sub.add_parser("lookup-index", help="index code text for compact lookup without a model")
@@ -186,6 +187,7 @@ def build_parser() -> argparse.ArgumentParser:
     selector.add_argument("--node", help="focus an entity by its graph ID")
     selector.add_argument("--find", help="match an exact name, qualified name, or relative path")
     selector.add_argument("--event", type=int, help="inspect one graph history event by ID")
+    selector.add_argument("--cycles", action="store_true", help="show circular import groups")
     selector.add_argument("--impact", help="find files potentially affected by a node, symbol or relative file path")
     p.add_argument("--depth", type=int, help="maximum dependency steps for --impact (1–5, default 2)")
     p.add_argument("--format", choices=("text", "json"), help="format for --impact (text in a terminal)")
@@ -710,6 +712,15 @@ def cmd_graph(args) -> int:
             result = project_mod.code_impact(project, args.impact, depth, args.limit)
         elif args.depth is not None or args.format is not None:
             raise ValueError("--depth and --format require --impact")
+        elif args.cycles:
+            if args.offset:
+                raise ValueError("--offset is unavailable with --cycles")
+            from contextlib import closing
+            from memory import change_impact, store
+
+            project_mod.ensure_structural_memory(project)
+            with closing(store.connect(project_mod.require_db(project))) as conn:
+                result = change_impact.cycles(conn, args.limit)
         elif args.event is not None:
             from contextlib import closing
             from memory import entity_history, store
@@ -1229,6 +1240,17 @@ def cmd_lookup(args) -> int:
 
 def cmd_semantic_index(args) -> int:
     try:
+        if args.background:
+            from tempfile import NamedTemporaryFile
+            root = Path(args.path).resolve()
+            project_mod.require_db(root)
+            with NamedTemporaryFile(prefix="semantic-", suffix=".log", dir=root / ".agent-memory", delete=False) as log:
+                worker = subprocess.Popen(
+                    [sys.executable, "-m", "trace_memory.cli", "semantic-index", str(root)],
+                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                )
+                print(json.dumps({"status": "started", "pid": worker.pid, "log": log.name}))
+            return EXIT_OK
         result = project_mod.index_semantics(Path(args.path))
     except ValueError as exc:
         raise project_mod.TraceUserError("could not index semantic vectors", str(exc),

@@ -93,3 +93,18 @@ def test_impact_terminates_on_cycles_and_marks_python_tests(tmp_path):
         ("session.py", False), ("tests/test_timer.py", True),
     ]
     assert not impact["truncated"]
+
+
+def test_shared_selector_and_cycle_groups(tmp_path, capsys):
+    write(tmp_path, "a.py", "from b import run\ndef start(): return run()\n")
+    write(tmp_path, "b.py", "from c import stop\ndef run(): return stop()\n")
+    write(tmp_path, "c.py", "from a import start\ndef stop(): return start()\n")
+    write(tmp_path, "outside.py", "from a import start\ndef run(): return start()\n")
+    project.init_project(tmp_path)
+    selector = "b.py::run"
+    assert project.find_definitions(tmp_path, selector)[0]["file"] == "b.py"
+    assert project.callers_page(tmp_path, selector)["callers"][0]["file"] == "a.py"
+    assert project.code_impact(tmp_path, selector, 1, 10)["affected"][0]["path"] == "a.py"
+    assert project.code_impact(tmp_path, "run", 1, 10)["status"] == "ambiguous"
+    assert cli.main(["graph", str(tmp_path), "--cycles"]) == 0
+    assert json.loads(capsys.readouterr().out)["groups"] == [["a.py", "b.py", "c.py"]]

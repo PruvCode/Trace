@@ -10,7 +10,7 @@ import re
 import stat
 from tempfile import TemporaryDirectory
 
-from memory import episodic, lookup, redact
+from memory import episodic, lookup, redact, search_routing
 
 
 @dataclass(frozen=True)
@@ -86,7 +86,14 @@ class LocalModel:
         self.np = np
         self.spec = spec
         options = ort.SessionOptions()
-        options.intra_op_num_threads = 1
+        try:
+            threads = int(os.environ.get("TRACE_EMBED_THREADS", "4"))
+        except ValueError as exc:
+            raise ValueError("TRACE_EMBED_THREADS must be an integer from 1 to 8") from exc
+        if not 1 <= threads <= 8:
+            raise ValueError("TRACE_EMBED_THREADS must be an integer from 1 to 8")
+        options.intra_op_num_threads = min(os.cpu_count() or 1, threads)
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
         options.inter_op_num_threads = 1
         with TemporaryDirectory(prefix="trace-model-") as directory:
             staged = Path(directory)
@@ -153,32 +160,46 @@ def _event_documents(conn):
     for row in conn.execute(_EVENT_ROWS + " ORDER BY e.id DESC LIMIT ?", (_scope(conn), MAX_DOCUMENTS)):
         payload = json.loads(row["payload"])
         if not _is_captured_tool_activity(payload) and (finding := _finding_text(payload)):
-            yield "event", str(row["id"]), row["timestamp"], redact.redact_text(finding[:1800])
+            # The uncased tokenizer already splits underscores but loses camel-case boundaries.
+            aliases = " ".join(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", word)
+                               for word in re.findall(r"\b[a-zA-Z]*[a-z][A-Z][a-zA-Z]*\b", finding[:1800]))
+            body = (finding[:1800] + " " + aliases[:256]).strip()
+            yield "event", str(row["id"]), row["timestamp"], redact.redact_text(body)
 
 
 def rebuild(conn, project):
     """Reuse unchanged vectors and publish the derived index in one transaction."""
-    models = {kind: _model(kind) for kind in ("event", "code")}
     version = conn.execute("PRAGMA data_version").fetchone()[0]
-    code_documents = list(lookup.code_documents(conn, project))
-    documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
-    documents.extend(_event_documents(conn))
     existing = (
         {
             (row["kind"], row["key"]): dict(row)
             for row in conn.execute(
-                "SELECT kind,key,digest,model,vector FROM semantic_vectors",
+                "SELECT kind,key,stamp,digest,model,vector FROM semantic_vectors",
             )
         }
         if _table_exists(conn)
         else {}
     )
+    reusable = set()
+    if existing and lookup.has_document_digests(conn) and conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts' AND sql LIKE '%contentless_delete=1%'"
+    ).fetchone():
+        spec, _ = _spec("code")
+        reusable = {(key, stamp) for key, stamp, digest in conn.execute(
+                        "SELECT node,stamp,digest FROM code_lookup_documents"
+                    )
+                    if (old := existing.get(("code", key))) and old["stamp"] == stamp
+                    and old["digest"] == digest and old["model"] == spec.version and isinstance(old["vector"], bytes)
+                    and len(old["vector"]) == spec.dimension * 4}
+    code_documents = list(lookup.code_documents(conn, project, reusable=reusable))
+    documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
+    documents.extend(_event_documents(conn))
     rows = []
     pending = {"code": [], "event": []}
     for kind, key, stamp, body in documents:
         spec, _ = _spec(kind)
-        digest = hashlib.sha256(body.encode()).hexdigest()
         old = existing.get((kind, key))
+        digest = old["digest"] if body is None else hashlib.sha256(body.encode()).hexdigest()
         metadata = (kind, key, stamp, digest, spec.version)
         if (
             old
@@ -191,9 +212,16 @@ def rebuild(conn, project):
         else:
             pending[kind].append((metadata, body))
     for kind, changed in pending.items():
+        if not changed:
+            continue
+        model = _model(kind)
+        # Similar-length sequences waste less padding. Keep event order stable
+        # because dynamic quantization can change the ranking of small batches.
+        if kind == "code":
+            changed.sort(key=lambda item: len(item[1]))
         for start in range(0, len(changed), 32):
             batch = changed[start : start + 32]
-            vectors = models[kind].encode([body for _, body in batch])
+            vectors = model.encode([body for _, body in batch])
             for (metadata, _), vector in zip(batch, vectors, strict=True):
                 rows.append((*metadata, vector.tobytes()))
     with conn:
@@ -206,8 +234,14 @@ def rebuild(conn, project):
                 model TEXT NOT NULL, vector BLOB NOT NULL, PRIMARY KEY(kind,key)
             )
         """)
-        conn.execute("DELETE FROM semantic_vectors")
-        conn.executemany("INSERT INTO semantic_vectors VALUES (?,?,?,?,?,?)", rows)
+        remaining = {(row[0], row[1]) for row in rows}
+        conn.executemany("DELETE FROM semantic_vectors WHERE kind=? AND key=?", existing.keys() - remaining)
+        conn.executemany("""
+            INSERT INTO semantic_vectors VALUES (?,?,?,?,?,?)
+            ON CONFLICT(kind,key) DO UPDATE SET stamp=excluded.stamp, digest=excluded.digest,
+                model=excluded.model, vector=excluded.vector
+            WHERE stamp<>excluded.stamp OR digest<>excluded.digest OR model<>excluded.model OR vector<>excluded.vector
+        """, rows)
         lookup.publish_terms(conn, code_documents)
     return {
         "code": sum(row[0] == "code" for row in rows),
@@ -249,12 +283,23 @@ def _rank(conn, query, kind, scope="all", *, file=None):
             row for row in rows if isinstance(row["embedding"], bytes) and len(row["embedding"]) == spec.dimension * 4
         ]
         matrix = np.frombuffer(b"".join(row["embedding"] for row in valid), dtype="<f4").reshape((-1, spec.dimension))
-        scores = matrix @ model.encode([spec.query_prefix + redact.redact_text(query[:512])])[0]
+        clean = redact.redact_text(query[:512])
+        scores = matrix @ model.encode([spec.query_prefix + clean])[0]
+        if kind == "event" and not (scores >= MIN_SIMILARITY[kind]).any():
+            aliases = search_routing.related_terms(clean)
+            if aliases:
+                scores = matrix @ model.encode([clean + " " + " ".join(aliases)])[0]
     except Exception:
         # Explicit queries stay usable when the optional model or native runtime is unavailable.
         return [], "lexical (local model unavailable)"
+    # Require explicit acronym evidence for technology-specific memory questions.
+    required = {t.casefold() for t in re.findall(r"\b[A-Z]{4,}\b", query)} if kind == "event" else set()
+    required.difference_update({"http", "https", "json", "html", "code"})
+    if query.isupper():
+        required.clear()
     ranked = sorted(
-        ((float(score), row) for score, row in zip(scores, valid, strict=True) if score >= MIN_SIMILARITY[kind]),
+        ((float(score), row) for score, row in zip(scores, valid, strict=True)
+         if score >= MIN_SIMILARITY[kind] and (not required or required <= search_routing.terms(row["payload"]))),
         key=lambda item: (-item[0], str(item[1]["id"])),
     )
     return [row for _, row in ranked[:12]], "hybrid" if ranked else "lexical (no close semantic matches)"

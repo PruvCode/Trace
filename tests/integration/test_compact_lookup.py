@@ -339,6 +339,9 @@ def test_routed_memory_preserves_file_scope_lifecycle_and_evidence(repo, fake_en
     assert [row["id"] for row in direct] == [current]
     modified = (repo / "lib.ts").stat().st_mtime + 60
     os.utime(repo / "lib.ts", (modified, modified))
+    assert "freshness" not in project.get_recent_context(repo, query)[0]
+    with (repo / "lib.ts").open("a") as source:
+        source.write("\n// update\n")
     assert "changed after this was recorded" in project.get_recent_context(repo, query)[0]["freshness"]
     n_calls = len(fake_encoder.queries)
     dialogue.recall(project.db_path(repo), "fresh", "When should workers halt?")
@@ -404,3 +407,133 @@ def test_memory_fallback_reports_a_miss_and_distinguishes_invalid_config(repo, c
     fallback.write_text('invalid config', encoding="utf-8")
     assert cli.main(["context", query, "--project", str(repo)]) == 2
     assert "Could not read .trace/memory-fallback.toml" in capsys.readouterr().err
+
+
+def test_exported_object_member_and_barrel_locations(tmp_path):
+    (tmp_path / "tools.mjs").write_text("export default {\n  convert: x => x + 1\n};\n")
+    (tmp_path / "api.mjs").write_text("export { default as tools } from './tools.mjs';\n")
+    (tmp_path / "main.mjs").write_text("import {tools} from './api.mjs';\nexport const run = x => tools.convert(x);")
+    project.init_project(tmp_path)
+    method = cards(project.lookup_code(tmp_path, symbols=["tools.mjs::convert"]))[0]
+    assert method["lines"] == [2, 2]
+    assert method["callers"] == [["run", "main.mjs", 2]]
+    assert cards(project.lookup_code(tmp_path, symbols=["api.mjs"]))[0]["reexports"] == "tools.mjs"
+    assert cards(project.lookup_code(tmp_path, file="api.mjs"))[1]["lines"] == [1, 1]
+
+
+def test_missing_product_name_does_not_return_generic_handlers(repo):
+    (repo / "payments.ts").write_text("export function handleWebhook() { return true }\n")
+    project.index_lookup(repo)
+    for name in ("Adyen", "Shopify", "Braintree"):
+        result = cards(project.lookup_code(repo, f"Where is {name} webhook handling implemented?"))
+        assert result == [{"status": "not_found"}]
+    assert cards(project.lookup_code(repo, "handleWebhook"))[0]["file"] == "payments.ts"
+
+
+def test_recall_explains_replacement_and_rejects_unrelated_acronyms(repo, fake_encoder):
+    with closing(store.connect(project.db_path(repo))) as conn:
+        old = record(conn, "Abort on any problem.")
+        current = record(conn, "Abort when retries run out.", payload={"supersedes": old, "status": "observed"})
+    project.index_semantics(repo)
+    hit = project.get_recent_context(repo, "When should workers halt?")[0]
+    assert (hit["id"], hit["supersedes"], hit["status"]) == (current, old, "observed")
+    assert not project.get_recent_context(repo, "When should SAML workers halt?", mode="semantic")
+
+
+def test_incremental_vectors_reuse_and_remove_deleted_terms(repo, fake_encoder, monkeypatch):
+    project.index_semantics(repo)
+    fake_encoder.queries.clear()
+    monkeypatch.setattr(semantic, "_model", lambda kind: pytest.fail("loaded on an unchanged rebuild"))
+    assert project.index_semantics(repo)["embedded"] == 0
+    (repo / "lib.ts").unlink()
+    assert project.index_semantics(repo)["embedded"] == 0
+    with closing(store.connect(project.db_path(repo))) as conn:
+        assert not conn.execute("SELECT 1 FROM code_lookup_documents d LEFT JOIN graph_nodes g ON g.id=d.node WHERE g.id IS NULL").fetchone()
+        assert not conn.execute("SELECT 1 FROM semantic_vectors v LEFT JOIN graph_nodes g ON g.id=v.key WHERE v.kind='code' AND g.id IS NULL").fetchone()
+
+
+def test_weak_overlap_question_needs_support(repo):
+    with closing(store.connect(project.db_path(repo))) as conn:
+        lookup.rebuild_terms(conn, repo)
+        result = lookup.lookup(conn, repo, query="Where do we execute daily payroll transfers?")
+        assert cards(result)[0]["status"] == "not_found"
+        result = lookup.lookup(conn, repo, query="Where do we execute the abort job when closing?")
+        assert cards(result)[0]["file"] == "lib.ts"
+
+
+def test_name_concepts_find_aliases_without_granting_unsupported_brands(repo):
+    (repo / "setup.py").write_text(
+        "def init_config(): return {}\n"
+        "def initialize(): return 'initialize configuration for each project'\n"
+        "def parse32(): return 32\n"
+        "def parse64(): return 64\n"
+    )
+    project.index_lookup(repo)
+    # The literal match in initialize is also relevant. Both should be surfaced.
+    results = cards(project.lookup_code(repo, "How do I initialize project configuration?"))
+    assert {r["symbol"] for r in results[:2]} == {"init_config", "initialize"}
+    # With no literal match the alias path must work independently of the model.
+    (repo / "settings.py").write_text("def init_config(): return {}\n")
+    project.index_lookup(repo)
+    result = cards(project.lookup_code(repo, "initialise configuration", file="settings.py", mode="lexical"))
+    assert result[0]["symbol"] == "init_config"
+    assert cards(project.lookup_code(repo, "parse a 64 bit integer"))[0]["symbol"] == "parse64"
+    assert cards(project.lookup_code(repo, "Where do we initialize Datadog configuration?"))[0]["status"] == "not_found"
+    assert cards(project.lookup_code(repo, "initialize configuration", mode="exact"))[0]["status"] == "not_found"
+
+
+def test_name_candidates_obey_scope_and_file_and_expire(repo):
+    src = repo / "primary.go"
+    content = "package primary\nfunc PersistConfig() {}\n"
+    src.write_text(content)
+    (repo / "primary_test.go").write_text(content)
+    project.index_lookup(repo)
+    query = "store configuration"
+    assert cards(project.lookup_code(repo, query))[0]["file"] == "primary.go"
+    assert cards(project.lookup_code(repo, query, scope="tests"))[0]["file"] == "primary_test.go"
+    assert cards(project.lookup_code(repo, query, file="lib.ts"))[0]["status"] == "not_found"
+    src.write_text("package primary\nfunc start() {}\n")
+    assert cards(project.lookup_code(repo, query))[0]["status"] == "not_found"
+
+
+def test_multiple_synonyms_only_count_as_one_concept():
+    assert len(lookup._concepts("validate verify check")) == 1
+    assert len(lookup._concepts("store config settings")) == 3
+
+
+def test_index_preceding_docs_without_changing_source_or_exposing_secrets(tmp_path):
+    path = tmp_path / "queue.go"
+    path.write_text("package queue\n// Quasar backpressure policy.\n// DB_PASSWORD=exampleSensitiveValue\n"
+                    "func Push() {}\n\n// UnrelatedWord\n\nfunc Pop() {}\n")
+    project.init_project(tmp_path)
+    project.index_lookup(tmp_path)
+    with closing(store.connect(project.db_path(tmp_path))) as conn:
+        docs = [row[3] for row in lookup.code_documents(conn, tmp_path)]
+        assert "Quasar" in " ".join(docs)
+        assert "UnrelatedWord" not in " ".join(docs)
+        assert "exampleSensitiveValue" not in " ".join(docs)
+        assert lookup.body_nodes(conn, "backpressure", "code")[0]["name"] == "Push"
+    found = cards(project.lookup_code(tmp_path, "Quasar backpressure", mode="lexical"))[0]
+    assert found["lines"] == [4, 4] and found["code"] == "func Push() {}"
+    path.write_text("package queue\n// Flow control.\nfunc Push() {}\n")
+    project.index_lookup(tmp_path)
+    assert cards(project.lookup_code(tmp_path, "Quasar backpressure"))[0]["status"] == "not_found"
+
+
+def test_legacy_indexes_refresh_when_document_format_changes(repo, fake_encoder):
+    project.index_semantics(repo)
+    with closing(store.connect(project.db_path(repo))) as conn:
+        # Simulate an old derived table and vectors from an earlier document representation.
+        conn.execute("ALTER TABLE code_lookup_documents RENAME TO old_documents")
+        conn.execute("CREATE TABLE code_lookup_documents(id INTEGER PRIMARY KEY, node TEXT UNIQUE, stamp TEXT NOT NULL)")
+        conn.execute("INSERT INTO code_lookup_documents SELECT id,node,stamp FROM old_documents")
+        conn.execute("DROP TABLE old_documents")
+        conn.execute("UPDATE semantic_vectors SET digest='legacy' WHERE kind='code'")
+        conn.commit()
+    project.index_lookup(repo)
+    assert project.index_semantics(repo)["embedded"] > 0
+    assert project.index_semantics(repo)["embedded"] == 0
+    with closing(store.connect(project.db_path(repo))) as conn:
+        assert conn.execute("SELECT count(*) FROM code_lookup_documents").fetchone()[0] > 0
+        assert not conn.execute("SELECT 1 FROM code_lookup_documents d JOIN semantic_vectors v ON d.node=v.key "
+                                "WHERE d.digest IS NULL OR d.digest != v.digest").fetchone()

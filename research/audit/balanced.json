@@ -1,0 +1,384 @@
+{
+  "code": [
+    {
+      "repo": "django",
+      "file": "django/db/models/base.py",
+      "query": "django/db/models/base.py::_check_long_column_names",
+      "line": 2410,
+      "kind": "exact"
+    },
+    {
+      "repo": "django",
+      "file": "django/db/models/base.py",
+      "query": "Which database check flags generated column names that are too long?",
+      "line": 2410,
+      "kind": "discover"
+    },
+    {
+      "repo": "django",
+      "file": "django/db/models/sql/query.py",
+      "query": "django/db/models/sql/query.py::solve_lookup_type",
+      "line": 1326,
+      "kind": "exact"
+    },
+    {
+      "repo": "django",
+      "file": "django/db/models/sql/query.py",
+      "query": "How is a double underscore lookup split into fields and operators?",
+      "line": 1326,
+      "kind": "discover"
+    },
+    {
+      "repo": "django",
+      "file": "django/db/models/sql/compiler.py",
+      "query": "django/db/models/sql/compiler.py::cursor_iter",
+      "line": 2257,
+      "kind": "exact"
+    },
+    {
+      "repo": "django",
+      "file": "django/db/models/sql/compiler.py",
+      "query": "Fetch rows in batches and close the cursor when finished",
+      "line": 2257,
+      "kind": "discover"
+    },
+    {
+      "repo": "fastapi",
+      "file": "fastapi/applications.py",
+      "query": "fastapi/applications.py::include_router",
+      "line": 1563,
+      "kind": "exact"
+    },
+    {
+      "repo": "fastapi",
+      "file": "fastapi/applications.py",
+      "query": "Attach all the routes from a router to the application",
+      "line": 1563,
+      "kind": "discover"
+    },
+    {
+      "repo": "fastapi",
+      "file": "fastapi/encoders.py",
+      "query": "fastapi/encoders.py::jsonable_encoder",
+      "line": 129,
+      "kind": "exact"
+    },
+    {
+      "repo": "fastapi",
+      "file": "fastapi/encoders.py",
+      "query": "How do we turn a Python object into JSON compatible data?",
+      "line": 129,
+      "kind": "discover"
+    },
+    {
+      "repo": "fastapi",
+      "file": "fastapi/dependencies/utils.py",
+      "query": "fastapi/dependencies/utils.py::solve_dependencies",
+      "line": 690,
+      "kind": "exact"
+    },
+    {
+      "repo": "fastapi",
+      "file": "fastapi/dependencies/utils.py",
+      "query": "Resolve dependency values for an incoming request",
+      "line": 690,
+      "kind": "discover"
+    },
+    {
+      "repo": "gin",
+      "file": "gin.go",
+      "query": "gin.go::LoadHTMLFS",
+      "line": 323,
+      "kind": "exact"
+    },
+    {
+      "repo": "gin",
+      "file": "gin.go",
+      "query": "Read matching HTML templates from a file system for rendering",
+      "line": 323,
+      "kind": "discover"
+    },
+    {
+      "repo": "gin",
+      "file": "context.go",
+      "query": "context.go::Next",
+      "line": 197,
+      "kind": "exact"
+    },
+    {
+      "repo": "gin",
+      "file": "context.go",
+      "query": "Continue executing the remaining middleware handlers in order",
+      "line": 197,
+      "kind": "discover"
+    },
+    {
+      "repo": "gin",
+      "file": "gin.go",
+      "query": "gin.go::NoRoute",
+      "line": 349,
+      "kind": "exact"
+    },
+    {
+      "repo": "gin",
+      "file": "gin.go",
+      "query": "Where do I register a fallback handler for unmatched URLs?",
+      "line": 349,
+      "kind": "discover"
+    },
+    {
+      "repo": "next.js",
+      "file": "packages/next/src/shared/lib/router/utils/as-path-to-search-params.ts",
+      "query": "packages/next/src/shared/lib/router/utils/as-path-to-search-params.ts::asPathToSearchParams",
+      "line": 3,
+      "kind": "exact"
+    },
+    {
+      "repo": "next.js",
+      "file": "packages/next/src/shared/lib/router/utils/as-path-to-search-params.ts",
+      "query": "Turn the displayed URL path into a collection of search parameters",
+      "line": 3,
+      "kind": "discover"
+    },
+    {
+      "repo": "next.js",
+      "file": "packages/next/src/shared/lib/router/utils/is-dynamic.ts",
+      "query": "packages/next/src/shared/lib/router/utils/is-dynamic.ts::isDynamicRoute",
+      "line": 19,
+      "kind": "exact"
+    },
+    {
+      "repo": "next.js",
+      "file": "packages/next/src/shared/lib/router/utils/is-dynamic.ts",
+      "query": "How can I tell whether a route contains a dynamic segment?",
+      "line": 19,
+      "kind": "discover"
+    },
+    {
+      "repo": "next.js",
+      "file": "packages/next/src/shared/lib/turbopack/compilation-events.ts",
+      "query": "packages/next/src/shared/lib/turbopack/compilation-events.ts::msToNs",
+      "line": 7,
+      "kind": "exact"
+    },
+    {
+      "repo": "next.js",
+      "file": "packages/next/src/shared/lib/turbopack/compilation-events.ts",
+      "query": "Convert a duration from milliseconds to nanoseconds",
+      "line": 7,
+      "kind": "discover"
+    },
+    {
+      "repo": "react",
+      "file": "packages/react/src/jsx/ReactJSXElement.js",
+      "query": "packages/react/src/jsx/ReactJSXElement.js::cloneElement",
+      "line": 770,
+      "kind": "exact"
+    },
+    {
+      "repo": "react",
+      "file": "packages/react/src/jsx/ReactJSXElement.js",
+      "query": "Create a copy of an existing element with different properties",
+      "line": 770,
+      "kind": "discover"
+    },
+    {
+      "repo": "react",
+      "file": "packages/react/src/ReactChildren.js",
+      "query": "packages/react/src/ReactChildren.js::escapeUserProvidedKey",
+      "line": 63,
+      "kind": "exact"
+    },
+    {
+      "repo": "react",
+      "file": "packages/react/src/ReactChildren.js",
+      "query": "Where are slashes escaped in a key supplied by the user?",
+      "line": 63,
+      "kind": "discover"
+    },
+    {
+      "repo": "react",
+      "file": "packages/react/src/ReactAct.js",
+      "query": "packages/react/src/ReactAct.js::aggregateErrors",
+      "line": 22,
+      "kind": "exact"
+    },
+    {
+      "repo": "react",
+      "file": "packages/react/src/ReactAct.js",
+      "query": "Combine multiple errors into a single exception during act",
+      "line": 22,
+      "kind": "discover"
+    },
+    {
+      "repo": "sqlite",
+      "file": "src/date.c",
+      "query": "src/date.c::timediffFunc",
+      "line": 1737,
+      "kind": "exact"
+    },
+    {
+      "repo": "sqlite",
+      "file": "src/date.c",
+      "query": "Calculate the difference between two dates in the date functions",
+      "line": 1737,
+      "kind": "discover"
+    },
+    {
+      "repo": "sqlite",
+      "file": "src/main.c",
+      "query": "src/main.c::sqlite3_interrupt",
+      "line": 1940,
+      "kind": "exact"
+    },
+    {
+      "repo": "sqlite",
+      "file": "src/main.c",
+      "query": "Signal a running database operation to stop early",
+      "line": 1940,
+      "kind": "discover"
+    },
+    {
+      "repo": "sqlite",
+      "file": "src/vdbemem.c",
+      "query": "src/vdbemem.c::sqlite3VdbeMemStringify",
+      "line": 474,
+      "kind": "exact"
+    },
+    {
+      "repo": "sqlite",
+      "file": "src/vdbemem.c",
+      "query": "Turn a numeric value into text in a virtual machine register",
+      "line": 474,
+      "kind": "discover"
+    },
+    {
+      "repo": "tokio",
+      "file": "tokio/src/sync/rwlock.rs",
+      "query": "tokio/src/sync/rwlock.rs::blocking_write_owned",
+      "line": 952,
+      "kind": "exact"
+    },
+    {
+      "repo": "tokio",
+      "file": "tokio/src/sync/rwlock.rs",
+      "query": "Acquire an owned write guard while blocking the calling thread",
+      "line": 952,
+      "kind": "discover"
+    },
+    {
+      "repo": "tokio",
+      "file": "tokio/src/sync/watch.rs",
+      "query": "tokio/src/sync/watch.rs::send_if_modified",
+      "line": 1189,
+      "kind": "exact"
+    },
+    {
+      "repo": "tokio",
+      "file": "tokio/src/sync/watch.rs",
+      "query": "Notify watchers only when the stored value has actually changed",
+      "line": 1189,
+      "kind": "discover"
+    },
+    {
+      "repo": "tokio",
+      "file": "tokio/src/sync/mpsc/chan.rs",
+      "query": "tokio/src/sync/mpsc/chan.rs::upgrade",
+      "line": 172,
+      "kind": "exact"
+    },
+    {
+      "repo": "tokio",
+      "file": "tokio/src/sync/mpsc/chan.rs",
+      "query": "Turn a weak channel sender back into a strong one",
+      "line": 172,
+      "kind": "discover"
+    }
+  ],
+  "negative": [
+    {
+      "repo": "django",
+      "query": "Where are airline seat upgrades computed?"
+    },
+    {
+      "repo": "django",
+      "query": "Calculate overdue fines for library books"
+    },
+    {
+      "repo": "django",
+      "query": "ParkingPermitAllocator"
+    },
+    {
+      "repo": "fastapi",
+      "query": "How are SMS delivery receipts recorded?"
+    },
+    {
+      "repo": "fastapi",
+      "query": "Find the method for calibrating a microscope"
+    },
+    {
+      "repo": "fastapi",
+      "query": "InvoiceDisputeLedger"
+    },
+    {
+      "repo": "gin",
+      "query": "How does the server price a rental car?"
+    },
+    {
+      "repo": "gin",
+      "query": "Extract audio from an MP4 file"
+    },
+    {
+      "repo": "gin",
+      "query": "OrchardIrrigationController"
+    },
+    {
+      "repo": "next.js",
+      "query": "Which component calculates a grocery discount?"
+    },
+    {
+      "repo": "next.js",
+      "query": "Mix two music tracks into one"
+    },
+    {
+      "repo": "next.js",
+      "query": "GeographicElevationSampler"
+    },
+    {
+      "repo": "react",
+      "query": "Where do we ship a parcel to a customer?"
+    },
+    {
+      "repo": "react",
+      "query": "Predict the next lunar eclipse"
+    },
+    {
+      "repo": "react",
+      "query": "SolarInverterScheduler"
+    },
+    {
+      "repo": "sqlite",
+      "query": "How does the database order replacement parts?"
+    },
+    {
+      "repo": "sqlite",
+      "query": "Rotate the display on a mobile phone"
+    },
+    {
+      "repo": "sqlite",
+      "query": "TrainDeparturePlanner"
+    },
+    {
+      "repo": "tokio",
+      "query": "How do we collect votes in an election?"
+    },
+    {
+      "repo": "tokio",
+      "query": "Calculate compound interest for a loan"
+    },
+    {
+      "repo": "tokio",
+      "query": "GlacierThicknessReader"
+    }
+  ]
+}

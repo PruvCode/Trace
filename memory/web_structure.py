@@ -217,6 +217,12 @@ def _statement_bindings(tree, result: WebFile, offset: int, first_column: int):
             if value is not None and any(c.type == "default" for c in statement.children):
                 if value.type == "identifier":
                     pending.append(("default", _text(value)))
+                elif value.type in ("object", "parenthesized_expression", "ternary_expression") and not _default_function(value):
+                    start = _position(statement.start_point, offset, first_column)
+                    end = _position(statement.end_point, offset, first_column)
+                    result.symbols.append(("default", "variable", start[0]))
+                    result.definitions.append(Definition("default", "variable", *start, *end))
+                    result.exports.setdefault("default", []).append(("default", start[0]))
                 elif (function := _default_function(value)) is not None:
                     name = _text(function.child_by_field_name("name")) or "default"
                     start = _position(statement.start_point, offset, first_column)
@@ -353,15 +359,24 @@ def extract(source: bytes, suffix: str) -> Fragment:
     for section, offset, first_column, dialect in _sections(source, suffix):
         parser = Parser(_language(dialect))
         tree = parser.parse(section)
+        # Flow-annotated JavaScript shares generic function syntax with TSX.
+        if dialect == "js" and tree.root_node.has_error and re.search(rb"@flow\b", section[:2048]):
+            alternate = Parser(_language("tsx")).parse(section)
+            if sum(n.is_error or n.is_missing for n in _walk(alternate.root_node)) < sum(
+                n.is_error or n.is_missing for n in _walk(tree.root_node)
+            ):
+                tree = alternate
         root = tree.root_node
         imports, type_imports, local = _statement_bindings(root, result, offset, first_column)
         shadowed: Counter[str] = Counter()
         scoped = {}
         instances = {}
-        bodies, assignments, observations = [], [], []
+        bodies, assignments, observations, objects = [], [], [], []
         for node in _walk(root):
             if node.type == "class_body":
                 bodies.append(node)
+            elif node.type == "object" and node.parent.type in ("variable_declarator", "export_statement"):
+                objects.append(node)
             elif node.type in ("assignment_expression", "augmented_assignment_expression", "update_expression"):
                 assignments.append(node)
             elif node.type in ("call_expression", "new_expression", "extends_clause", "extends_type_clause",
@@ -435,6 +450,33 @@ def extract(source: bytes, suffix: str) -> Fragment:
                 for name in _binding_names(target):
                     scope = _nearest_binding_scope(name, target, scoped)
                     scoped.setdefault(scope or root, {}).setdefault(name, []).append(0)
+        for obj in objects:
+            declaration = obj.parent
+            owner = declaration.child_by_field_name("name")
+            if declaration.type == "export_statement":
+                base, start = "default", declaration.start_point
+            elif owner and owner.type == "identifier":
+                base, start = _text(owner), owner.start_point
+            else:
+                continue
+            keys = Counter(_text(item.child_by_field_name("key") or item.child_by_field_name("name"))
+                           for item in obj.named_children)
+            dynamic = any(item.type == "spread_element" or any(c.type == "computed_property_name"
+                          for c in item.named_children) for item in obj.named_children)
+            for item in obj.named_children:
+                key = item.child_by_field_name("key") or item.child_by_field_name("name")
+                if not key or key.type != "property_identifier":
+                    continue
+                name = _text(key)
+                position = _position(key.start_point, offset, first_column)
+                if item.type == "pair" and _default_function(item.child_by_field_name("value")):
+                    result.symbols.append((name, "method", position[0]))
+                    result.definitions.append(Definition(name, "method", *position,
+                                                         *_position(item.end_point, offset, first_column)))
+                elif item.type != "method_definition" or any(c.type in ("get", "set") for c in item.children):
+                    continue
+                if keys[name] == 1 and not dynamic:
+                    result.class_methods.append(ClassMethod(base, start[0] + offset + 1, name, position[0], True))
         method_lines = {}
         for body in bodies:
             members = {}
@@ -470,7 +512,7 @@ def extract(source: bytes, suffix: str) -> Fragment:
                     break
                 if parent.type in ("arrow_function", "function_expression"):
                     owner = parent.parent
-                    caller = _text(owner.child_by_field_name("name")) if owner.type == "variable_declarator" else "<anonymous>"
+                    caller = _text(owner.child_by_field_name("name") or owner.child_by_field_name("key")) or "<anonymous>"
                     break
                 parent = parent.parent
             line, column = _position(node.start_point, offset, first_column)

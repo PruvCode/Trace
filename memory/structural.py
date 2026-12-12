@@ -18,7 +18,7 @@ import zlib
 import tree_sitter_python
 from tree_sitter import Language, Parser, Query, QueryCursor
 
-from memory import code_graph, entity_graph, python_structure, source_files, typescript_config, web_structure
+from memory import code_graph, entity_graph, polyglot, python_structure, source_files, typescript_config, web_structure
 from memory import store as store_mod
 from memory.graph_model import Definition, Fragment
 
@@ -171,8 +171,8 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
 
 
 INDEX_VERSION = "trace-entity-graph-4"
-PARSER_VERSION = 5
-CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES)
+PARSER_VERSION = 9
+CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES, *polyglot.LANGUAGES)
 
 
 def _fingerprint(root: Path, files, observed: dict[str, str | None] | None = None) -> str:
@@ -194,6 +194,8 @@ def _fingerprint(root: Path, files, observed: dict[str, str | None] | None = Non
 
 
 def _parse(path: str, source: bytes, suffix: str) -> Fragment:
+    if suffix in polyglot.LANGUAGES:
+        return polyglot.extract(source, suffix)
     if suffix != ".py":
         return web_structure.extract(source, suffix)
     tree = _parser().parse(source)
@@ -201,7 +203,15 @@ def _parse(path: str, source: bytes, suffix: str) -> Fragment:
     calls = extract_calls(source, path, tree=tree)
     imports = extract_imports(source, path, tree=tree)
     try:
-        exports, observations, reexports, opaque = python_structure.facts(ast.parse(source))
+        parsed = ast.parse(source)
+        exports, observations, reexports, opaque = python_structure.facts(parsed)
+        for statement in parsed.body:
+            if isinstance(statement, (ast.Assign, ast.AnnAssign)):
+                targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+                for target in targets:
+                    if isinstance(target, ast.Name) and target.id.isupper():
+                        symbols.append(Symbol(target.id, "constant", path, target.lineno,
+                                              statement.end_lineno, "", target.col_offset, statement.end_col_offset))
     except (SyntaxError, ValueError, RecursionError):
         exports, observations, reexports, opaque = {}, [], {}, []
     return Fragment(
