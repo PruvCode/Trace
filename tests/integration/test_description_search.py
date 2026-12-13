@@ -34,6 +34,13 @@ def test_explicit_search_syntax(text):
     assert parsed.literal and parsed.file == "src/door.py" and not search_routing.should_embed(parsed)
 
 
+def test_prefix_requires_a_complete_token_after_long_punctuation():
+    punctuation = "-" * search_routing.MAX_CODE_QUERY
+    assert not search_routing.parse(f"{punctuation} wait*ing").literal
+    assert not search_routing.parse("find (wait*) here").literal
+    assert search_routing.parse(f"{punctuation}\tqueue.retry-*\nnext").literal
+
+
 def test_heading_case_and_long_descriptions(tmp_path):
     (tmp_path / "meter.py").write_text("def measure_rainfall(): return 42\n")
     project.init_project(tmp_path)

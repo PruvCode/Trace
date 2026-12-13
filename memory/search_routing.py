@@ -13,7 +13,7 @@ MAX_CODE_QUERY = 16_384
 # is not an FTS expression. Preserve column selectors and word prefixes.
 _OPERATOR = re.compile(r"(?<!\S)(?:AND|OR|NOT)(?!\S)")
 _SELECTOR = re.compile(r'(?<!\S)(?:symbol|name|body|file|path|type|content|message|text|payload):(?=\S)', re.I)
-_PREFIX = re.compile(r'(?<!\S)[\w.-]+\*(?=\s|$)')
+_PREFIX = re.compile(r'[\w.-]+\*')
 _PHRASE = re.compile(r'"[^"]+"(?:\s+"[^"]+")*')
 _MARKUP = re.compile(r"(?m)^\s{0,3}(?:#{1,6}|[-+*>])\s+|\*{2,3}|\x60{1,3}")
 _WORDS = re.compile(r"[^\W\d][\w]*")
@@ -87,7 +87,11 @@ def parse(query: str, file: str | None = None) -> Query:
     # Explicit FTS operators stay in the text. Use the file argument to
     # scope a Boolean expression to one file.
     formatted = bool(_MARKUP.search(query) or re.search(r"(?m)^\s*\w+[ \t]*:\s", query))
-    if not formatted and (_OPERATOR.search(query) or _PREFIX.search(query) or _SELECTOR.search(query)):
+    # Check each token once so long runs of punctuation cannot restart a prefix match.
+    if not formatted and (
+        _OPERATOR.search(query) or _SELECTOR.search(query)
+        or ("*" in query and any(_PREFIX.fullmatch(word) for word in query.split()))
+    ):
         return Query(query, next(iter(paths), None), True)
 
     def extract(match):
