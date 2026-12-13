@@ -72,3 +72,31 @@ def test_transcript_vectors_are_opt_in_scoped_and_invalidated(tmp_path, monkeypa
     project.index_semantics(tmp_path)
     with closing(store.connect(db)) as conn:
         assert not conn.execute("SELECT 1 FROM semantic_vectors WHERE kind='transcript'").fetchone()
+
+
+def test_conflicting_active_settings_need_revalidation_until_superseded(tmp_path):
+    from memory import episodic, synthetic
+
+    db = tmp_path / "memory.db"
+    with closing(store.connect(db)) as conn:
+        store.init_schema(conn)
+
+        def decide(text, file="billing.py", **extra):
+            return episodic.record_event(conn, type="decision", file=file, repo="project", source="agent",
+                                         payload={"message": text, **extra})
+
+        before = decide("Payment timeout is 30 seconds.")
+        other = decide("Payment timeout is 10 seconds.", "other.py")
+        current = decide("Payment timeout = 60s.")
+        rows = session_context.search_context(conn, "Payment timeout", mode="lexical")
+        results = {r["id"]: r for r in rows}
+        assert results[before]["conflicts_with"] == [current]
+        assert results[current]["needs_revalidation"]
+        assert "conflicts_with" not in results[other]
+        for q in ("", "Payment timeout"):
+            items = session_context.get_session_start_context(db, query=q)["items"]
+            text = synthetic.render_user_block(items)
+            assert "conflicts_with" in text and "needs_revalidation" in text
+        decide("Payment timeout = 60 seconds.", supersedes=before)
+        rows = session_context.search_context(conn, "Payment timeout", mode="lexical")
+        assert all("conflicts_with" not in row and row["id"] != before for row in rows)

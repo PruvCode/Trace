@@ -276,6 +276,9 @@ def search_context(
                                         vector_only=mode == "semantic")
     if not events and not messages:
         events, messages = fallback_events, fallback_messages
+    conflicts = relevance.decision_conflicts(
+        (e.id, e.file, e.symbol, e.task_id, _finding_text(e.payload)) for e in events if e.type == "decision"
+    )
     candidates = []
     for order, event in enumerate(events):
         try:
@@ -288,8 +291,12 @@ def search_context(
             "source": event.source, "file": event.file, "symbol": event.symbol,
             "evidence_refs": event.evidence_refs, "content": _finding_text(event.payload),
         }
+        if event.id in conflicts:
+            record["conflicts_with"] = conflicts[event.id]
+            record["needs_revalidation"] = True
         if stale:
             record["freshness"] = stale
+            record["needs_revalidation"] = True
         if isinstance(event.payload, dict):
             if event.payload.get("status"):
                 record["status"] = event.payload["status"]
@@ -310,7 +317,7 @@ def search_context(
     results = []
     seen = set()
     remaining = MAX_CHARS
-    for _, _, _, row in sorted(candidates, key=lambda candidate: candidate[:3]):
+    for _, _, _, row in sorted(candidates, key=lambda candidate: (candidate[1], candidate[0], candidate[2])):
         row = redact_mod.redact_value(row)
         match = " ".join(row["content"].casefold().split())
         if not match or match in seen:
@@ -451,16 +458,17 @@ def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None,
         # Unbound sessions only receive general findings.
         scope = " AND task_id IS NULL" if store_mod.has_task_schema(conn) else ""
         rows = conn.execute(
-            "SELECT id, type, payload, file, timestamp FROM events WHERE source <> 'capture'"
+            "SELECT id, type, payload, file, timestamp, symbol FROM events WHERE source <> 'capture'"
             f"{scope} AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?",
             (json.dumps(list(retired)), MAX_FINDINGS * 5),
         ).fetchall()
     except sqlite3.Error:
         return []
+    conflicts = relevance.decision_conflicts(
+        (r[0], r[3], r[5], None, _finding_text(r[2])) for r in rows if r[1] == "decision"
+    )
     items: list[dict] = []
     for row in rows:
-        if len(items) >= MAX_FINDINGS:
-            break
         try:
             event_type = row[1] or "event"
             payload = row[2] or ""
@@ -484,14 +492,21 @@ def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None,
             if stale:
                 labels.append(stale)
             text, _ = _truncate(redact_mod.redact_text(text), MAX_ITEM_CHARS)
-            items.append({
+            item = {
                 "kind": "finding",
                 "role": f"{event_type} ({'; '.join(labels)})" if labels else str(event_type),
                 "text": text,
-            })
+            }
+            if stale:
+                item.update(uncertain=True, freshness="stale")
+            if row[0] in conflicts:
+                item.update(uncertain=True, event_id=row[0], conflicts_with=conflicts[row[0]])
+            items.append(item)
         except (IndexError, TypeError, AttributeError, OSError):
             continue
-    items.reverse()  # chronological within the block
+    items.sort(key=lambda item: item.get("freshness") == "stale")
+    items = items[:MAX_FINDINGS]
+    items.reverse()  # oldest first within each freshness tier
     return items
 
 
@@ -596,6 +611,10 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
     checked = {key: evidence_mod.freshness(project, key[1], value) for key, value in objects.items()}
     items = []
     supported_decisions = set()
+    conflicts = relevance.decision_conflicts(
+        (e.id, e.file, e.symbol, e.task_id, _finding_text(e.payload))
+        for e in selected.values() if e.type == "decision"
+    )
     for event in selected.values():
         refs = []
         states = []
@@ -620,7 +639,8 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
         status = event.payload.get("status")
         text = _truncate(redact_mod.redact_text(_finding_text(event.payload).strip()), MAX_ITEM_CHARS)[0]
         checks = []
-        supported_decision = (event.type == "decision" and status == "verified" and refs and freshness != "stale")
+        supported_decision = (event.type == "decision" and status == "verified" and refs
+                              and freshness != "stale" and event.id not in conflicts)
         if supported_decision:
             try:
                 checks = episodic_mod.acceptance_checks(event.payload)
@@ -641,6 +661,8 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
             "freshness": freshness, "evidence": refs or None,
             "text": text, "uncertain": status == "hypothesis" or freshness == "stale",
         }
+        if event.id in conflicts:
+            item.update(uncertain=True, conflicts_with=conflicts[event.id])
         if event.id in exact:
             item["code"] = exact[event.id]
         if event.source != "capture":

@@ -19,6 +19,34 @@ CATEGORIES = (
 )
 
 
+_SETTING = re.compile(
+    r"\b([a-z_][\w.-]{2,})\s*(?:=|:|\bis\b|\bmust be\b|\bto\b)\s*"
+    r"(true|false|enabled|disabled|on|off|\d+(?:\.\d+)?)(?:\s*(ms|seconds?|s|minutes?|min|hours?|h))?"
+    r"(?=\s|[,;!?]|[.](?:$|\s)|$)", re.I,
+)
+
+
+def decision_conflicts(records):
+    """Flag competing active settings within one task/file/symbol. Never infer a replacement."""
+    settings = {}
+    for event_id, file, symbol, task_id, text in records:
+        for match in _SETTING.finditer(text):
+            name, value, unit = (part.casefold() if part else "" for part in match.groups())
+            if name in {"this", "that", "there", "it", "default", "value", "set"}:
+                continue
+            unit = {"seconds": "s", "second": "s", "minutes": "min", "minute": "min",
+                    "hour": "h", "hours": "h"}.get(unit, unit)
+            value = {"on": "true", "enabled": "true", "off": "false", "disabled": "false"}.get(value, value)
+            settings.setdefault((file, symbol, task_id, name, unit), {})[event_id] = value
+    conflicts = {}
+    for values in settings.values():
+        if len(set(values.values())) < 2:
+            continue
+        for key, value in values.items():
+            conflicts.setdefault(key, set()).update(other for other, v in values.items() if v != value)
+    return {key: sorted(ids, reverse=True)[:4] for key, ids in conflicts.items()}
+
+
 def classify(event, text):
     value = f"{event.type} {text}".lower()
     categories = [name for name, pattern in CATEGORIES if re.search(pattern, value)]
