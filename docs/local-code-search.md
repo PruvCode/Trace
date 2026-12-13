@@ -21,6 +21,52 @@ To select a specific declaration, use `trace lookup --symbol src/main.ts::run`.
 For impact, use `trace graph --impact src/main.ts::run`. Inspect circular
 imports with `trace graph --cycles`.
 
+## Finding where to make a change
+
+```sh
+trace lookup --symbol calculate
+trace lookup calculate --edit "Fix the caller that renders the preview"
+trace lookup --edit "Increase session lifetime"
+```
+
+A single definition can include a `related` section with a caller and a
+dependency. Each includes its definition and the source line where the
+relationship occurs. For example, when an import renames a function, the
+call site shows the alias that appears in the file. TRACE follows resolved
+graph edges and checks the file contents against the index before quoting
+them. Missing links can mean a dynamic call could not be resolved.
+When a dependency has another definition with the same name, the
+`same_name_not_called_here` list shows up to two alternatives. TRACE found
+no resolved call from this function to those definitions. Check the import
+and the call site before choosing which implementation to change.
+
+Use `--edit` to describe the intended change, or pass `edit_task` to MCP
+`lookup_code`. This only suggests files. You can provide the task alone, a
+query plus a task, or exact symbols plus a task. For questions in everyday
+language, run `trace lookup-index .` after changing source files.
+
+TRACE compares the matching definitions with nearby callers and dependencies.
+Files and identifiers named in the task can also connect two sides of a
+contract. Results show up to four files, one example per file, and reasons
+for each choice. The first result reports `suggested` or `ambiguous` for a tie.
+A missing match returns `not_found`. The ranking is a heuristic. Verify the
+proposed location before editing, especially when several files share a policy.
+
+For a change like “Update packing and unpacking. Leave inventory alone”,
+`review_together` can suggest both sides of the exchange even when the
+functions never call one another. TRACE ranks files mentioned only for
+preservation last. If those are the only matches it returns `not_found`.
+For Python dictionary formats the local keyword index can identify a
+possible reader of a literal key written in another file, including
+`record.get("field")`. TRACE checks both excerpts and labels this as a
+possible contract. Shared names alone do not prove a runtime connection.
+Run `trace lookup-index .` first and check the proposed files before editing.
+
+Use `--file` to restrict the whole edit lookup. Use `--symbol path::name`
+to choose a starting definition while allowing callers in other files.
+The default edit scope excludes tests. Use `--scope all` to include them.
+The response has a 4,200-character limit and can omit additional connections.
+
 ## Search modes
 
 See the [retrieval architecture](architecture/retrieval.md) for the
@@ -59,6 +105,14 @@ evidence. This route uses SQLite, respects file and test filters and needs no
 new model. It also works alongside optional automatic and hybrid search.
 Exact symbols, explicit literal queries and vector-only ranking skip this route.
 
+For short questions, TRACE also looks for pairs of ideas in a single
+indexed excerpt. For example, “Where are we saving configuration?” can
+find a call to `persist_config` inside a helper named `flush`. The words
+“save” and “persist” count as one idea. The second idea is “configuration”.
+This check uses the existing local keyword index. For detailed descriptions
+of 32 words or more, automatic search can try local vectors first. When
+the model or index is unavailable, it falls back to keyword search.
+
 Search also indexes up to 480 characters of nearby `//` or `/* ... */` comments
 directly above non-Python functions and methods. Comments go through the same
 redaction as code. Results still show the declaration's original lines.
@@ -66,7 +120,13 @@ After upgrading, run `trace lookup-index .` for keyword search or
 `trace semantic-index .` to update both indexes. TRACE checks the indexed
 text before reusing vectors from an older index.
 
-Named technologies need support in the selected files. Some multiword
+Hybrid ranking normally keeps the combined winner and the best match from
+each search method in the first three results. When keyword search has just
+one match and vector search finds other candidates but misses that match,
+TRACE lists the vector results first.
+
+In short questions, a capitalized product name in the middle of a sentence
+can require evidence in the selected files. Some multiword
 requests also need two concepts in a declaration or two matching words in a
 single indexed excerpt. These checks reduce unrelated answers but can miss
 paraphrases. Try a shorter question or use an exact symbol when available.
@@ -146,10 +206,23 @@ model or index leaves lexical lookup available.
 Both indexes live in the project SQLite database, and semantic indexing also
 refreshes the code keyword index. The vector index
 indexes up to 10,000 code definitions and 10,000 recent unassigned findings.
-Project transcripts and task-bound findings are outside the semantic index.
+Task-bound findings stay outside the semantic index. Transcript indexing
+is opt-in. Run `trace semantic-index . --transcripts` to include up to
+10,000 recent unassigned conversational turns. Only complete, redacted
+user and assistant turns qualify. Tool output, subagents and synthetic
+recall blocks are excluded. This is a local derived index in SQLite.
+Run the same command after capture to include new turns. Rebuilding
+without the flag removes transcript vectors and leaves the messages intact.
+
+With that index and the MiniLM directory configured, automatic context
+search and prompt recall can use transcript vectors on weak keyword
+matches. Literal searches, scoped file lookups and bound-task searches
+do not expand into this index. Results retain the original session and
+message IDs in explicit search. With no vectors or model, partial keyword
+hits remain available. Explicit `--mode lexical` never needs a model.
 Superseded, deleted, and newly task-bound findings are filtered at query time.
 Code vectors and keyword postings for changed files are ignored until refreshed. Run
-`trace semantic-index .` after edits and new findings. It reuses unchanged
+`trace semantic-index .` (include `--transcripts` to retain conversation vectors) after edits and new findings. It reuses unchanged
 vectors. Model files stay separate from project backups. A model-connected
 agent can still forward excerpts and recalled records to its configured provider.
 

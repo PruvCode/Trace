@@ -132,7 +132,7 @@ Approved rules live in `.trace/RULES.md`, in Git, next to the code they govern:
   - Lessons that don't reduce to a reliable check stay plain notes, with no
     check.
 - **Propose from a fix (prototype).** `trace rules propose <commit>
-  [--pythonpath src] [--later 5] [--write]` turns a fix commit that changed
+  [--pythonpath src] [--later 5] [--learn] [--write]` turns a fix commit that changed
   code and tests into a proposed rule:
   - Its checks are the test functions the commit added or changed.
   - It is scoped to the changed function.
@@ -143,6 +143,13 @@ Approved rules live in `.trace/RULES.md`, in Git, next to the code they govern:
   - Up to `--later` subsequent commits touching the file are checked. Each
     failure there is reported as a possible false alarm, a vanished test or
     an environment problem.
+  - On a trusted project, `--learn` records the verified test transition
+    in local TRACE memory with Git references to the source and tests.
+    Initialize TRACE first. The fix must be an ancestor of HEAD, the source
+    and kept tests must match the fix, and no later check may have failed.
+    A repeat returns the same event ID. This records what the tests did.
+    Approval of the rule still requires review. The model cannot use
+    `record_event` to grant itself verification.
   - `--write` appends the block to `.trace/RULES.md` as a *proposed* rule, with
     `fails-before`/`passes-after` provenance, and keeps the full report in
     `.agent-memory/guardrails/<sha>.json`. Approval is still a reviewed merge.
@@ -316,11 +323,17 @@ contractions, possessives, and common variants such as `expired`. They also
 match split identifiers such as `SignatureExpired` and repository-relative
 paths such as `src/auth.py` or `src\auth.py`. A value such as `30` can
 rank a matching decision higher. Explicit Boolean operators, quoted phrases,
-prefix wildcards, and colons keep strict matching.
+prefix wildcards and field selectors keep strict matching. A colon after a
+heading can be ordinary punctuation. With a local model, opt into conversation
+vectors using [the transcript indexing option](local-code-search.md).
 
 Recall prioritizes relevant decisions and linked evidence. It excludes
 superseded events and transcript messages referenced only by superseded
-events in the active task. Stale findings carry a revalidation flag. Use
+events in the active task. Stale findings carry a revalidation flag.
+When active decisions in the retrieved set give competing numeric or boolean
+values for the same named setting in one scope, `conflicts_with` points to
+the other event IDs. Confirm the current value and explicitly supersede the
+outdated event. This heuristic does not resolve arbitrary prose. Use
 `trace evidence` to open the original evidence.
 
 Agents can record a finding with `record_event` by supplying its `type` and

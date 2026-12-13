@@ -24,20 +24,30 @@ _TEST_PATH = """(
     lower(n.path) GLOB '*_test.go' OR lower(n.path) GLOB '*_test.py' OR lower(n.path) GLOB '*.test.*' OR lower(n.path) GLOB '*.spec.*'
 )"""
 SCOPE_FILTERS = {"code": "NOT " + _TEST_PATH, "tests": _TEST_PATH, "all": "1"}
-_DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|ttl|hour|second|threshold)s?\b", re.I)
-_EXECUTABLE = (
-    "n.kind IN ('class','function','method') AND NOT EXISTS (SELECT 1 FROM graph_nodes p "
-    "WHERE p.id=n.parent_id AND p.kind IN ('function','method'))"
-)
+_DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|lifetime|ttl|hour|second|threshold)s?\b", re.I)
+_CALLABLE = "n.kind IN ('function','method')"
+_EXECUTABLE = "n.kind IN ('class','function','method')"
+
+
+def detailed(text):
+    return len(text.split(None, 31)) >= 32
 
 
 def discovery_filter(query, scope):
     scope_filter = SCOPE_FILTERS[scope]
+    # Describing a callable's parameters often mentions types, docs and
+    # options. Do not mistake those words for a request for declarations.
+    if detailed(query):
+        target = re.search(r"\b(function|method|routine|callable|class|interface|struct|enum|table|view|constant|heading)\b",
+                           query, re.I)
+        if not target or target[1].lower() in {"function", "method", "routine", "callable"}:
+            return f"{scope_filter} AND {_CALLABLE}"
     if re.search(r"\b(readme|markdown|docs|adr|guide)\b", query, re.I):
         return f"{scope_filter} AND n.kind='heading'"
     if re.search(r"\bdocumentation\b", query, re.I):
         return f"{scope_filter} AND (n.kind='heading' OR ({_EXECUTABLE}))"
-    if _DECLARATION_QUERY.search(query) or re.search(r"\b(sql|tables?|views?|structs?)\b", query, re.I):
+    normalized = " ".join(store._identifier_parts(query))
+    if _DECLARATION_QUERY.search(normalized) or re.search(r"\b(sql|tables?|views?|structs?)\b", query, re.I):
         return f"{scope_filter} AND n.kind!='heading'"
     return f"{scope_filter} AND {_EXECUTABLE}"
 
@@ -130,7 +140,7 @@ def code_documents(conn, project, *, reusable=None):
                 doc = _leading_comment(sources[row["path"]], row["line"])
                 if doc:
                     code = f"{doc} {code}"
-            yield row["id"], row["stamp"], name, redact.redact_text(f"{name}. {path}. {code}")
+            yield row["id"], row["stamp"], name, redact.redact_text(f"{name}. {path}.\n{code}")
 
 
 def has_document_digests(conn):
@@ -181,6 +191,7 @@ def publish_terms(conn, documents):
 
 
 def rebuild_terms(conn, project):
+    project = project.resolve()
     version = conn.execute("PRAGMA data_version").fetchone()[0]
     documents = list(code_documents(conn, project))
     with conn:
@@ -192,13 +203,15 @@ def rebuild_terms(conn, project):
 
 
 def _anchors(text):
-    # A named technology in a question needs its own evidence. Never require
-    # ordinary sentence-initial capitalization or protocol abbreviations.
-    words = re.findall(r"\b[A-Za-z][A-Za-z0-9]*\b", text)
-    if not words or not any(w.islower() for w in words):
-        return []
-    return [w for w in words[1:] if len(w) >= 4 and w.istitle()
-            and w.lower() not in store._QUERY_STOP and "-" + w not in text and w + "-" not in text]
+    """Only require an explicit identifier or a named integration in a short request."""
+    required = re.findall(r"\b(?:named|called|identifier|symbol)\s+([A-Za-z]\w*_\w+)\b", text, re.I)
+    # A mid-sentence proper noun in a short question carries meaning even
+    # without "adapter" or "SDK" after it. Ignore headings and title case.
+    if len(text.split()) <= 12 and "\n" not in text:
+        required.extend(re.findall(
+            r"(?<=[a-z] )([A-Z][a-z]{3,})(?= (?:[a-z]|\d)|[?.!]|$)", text
+        ))
+    return list(dict.fromkeys(required))[:4]
 
 
 # Keep programming vocabulary separate from memory search. A group counts as
@@ -212,22 +225,68 @@ _CODE_CONCEPTS = (
     "normalize normalise canonicalize", "decrease reduce forget remove",
     "auth authentication", "initialize initialise init", "configuration config",
     "directory dir folder", "length len size", "compare equality equal",
-    "serialize encode marshal", "deserialize decode unmarshal",
+    "filesystem fs", "receiver recv", "hook callback", "answer response", "mem memory",
+    "read load fetch", "evict invalidate purge", "retry retries reattempt",
+    "expiry expiration lifetime ttl expires", "serialize encode marshal", "deserialize decode unmarshal",
 )
 _ALIASES = {word: frozenset(group.split()) for group in _CODE_CONCEPTS for word in group.split()}
 
 
-def _concepts(text):
-    terms = search_routing.terms(text) - _CODE_STOP
+def _forms(term):
+    """Normalize inflections only against known vocabulary, keeping unknown identifiers intact."""
+    forms = store._word_forms(term) if term.isalpha() else (term,)
+    if term.endswith("s") and len(term) > 4:
+        forms += (term[:-1],)
+    for suffix in ("ing", "ed"):
+        if term.endswith(suffix) and len(term) >= len(suffix) + 3:
+            stem = term[:-len(suffix)]
+            forms += (stem, stem + "e")
+    for form in forms:
+        if form in _ALIASES:
+            return _ALIASES[form]
+    if term.endswith("s") and not term.endswith(("ss", "us", "is")) and len(forms) > 1:
+        return {term, forms[1]}
+    return {term}
+
+
+def _concepts(text, limit=16):
+    terms = search_routing.terms(re.sub(r"\bfile systems?\b", "filesystem", text, flags=re.I)) - _CODE_STOP
+    terms -= {"make", "full", "before", "during", "while", "its"}
     groups = []
-    for term in sorted(terms)[:16]:
-        base = term[:-1] if len(term) > 4 and term.endswith("s") and not term.endswith(("ss", "us")) else term
-        aliases = _ALIASES.get(term) or _ALIASES.get(base) or {term, base}
+    if re.search(r"\b(?:stop trying|give up)\b", text, re.I) and terms & {
+        "repeated", "retries", "attempts", "errors", "failures",
+    }:
+        groups.extend((_ALIASES["retry"], _ALIASES["limit"]))
+        terms -= {"stop", "trying", "give", "repeated"}
+    if "bytes" in terms and terms & {"count", "number", "total", "length"}:
+        groups.append(_ALIASES["size"])
+        terms -= {"count", "number", "total", "length"}
+    for term in sorted(terms)[:limit]:
+        aliases = _forms(term)
         if not any(group & aliases for group in groups):
             groups.append(aliases)
     for size in re.findall(r"\b(8|16|32|64|128)[ -]?bits?\b", text, re.I):
         groups.append({size})
     return groups
+
+
+def _body_concepts(conn, text, scope, file, groups):
+    """Find paraphrases when a helper's name omits the behavior in its body."""
+    if not 2 <= len(groups) <= 6 or not any(g & _ALIASES.keys() for g in groups):
+        return []
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts'").fetchone():
+        return []
+    clauses = ["(" + " OR ".join(store.fts_query(w) for w in sorted(group)) + ")" for group in groups]
+    # Require distinct concepts in the same excerpt. Each pair is built from
+    # literal terms. A list of synonyms for one idea can never qualify.
+    match = " OR ".join(f"({a} AND {b})" for i, a in enumerate(clauses) for b in clauses[:i])
+    return conn.execute(
+        "SELECT n.* FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
+        "JOIN graph_nodes n ON n.id=d.node JOIN structural_fragments f ON f.file=n.path AND f.source_hash=d.stamp "
+        f"WHERE code_lookup_fts MATCH ? AND {discovery_filter(text, scope)} AND (? IS NULL OR n.path=?) "
+        "ORDER BY bm25(code_lookup_fts,5,1),n.path,n.line,n.id LIMIT 8",
+        (match, file, file),
+    ).fetchall()
 
 
 def _name_matches(conn, text, scope, file, groups):
@@ -250,9 +309,12 @@ def _name_matches(conn, text, scope, file, groups):
     ranked = []
     for row in rows:
         parts = {part for term in search_routing.terms(row["name"]) for part in re.findall(r"[^\d]+|\d+", term)}
+        if row["name"].endswith("FS"):
+            parts.add("fs")
         matched = sum(bool(group & parts) for group in groups)
         if matched >= 2 and matched * 3 >= len(groups):
-            ranked.append((matched, row))
+            width = any(word.isdigit() and word in parts for group in groups for word in group)
+            ranked.append((matched + 2 * width, row))
     return [row for _, row in sorted(ranked, key=lambda item: -item[0])][:8]
 
 
@@ -263,8 +325,9 @@ def _supported(conn, text, scope, file, strong=False):
     # A lone common word is weak evidence for a multi-topic question.
     terms = sorted(search_routing.terms(text) - _CODE_STOP)
     max_terms = 8 if text.rstrip().endswith("?") else 5
-    if not strong and 4 <= len(terms) <= max_terms and not search_routing.related_terms(text):
-        words = [store.fts_query(term) for term in terms]
+    if not strong and not detailed(text) and 4 <= len(terms) <= max_terms and not search_routing.related_terms(text):
+        topical = set(terms) - {"record", "saved", "saving", "create", "created", "written"}
+        words = [store.fts_query(term) for term in (sorted(topical) if len(topical) >= 2 else terms)]
         required.append(" OR ".join(f"({a} AND {b})" for i, a in enumerate(words) for b in words[:i]))
     for match in required:
         if not conn.execute(
@@ -285,11 +348,15 @@ def body_nodes(conn, query, scope, file=None):
         for word in _WORD.findall(query)
         if len(word) > 2 and word.casefold() not in store._QUERY_STOP | _CODE_STOP
     )
-    match = " OR ".join(store.fts_query(word) for word in list(terms)[:16])
+    words = list(terms)
+    if len(words) > 16 and detailed(query):
+        # Reserve lexical capacity for constraints after a long introduction.
+        words = words[:12] + words[-4:]
+    match = " OR ".join(store.fts_query(word) for word in words[:16])
     if not match:
         return []
     return conn.execute(
-        "SELECT n.* FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
+        "SELECT n.*, d.stamp AS stamp FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
         "JOIN graph_nodes n ON n.id=d.node JOIN structural_fragments f ON f.file=n.path AND f.source_hash=d.stamp "
         f"WHERE code_lookup_fts MATCH ? AND {discovery_filter(query, scope)} AND (? IS NULL OR n.path=?) "
         "ORDER BY bm25(code_lookup_fts,5,1),n.path,n.line,n.id LIMIT 12",
@@ -402,23 +469,44 @@ def _card(conn, project, node, code_chars, retired, sources):
 def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode):
     """Rank already-scoped code candidates using the selected retrieval path."""
     literal = query.literal
-    names = [] if literal or mode == "semantic" else _name_matches(
-        conn, query.text, scope, query.file, _concepts(query.text)
-    )
-    if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file, bool(names)):
+    # A long description dilutes keyword overlap. Use dense ranking first,
+    # keeping the explicit hybrid route and lexical fallback available.
+    fallback = None
+    semantic_hits = []
+    if not literal and (mode == "semantic" or (mode == "auto" and detailed(query.text))):
+        from memory.semantic import rank_code
+
+        if _anchors(query.text) and not _supported(conn, query.text, scope, query.file, strong=True):
+            return [], "lexical (insufficient evidence)"
+        ranked, fallback = rank_code(conn, query.text, [], scope, file=query.file, vector_only=True)
+        if ranked and (mode == "semantic" or len(ranked) >= 3):
+            return ranked, "semantic"
+        semantic_hits = ranked
+    groups = [] if literal or mode == "semantic" else _concepts(query.text)
+    names = _name_matches(conn, query.text, scope, query.file, groups)
+    concepts = [] if names else _body_concepts(conn, query.text, scope, query.file, groups)
+    strong = bool(names or semantic_hits or (concepts and len(groups) < 4))
+    if not literal and mode != "semantic" and not _supported(conn, query.text, scope, query.file, strong):
         return [], "lexical (insufficient evidence)"
     body = [] if literal else body_nodes(conn, query.text, scope, query.file)
     metadata = lexical_nodes(conn, query.text, 8, scope, query.file, literal=literal)
     expanded = [] if literal else search_routing.related_terms(query.text)
+    if not literal and {"copy", "without"} <= search_routing.terms(query.text):
+        expanded.extend(("omit", "exclude", "except"))
     related = body_nodes(conn, " ".join(expanded), scope, query.file) if expanded else []
-    lexical = fuse((body, 0.65), (metadata, 0.35), (related, 0.45), (names, 0.85))
+    name_weight = 1.1 if len(groups) <= 3 else 0.85
+    lexical = fuse((body, 0.65), (metadata, 0.35), (related, 0.45), (names, name_weight), (concepts, 1.1))
     if not literal and not query.file and scope == "code":
         lexical.sort(key=lambda n: bool({"example", "examples", "demo", "demos"} & set(PurePosixPath(n["path"]).parts)))
         if expanded:
             # Favor direct terminology in a declaration over incidental mentions.
             alternatives = set(expanded)
             lexical.sort(key=lambda n: not (search_routing.terms(n["name"]) & alternatives))
-    embed = not literal and mode in ("hybrid", "semantic")
+    if semantic_hits:
+        return fuse((semantic_hits, 0.65), (lexical, 0.35)), "hybrid"
+    if fallback:
+        return lexical, fallback
+    embed = not literal and mode == "hybrid"
     if mode == "auto" and not literal:
         wanted = search_routing.terms(query.text) if lexical else set()
         strong = bool(wanted and wanted <= search_routing.terms(lexical[0]["name"]))
@@ -456,21 +544,29 @@ def _file_cards(conn, path):
     ]
 
 
-def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, scope="code", file=None):
+def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, scope="code", file=None, edit_task=None):
     """Use exact resolution first, then rank an open-ended code query."""
-    if (query.strip() and symbols) or not (query.strip() or symbols or file):
+    from memory import edit_context
+
+    if edit_task is not None and (not edit_task.strip() or len(edit_task) > search_routing.MAX_CODE_QUERY):
+        raise ValueError(f"Provide a nonempty edit task of at most {search_routing.MAX_CODE_QUERY} characters.")
+    if (query.strip() and symbols) or not (query.strip() or symbols or file or edit_task):
         raise ValueError("Provide a code query, a file, or one to four symbols.")
-    if len(query) > 512 or len(symbols) > MAX_TARGETS or any(not name.strip() or len(name) > 512 for name in symbols):
-        raise ValueError("Use up to four nonempty symbols or a query up to 512 characters.")
+    if len(query) > search_routing.MAX_CODE_QUERY:
+        raise ValueError(f"Code queries may contain up to {search_routing.MAX_CODE_QUERY} characters.")
+    if len(symbols) > MAX_TARGETS or any(not name.strip() or len(name) > 512 for name in symbols):
+        raise ValueError("Use up to four nonempty symbols of at most 512 characters each.")
     if scope not in SCOPE_FILTERS:
         raise ValueError("Choose code, tests, or all for discovery scope.")
     mode = search_routing.mode_for(mode, semantic)
     scoped_file = search_routing.parse("", file).file if file is not None else None
-    retired = episodic.superseded_map(conn)
+    retired = episodic.superseded_map(conn) if edit_task is None else None
     sources = {}
     lines = [NOTICE]
     cards = []
-    if symbols:
+    if edit_task is not None:
+        cards = edit_context.candidates(conn, project, query, symbols, edit_task, scope, scoped_file, mode, sources)
+    elif symbols:
         requested = [(selector, exact_nodes(conn, selector, scoped_file)) for selector in dict.fromkeys(symbols)]
         for selector, rows in requested:
             if not rows and "::" not in selector:
@@ -506,15 +602,18 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
             cards.append(_card(conn, project, nodes[0], 1100, retired, sources))
         else:
             parsed = search_routing.parse(query, scoped_file)
+            scoped_file = parsed.file
+            if parsed.literal and len(query) > 512:
+                raise ValueError("Explicit full-text expressions may contain up to 512 characters.")
             if parsed.file and not parsed.text:
                 cards.extend(_file_cards(conn, parsed.file))
-            elif mode == "exact" or "::" in query:
-                cards.append({"status": "not_found", "target": query})
+            elif mode == "exact" or re.fullmatch(r"\S+::\S+", query.strip()):
+                cards.append({"status": "not_found", "target": query[:512]})
             else:
                 nodes, used = discover(conn, parsed, scope, mode)
                 lines.append(f"Search mode: {used}.")
                 if nodes:
-                    discovery = mode != "semantic" and not parsed.literal and not parsed.file
+                    discovery = used != "semantic" and mode != "semantic" and not parsed.literal and not parsed.file
                     terms = search_routing.terms(parsed.text) if discovery else set()
                     if terms:
                         defaults = [
@@ -530,9 +629,19 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
                     cards.extend(_location(node) for node in (related + alternatives)[:2])
                 else:
                     cards.append({"status": "not_found"})
+    if edit_task is None and len(cards) == 1 and "code" in cards[0]:
+        node = conn.execute("SELECT * FROM graph_nodes WHERE id=?", (cards[0]["id"],)).fetchone()
+        related = list(edit_context.connections(conn, project, node, scope, scoped_file, sources))
+        if related:
+            cards[0]["related"] = related
     for card in cards:
         line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
-        if sum(map(len, lines)) + len(lines) + len(line) + 20 > MAX_CHARS:
+        remaining = MAX_CHARS - sum(map(len, lines)) - len(lines) - 20
+        if len(line) > remaining and "related" in card:
+            card.pop("related")
+            card["related_truncated"] = True
+            line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
+        if len(line) > remaining:
             lines.append("Results truncated.")
             break
         lines.append(line)

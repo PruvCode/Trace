@@ -116,7 +116,7 @@ def render_lines(items: list[dict]) -> list[str]:
             finding=item.get("role"), text=item.get("text"), event_id=item.get("event_id"),
             task_id=item.get("task_id"), freshness=item.get("freshness"), evidence=item.get("evidence"),
             code=item.get("code"), needs_revalidation=True if item.get("uncertain") else None,
-            source_evidence=item.get("source_evidence"),
+            conflicts_with=item.get("conflicts_with"), source_evidence=item.get("source_evidence"),
             previously_failed_checks=item.get("previously_failed_checks"),
         ))
     return decisions + lines

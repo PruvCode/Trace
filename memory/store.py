@@ -662,6 +662,22 @@ _CONCEPTS = (
 )
 
 
+def _verb_forms(word: str) -> tuple[str, ...]:
+    """Bound regular English endings to natural memory queries, never identifiers."""
+    if not word.isascii() or not word.isalpha() or len(word) < 5:
+        return ()
+    if word.endswith("ied"):
+        return (word[:-3] + "y",)
+    if word.endswith(("ed", "ing")):
+        stem = word[:-2] if word.endswith("ed") else word[:-3]
+        return (stem, stem + "e") if len(stem) >= 4 else ()
+    if word.endswith("e"):
+        return (word + "d", word[:-1] + "ing")
+    if word.endswith("y") and word[-2] not in "aeiou":
+        return (word[:-1] + "ied", word + "ing")
+    return (word + "ed", word + "ing")
+
+
 def _identifier_parts(word: str) -> list[str]:
     return _CAMEL_BOUNDARY.sub(" ", word.replace("_", " ").replace("-", " ")).split()
 
@@ -690,8 +706,8 @@ def fts_search(query: str, table: str, *, natural: bool, aliases: bool = False) 
     """Use exact phrases first and bounded groups of meaningful lookup terms second."""
     raw_exact = fts_query(query)
     exact = f"-aliases : ({raw_exact})" if aliases else raw_exact
-    words = [word.strip(",!?;()").rstrip(".") for word in query.split() if any(ch.isalnum() for ch in word)]
-    if (not natural or len(query) > 512 or any(mark in query for mark in '"*:')
+    words = [word.strip(",!?;():").rstrip(".") for word in query.split() if any(ch.isalnum() for ch in word)]
+    if (not natural or len(query) > 512 or any(mark in query for mark in '"*')
             or any(word in _FTS_OPERATORS or not _NATURAL_ATOM.fullmatch(word) for word in words)):
         return exact, "0", ()
 
@@ -719,7 +735,7 @@ def fts_search(query: str, table: str, *, natural: bool, aliases: bool = False) 
         parts = _identifier_parts(word)
         concept = next((group for group in _CONCEPTS if lower in group), ())
         forms = _word_forms(lower) if word.isalpha() else (lower,)
-        variants = (*forms, *concept) if len(parts) == 1 else (lower, " ".join(parts).casefold())
+        variants = (*forms, *concept, *_verb_forms(lower)) if len(parts) == 1 else (lower, " ".join(parts).casefold())
         key = concept[0] if concept else min(forms, key=len)
         if question and key in _GENERIC_SINGLE_TOPICS:
             continue

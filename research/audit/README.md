@@ -43,6 +43,26 @@ tool permissions equal across configurations. Remove visible tests from the
 agent workspace and grade on an isolated copy. Report failed exits separately
 from failing patches. Planned rows cannot count as completed runs.
 
+## Held-out natural-language questions
+
+Ask a reviewer to write questions before seeing the retrieval results.
+Freeze the expected source file and line for each question. Use the same
+JSON structure as the other inputs, with only `discover` rows in `code`.
+Include absent features in `negative`. Keep the corpus outside the projects
+being indexed. Supply earlier question sets when replaying it.
+
+```sh
+python -m research.audit.replay unseen.json snapshots unseen-results.json \
+  --held-out-from first.json --held-out-from second.json
+```
+
+This rejects repeats after case, punctuation and whitespace normalization,
+exact selectors, and negative rows for repositories outside the evaluation.
+The output includes a SHA-256 digest of the held-out corpus. Use the same
+digest when comparing lexical and automatic search. The check cannot
+establish authorship or detect every reworded question. Keep developer-written
+regression checks separate from independent evaluation results.
+
 ## Proposed score out of ten
 
 Each metric is a fraction in [0, 1]. The weights below are points. This is an
@@ -66,9 +86,10 @@ runs or combine a previous build's agent score with new retrieval results.
 Use a dedicated audit environment with `mlx-lm==0.32.2` and a local copy of
 `mlx-community/Qwen2.5-Coder-3B-Instruct-4bit` at revision
 `3dd939c621c08e5753d5b89f35a2642cd83b98ca`. The worker checks the weights
-against a pinned SHA-256 hash. It uses the runner’s Python interpreter in isolated mode.
-The same environment needs the MCP Python
-client and the local audit setup for all three tools described below.
+against a pinned SHA-256 hash. By default it runs in isolated mode
+with the runner’s Python. To keep MLX in a separate environment, add
+`--worker-python /absolute/path/to/mlx-env/bin/python`. The runner still
+needs the MCP Python client and the audit setup for the three tools below.
 The local runner does not use OpenCode. Run only on the trusted fixtures.
 
 ```sh
@@ -88,6 +109,35 @@ Each task uses fresh indexes. Separate model inputs run in a batch, so
 the recorded times cannot rank agent speed. Session IDs are local trial IDs.
 The script resumes at complete 12-row task boundaries, retries setup failures
 before editing and records failed edits. Keep local and hosted runs separate.
+
+### Larger local model
+
+For the same tasks with [Qwen2.5-Coder 7B](https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit/tree/019cc73c45c770444708a6dd8690c66243cc5c80),
+use that revision as `MODEL_DIR` and add `--model-size 7b`. The default is
+`3b`. Keep a separate output directory per model. The isolated worker verifies
+the weight digest and the runner rejects a resume with a different model.
+
+## LongMemEval-S conversation retrieval
+
+Download [the pinned cleaned S split](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f)
+separately. Set `TRACE_SEMANTIC_MODEL_DIR` to the local MiniLM folder.
+The runner verifies the dataset digest and requires a new results file.
+
+```sh
+python -m research.audit.longmemeval longmemeval_s_cleaned.json native.jsonl --vectors
+```
+
+Each question gets an isolated database. Only user messages enter TRACE.
+Neutral IDs hide the labels. The evaluator reports counts for the top
+distinct evidence sessions after delivery. It excludes abstentions and
+questions without a supporting user turn, as in the
+[upstream retrieval protocol](https://github.com/xiaowu0162/LongMemEval/blob/9e0b455f4ef0e2ab8f2e582289761153549043fc/src/retrieval/run_retrieval.py).
+There are 419 scored questions out of 500. Empty results count across all
+500. Hook coverage uses the four delivered records as a set, since the
+block is ordered by time. It exercises the prompt context builder with
+synthetic sessions. The unfiltered dense diagnostic reuses the same
+redacted embeddings without a delivery budget. It is a comparison within
+this run. No model answers are generated or graded.
 
 ## Optional hosted agent comparison
 
@@ -124,3 +174,34 @@ from its parent directory and keep the input files inside the results folder. Th
 scorer checks the trial order, duplicates, model consistency, grading evidence
 and denominators before calculating a rating. A completed tool call proves
 the tool responded. It does not demonstrate that the model used the answer.
+
+## Multi-file trials
+
+Use a fresh directory for each file budget. The default is one file. Pass
+`--max-files 2` or `--max-files 3` to the local runner with the existing
+22 controls, or use the two dedicated contract tasks below. The contract
+tasks change a wire format and a function signature. Each requires two
+coordinated updates and has an unrelated file to preserve.
+
+```sh
+mkdir -p contracts
+python -m research.audit.contracts contracts/controls.json
+python -m research.audit.local_agent "$BASE" contracts/controls.json "$MODEL_DIR" contracts/graded.jsonl --max-files 2
+python -m research.audit.score_live contracts
+```
+
+The plan checks both untouched fixtures before scheduling 24 local trials.
+All arms share the generated query per repetition, the same task description,
+1,200 characters of search results, and 600 generation tokens per allowed
+file. TRACE also passes that description as the tool's edit_task input.
+Other tools use their existing search arguments. This compares the configured
+workflows. It cannot isolate the effect of ranking alone.
+
+For multi-file runs (`sequential-v3`), the model selects paths using search
+results. It then sees the task and selected files, and rewrites one at a time.
+Where imports can be resolved, the runner asks for the dependency first
+and shows its updated contents when editing the caller. Duplicate or unknown
+paths, empty edits, Python syntax errors and truncated responses invalidate
+the whole group. The isolated grader evaluates the combined result. The
+scorer counts selection, changes and passing tests separately. It rejects
+mixed budgets or editing protocols and leaves the historical rating unset.

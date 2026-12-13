@@ -1,6 +1,8 @@
 """Replay a local code-location corpus against fresh, disposable TRACE indexes."""
 import argparse
+import hashlib
 import json
+import re
 import shutil
 from contextlib import closing
 from pathlib import Path
@@ -23,6 +25,26 @@ def distinct(rows):
         elif seen[key] != expected:
             raise ValueError(f"Conflicting labels for {key}")
     return result
+
+
+def holdout(corpus, references):
+    """Keep held-out questions separate from tuning inputs and exact lookups."""
+    def key(row):
+        return tuple(re.findall(r"\w+", row["query"].casefold()))
+
+    previous = {key(row) for ref in references for section in ("code", "negative") for row in ref.get(section, [])}
+    if not corpus["code"] or any(row["kind"] != "discover" for row in corpus["code"]):
+        raise ValueError("Held-out sets require discovery questions only")
+    repos = {row["repo"] for row in corpus["code"]}
+    seen = set()
+    for row in corpus["code"] + corpus.get("negative", []):
+        words = key(row)
+        if len(words) < 2 or "::" in row["query"] or row["repo"] not in repos:
+            raise ValueError("Expected a question for an evaluated repository")
+        if words in previous or (row["repo"], words) in seen:
+            raise ValueError("Reused question in held-out evaluation")
+        seen.add((row["repo"], words))
+    return hashlib.sha256(json.dumps(corpus, sort_keys=True).encode()).hexdigest()
 
 
 def score(rows):
@@ -103,8 +125,13 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--allow-unindexed", action="store_true", help="count unsupported repositories as misses")
     parser.add_argument("--vectors", action="store_true")
+    parser.add_argument("--held-out-from", action="append", type=Path, help="prior question set (repeatable)")
     args = parser.parse_args()
-    result = run(json.loads(args.cases.read_text()), args.fixtures, args.vectors, args.allow_unindexed)
+    corpus = json.loads(args.cases.read_text())
+    digest = holdout(corpus, [json.loads(p.read_text()) for p in args.held_out_from]) if args.held_out_from else None
+    result = run(corpus, args.fixtures, args.vectors, args.allow_unindexed)
+    if digest:
+        result["held_out_sha256"] = digest
     args.output.write_text(json.dumps(result, indent=2))
     print(result["score"], sum(x["passed"] for x in result["impact"]),
           sum(x["clean_reject"] for x in result["negative"]))

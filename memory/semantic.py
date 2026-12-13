@@ -1,7 +1,7 @@
 """Optional offline MiniLM retrieval over derived vectors in the project database."""
 
 from functools import lru_cache
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
@@ -9,8 +9,9 @@ from pathlib import Path
 import re
 import stat
 from tempfile import TemporaryDirectory
+from threading import Lock
 
-from memory import episodic, lookup, redact, search_routing
+from memory import episodic, lookup, redact, search_routing, store, transcript
 
 
 @dataclass(frozen=True)
@@ -167,8 +168,50 @@ def _event_documents(conn):
             yield "event", str(row["id"]), row["timestamp"], redact.redact_text(body)
 
 
-def rebuild(conn, project):
+def _code_version(spec):
+    # Code vectors now embed the declaration and source. The first line of
+    # the FTS document contains searchable name and path metadata only.
+    return spec.version + "-source-v2"
+
+
+def _conversation_rows(conn, *, indexed=False, exclude_session=None):
+    # Re-apply scope at read time. A session can be bound to a task or
+    # linked to retired evidence after the last index build.
+    clauses = ["tm.role IN ('user','assistant')"]
+    args = []
+    if store.has_session_bindings(conn):
+        clauses.append(transcript._UNASSIGNED_SESSION)
+    if exclude_session is not None:
+        clauses.append("tm.session_id <> ?")
+        args.append(exclude_session)
+    retired = _scope(conn)
+    if retired != "[]" and store.has_evidence_schema(conn):
+        clauses.append(transcript._ACTIVE_EVIDENCE)
+        args.extend([retired, retired])
+    join = extra = ""
+    if indexed:
+        extra = ", v.vector, v.digest"
+        join = (" JOIN semantic_vectors v ON v.kind='transcript' AND v.key=CAST(tm.id AS TEXT)"
+                " AND v.stamp=tm.timestamp AND v.model=?")
+        args.insert(0, MINILM.version)
+    return conn.execute(
+        f"SELECT tm.*{extra} FROM transcript_messages tm{join} WHERE " + " AND ".join(clauses)
+        + " ORDER BY tm.id DESC LIMIT ?", (*args, MAX_DOCUMENTS),
+    )
+
+
+def _conversation_documents(conn):
+    from memory.session_context import _usable_message
+
+    for row in _conversation_rows(conn):
+        msg = transcript._row_to_message(row)
+        if _usable_message(conn, msg):
+            yield "transcript", str(msg.id), msg.timestamp, redact.redact_text(msg.content)
+
+
+def rebuild(conn, project, *, transcripts=False):
     """Reuse unchanged vectors and publish the derived index in one transaction."""
+    project = project.resolve()
     version = conn.execute("PRAGMA data_version").fetchone()[0]
     existing = (
         {
@@ -189,28 +232,31 @@ def rebuild(conn, project):
                         "SELECT node,stamp,digest FROM code_lookup_documents"
                     )
                     if (old := existing.get(("code", key))) and old["stamp"] == stamp
-                    and old["digest"] == digest and old["model"] == spec.version and isinstance(old["vector"], bytes)
+                    and old["digest"] == digest and old["model"] == _code_version(spec) and isinstance(old["vector"], bytes)
                     and len(old["vector"]) == spec.dimension * 4}
     code_documents = list(lookup.code_documents(conn, project, reusable=reusable))
     documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
     documents.extend(_event_documents(conn))
+    if transcripts:
+        documents.extend(_conversation_documents(conn))
     rows = []
-    pending = {"code": [], "event": []}
+    pending = {"code": [], "event": [], "transcript": []}
     for kind, key, stamp, body in documents:
         spec, _ = _spec(kind)
         old = existing.get((kind, key))
         digest = old["digest"] if body is None else hashlib.sha256(body.encode()).hexdigest()
-        metadata = (kind, key, stamp, digest, spec.version)
+        model_version = _code_version(spec) if kind == "code" else spec.version
+        metadata = (kind, key, stamp, digest, model_version)
         if (
             old
             and old["digest"] == digest
-            and old["model"] == spec.version
+            and old["model"] == model_version
             and isinstance(old["vector"], bytes)
             and len(old["vector"]) == spec.dimension * 4
         ):
             rows.append((*metadata, old["vector"]))
         else:
-            pending[kind].append((metadata, body))
+            pending[kind].append((metadata, body.partition("\n")[2] if kind == "code" else body))
     for kind, changed in pending.items():
         if not changed:
             continue
@@ -242,13 +288,91 @@ def rebuild(conn, project):
                 model=excluded.model, vector=excluded.vector
             WHERE stamp<>excluded.stamp OR digest<>excluded.digest OR model<>excluded.model OR vector<>excluded.vector
         """, rows)
+        # A generation belongs to the same SQLite snapshot as the vectors.
+        # Out-of-band edits invalidate the generation, including on other connections.
+        conn.execute("CREATE TABLE IF NOT EXISTS code_vector_snapshot(token BLOB PRIMARY KEY)")
+        for action in ("INSERT", "DELETE", "UPDATE"):
+            conn.execute(f"""
+                CREATE TRIGGER IF NOT EXISTS invalidate_code_{action} AFTER {action} ON semantic_vectors
+                BEGIN DELETE FROM code_vector_snapshot; END
+            """)
+        conn.execute("INSERT INTO code_vector_snapshot SELECT randomblob(16) WHERE NOT EXISTS "
+                     "(SELECT 1 FROM code_vector_snapshot)")
         lookup.publish_terms(conn, code_documents)
     return {
         "code": sum(row[0] == "code" for row in rows),
         "events": sum(row[0] == "event" for row in rows),
+        "transcripts": sum(row[0] == "transcript" for row in rows),
         "embedded": sum(map(len, pending.values())),
         "limit_per_kind": MAX_DOCUMENTS,
     }
+
+
+# One immutable matrix (at most 10,000 x 768 float32), no source, events,
+# queries or connection objects. In-memory and legacy databases bypass reuse.
+_matrix_lock = Lock()
+_matrix_cache = None
+
+
+def _code_matrix(conn, spec, np):
+    global _matrix_cache
+    database = conn.execute("PRAGMA database_list").fetchone()[2]
+    token = None
+    if database and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='code_vector_snapshot'").fetchone():
+        token = conn.execute("SELECT token FROM code_vector_snapshot").fetchone()
+    key = (database, token[0], _code_version(spec)) if token else None
+    with _matrix_lock:
+        if key and _matrix_cache and _matrix_cache[0] == key:
+            return _matrix_cache[1:]
+        # Fetch in stable ID order for ties. Avoid decoding every graph row
+        # or copying the matrix through a list of sqlite.Row objects.
+        cursor = conn.execute(
+            "SELECT key, vector FROM semantic_vectors WHERE kind='code' AND model=? "
+            "AND typeof(vector)='blob' AND length(vector)=? AND length(key)<=128 ORDER BY key LIMIT ?",
+            (_code_version(spec), spec.dimension * 4, MAX_DOCUMENTS),
+        )
+        ids, data = [], bytearray()
+        for node, blob in cursor:
+            ids.append(node)
+            data.extend(blob)
+        matrix = np.frombuffer(data, dtype="<f4").reshape((-1, spec.dimension))
+        matrix.flags.writeable = False
+        if key:
+            _matrix_cache = (key, tuple(ids), matrix)
+        return ids, matrix
+
+
+def _code_search(conn, spec, query, scope, file):
+    try:
+        model = _model("code")
+        np = model.np
+        ids, matrix = _code_matrix(conn, spec, np)
+        if not ids:
+            return [], "lexical (semantic index has no current candidates)"
+        # The tokenizer applies the verified model's 128-token budget.
+        # Character limits otherwise cut identifiers in the middle.
+        clean = redact.redact_text(query[:search_routing.MAX_CODE_QUERY])
+        scores = matrix @ model.encode([spec.query_prefix + clean])[0]
+        eligible = np.flatnonzero(np.isfinite(scores) & (scores >= MIN_SIMILARITY["code"]))
+        order = eligible[np.argsort(-scores[eligible], kind="stable")]
+    except (ValueError, OSError, ImportError, RuntimeError):
+        return [], "lexical (local model unavailable)"
+    # Scope and source stamps are checked in the current transaction even
+    # after cache hits. Continue until 12 eligible rows or pool exhaustion.
+    sql = (
+        "SELECT n.*, f.source_hash AS stamp FROM json_each(?) j CROSS JOIN graph_nodes n ON n.id=j.value "
+        "JOIN structural_fragments f ON f.file=n.path "
+        "JOIN semantic_vectors v ON v.kind='code' AND v.key=n.id AND v.stamp=f.source_hash "
+        f"WHERE v.model=? AND n.line IS NOT NULL AND {lookup.discovery_filter(query, scope)} "
+        "AND (? IS NULL OR n.path=?) ORDER BY j.key LIMIT ?"
+    )
+    rows = []
+    for start in range(0, len(order), 64):
+        keys = json.dumps([ids[i] for i in order[start:start+64]])
+        rows.extend(conn.execute(sql, (keys, _code_version(spec), file, file, 12 - len(rows))))
+        if len(rows) == 12:
+            break
+    return rows, "hybrid" if rows else "lexical (no close semantic matches)"
 
 
 def _rank(conn, query, kind, scope="all", *, file=None):
@@ -260,18 +384,19 @@ def _rank(conn, query, kind, scope="all", *, file=None):
     if not folder:
         return [], "lexical (local model unavailable)"
     if kind == "code":
-        sql = lookup.CODE_ROWS + (
-            " JOIN semantic_vectors v ON v.key=n.id AND v.stamp=f.source_hash "
-            f"WHERE v.kind='code' AND v.model=? AND n.line IS NOT NULL AND {lookup.discovery_filter(query, scope)}"
-        )
-        sql += " AND (? IS NULL OR n.path=?)"
-        parameters = (spec.version, file, file)
-    else:
-        sql = _EVENT_ROWS.replace(
-            "FROM events e", "FROM events e JOIN semantic_vectors v ON v.key=CAST(e.id AS TEXT) AND v.stamp=e.timestamp"
-        )
-        sql += " AND v.kind='event' AND v.model=? AND (? IS NULL OR replace(e.file, char(92), '/')=?)"
-        parameters = (_scope(conn), spec.version, file, file)
+        own_transaction = not conn.in_transaction
+        if own_transaction:
+            conn.execute("BEGIN")
+        try:
+            return _code_search(conn, spec, query, scope, file)
+        finally:
+            if own_transaction:
+                conn.rollback()
+    sql = _EVENT_ROWS.replace(
+        "FROM events e", "FROM events e JOIN semantic_vectors v ON v.key=CAST(e.id AS TEXT) AND v.stamp=e.timestamp"
+    )
+    sql += " AND v.kind='event' AND v.model=? AND (? IS NULL OR replace(e.file, char(92), '/')=?)"
+    parameters = (_scope(conn), spec.version, file, file)
     sql = sql.replace("SELECT ", "SELECT v.vector AS embedding, ", 1)
     rows = conn.execute(sql, parameters).fetchall()
     if not rows:
@@ -302,7 +427,54 @@ def _rank(conn, query, kind, scope="all", *, file=None):
          if score >= MIN_SIMILARITY[kind] and (not required or required <= search_routing.terms(row["payload"]))),
         key=lambda item: (-item[0], str(item[1]["id"])),
     )
-    return [row for _, row in ranked[:12]], "hybrid" if ranked else "lexical (no close semantic matches)"
+    return [row for _, row in ranked[:64]], "hybrid" if ranked else "lexical (no close semantic matches)"
+
+
+def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=False):
+    """Fuse current conversation turns, preserving transcript IDs and lexical fallback."""
+    from memory.session_context import _usable_message
+
+    if not _spec("transcript")[1] or not _table_exists(conn):
+        return lexical
+    rows = [row for row in _conversation_rows(conn, indexed=True, exclude_session=exclude_session)
+            if isinstance(row["vector"], bytes) and len(row["vector"]) == MINILM.dimension * 4]
+    if not rows:
+        return lexical
+    try:
+        model = _model("transcript")
+        np = model.np
+        matrix = np.frombuffer(b"".join(r["vector"] for r in rows), dtype="<f4").reshape(len(rows), -1)
+        scores = matrix @ model.encode([redact.redact_text(query)[:512]])[0]
+    except Exception:
+        return lexical
+    dense = []
+    # Use a deeper pool for fusion. Never fill the list with distant neighbors.
+    required = {t.lower() for t in re.findall(r"\b[A-Z]{4,}\b", query)} if not query.isupper() else set()
+    required -= {"http", "https", "json", "html", "code"}
+    for i in np.argsort(-scores, kind="stable"):
+        if not np.isfinite(scores[i]) or scores[i] < 0.24:
+            break
+        row = rows[i]
+        msg = transcript._row_to_message(row)
+        if not _usable_message(conn, msg) or not required <= search_routing.terms(msg.content):
+            continue
+        if hashlib.sha256(redact.redact_text(msg.content).encode()).hexdigest() != row["digest"]:
+            continue
+        if msg.content.strip().casefold() == query.strip().casefold() and query.rstrip().endswith("?"):
+            continue
+        dense.append(msg)
+        if len(dense) == 64:
+            break
+    if not dense:
+        return lexical
+    if vector_only:
+        return dense
+
+    def channel(messages):
+        return [{"id": m.id, "message": m} for m in messages]
+
+    ranked = lookup.fuse((channel(lexical), 0.45), (channel(dense), 0.55))
+    return [replace(r["message"], search_tier=0) for r in ranked]
 
 
 def rank_code(conn, query, lexical, scope, *, file=None, vector_only=False):
@@ -311,7 +483,16 @@ def rank_code(conn, query, lexical, scope, *, file=None, vector_only=False):
         return semantic, "semantic"
     # Give each ranker equal weight so a confident keyword hit can compete
     # with a result found by vector similarity alone.
-    return lookup.fuse((lexical, 0.5), (semantic, 0.5)), mode
+    ranked = lookup.fuse((lexical, 0.5), (semantic, 0.5))
+    if semantic and lexical:
+        # Preserve the consensus winner and a representative of each route.
+        # A lone keyword hit on incidental text should not displace a close
+        # semantic match when no vector candidate supports it.
+        if len(lexical) == 1 and all(r["id"] != lexical[0]["id"] for r in semantic):
+            return [*semantic, *lexical], mode
+        leaders = {ranked[0]["id"], lexical[0]["id"], semantic[0]["id"]}
+        ranked.sort(key=lambda row: row["id"] not in leaders)
+    return ranked, mode
 
 
 def rank_events(conn, query, event_ids, *, file=None, vector_only=False):

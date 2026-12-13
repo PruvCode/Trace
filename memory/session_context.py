@@ -92,10 +92,11 @@ def _tail_messages(
 ) -> tuple[list[dict], list[str]]:
     """Newest conversational messages across prior sessions, oldest first.
 
-    The most recent prior session is read first; older sessions only fill
-    budget it leaves unused, so a long last session is never diluted with
-    older, possibly stale, work.
+    Prefer the newest session. When it contains only user prompts, reserve
+    one slot for a prior assistant conclusion with a decision or constraint.
     """
+    if limit <= 0:
+        return [], []
     try:
         sessions = transcript_mod.list_sessions(conn, limit=50, unassigned_only=True)
     except (sqlite3.Error, ValueError):
@@ -103,7 +104,10 @@ def _tail_messages(
     groups: list[list[dict]] = []
     remaining = limit
     for entry in sessions:
-        if remaining <= 0:
+        seek_conclusion = remaining <= 0 and limit >= 3 and not any(
+            item["role"] == "assistant" for group in groups for item in group
+        )
+        if remaining <= 0 and not seek_conclusion:
             break
         try:
             session_id = entry.get("session_id")
@@ -115,7 +119,8 @@ def _tail_messages(
         try:
             if transcript_mod.session_parent(conn, session_id):
                 continue  # subagent transcript, not a user-facing session
-            messages = transcript_mod.get_recent_conversation(conn, session_id, remaining, exclude_superseded=retired)
+            messages = transcript_mod.get_recent_conversation(conn, session_id, 3 if seek_conclusion else remaining,
+                                                              exclude_superseded=retired)
         except (sqlite3.Error, ValueError):
             continue
         group: list[dict] = []
@@ -133,11 +138,18 @@ def _tail_messages(
                 "session": session_id,
                 "when": when,
             })
+        if seek_conclusion:
+            summary = next((item for item in reversed(group)
+                            if item["role"] == "assistant" and _DECISION.search(item["text"])), None)
+            if summary:
+                groups[-1].pop(0)
+                groups.append([summary])
+            break
         if group:
             groups.append(group)
             remaining -= len(group)
     ordered = [item for group in reversed(groups) for item in group]
-    return ordered, [group[0]["session"] for group in groups]
+    return ordered, [group[0]["session"] for group in groups if group]
 
 
 _STOP = frozenset("""about after again also before being could does done each from have into just like make more most
@@ -199,16 +211,19 @@ def search_context(
     hybrid_ranks = {}
     exact = []
     messages = find_messages(parsed.text, natural)
+    fallback_events, fallback_messages = [], []
     embed = natural and bool(parsed.text) and mode in ("hybrid", "semantic")
     if mode == "auto" and natural and parsed.text:
-        # A past question alone cannot answer a new question, but remains
-        # searchable when the user is looking up conversation keywords.
+        # Do not echo a repeated question as evidence. Other user turns can
+        # contain facts even if they end with a follow-up question.
         asks_question = (parsed.text.endswith("?")
                          or parsed.text.split(maxsplit=1)[0].casefold() in store_mod._QUESTION_OPENERS)
 
         def question_only(msg):
-            return asks_question and msg.role == "user" and msg.content.rstrip().endswith("?")
+            return (asks_question and msg.role == "user"
+                    and " ".join(msg.content.casefold().split()) == " ".join(parsed.text.casefold().split()))
 
+        messages = [msg for msg in messages if not question_only(msg)]
         # The final FTS tier is partial coverage.
         tiers = store_mod.fts_search(parsed.text, "events_fts", natural=True)[2] if events or messages else ()
         threshold = max(1, len(tiers))
@@ -225,10 +240,13 @@ def search_context(
         sufficient = any(
             credible(event.search_tier, f"{event.symbol or ''} {_finding_text(event.payload)}") for event in events
         ) or any(
-            credible(msg.search_tier, msg.content) and not question_only(msg)
+            credible(msg.search_tier, msg.content)
             for msg in messages
         )
         if not sufficient:
+            # Partial matches are still useful when aliases and local vectors miss.
+            fallback_events = events
+            fallback_messages = messages
             events, messages = [], []
             for variant in search_fallback.variants(project_root, query, parsed.text):
                 proposed_events = find_events(variant, False)
@@ -239,7 +257,7 @@ def search_context(
             else:
                 embed = search_routing.should_embed(parsed, lexical_miss=True)
     if embed:
-        from memory.semantic import rank_events
+        from memory.semantic import rank_events, rank_transcripts
 
         ranked, used = rank_events(
             conn, parsed.text, [event.id for event in events], file=parsed.file, vector_only=mode == "semantic",
@@ -255,6 +273,14 @@ def search_context(
             hybrid_ranks = {event_id: rank for rank, event_id in enumerate(ids)}
             if used == "semantic":
                 messages = []
+        if not parsed.file:
+            messages = rank_transcripts(conn, parsed.text, messages or fallback_messages,
+                                        vector_only=mode == "semantic")
+    if not events and not messages:
+        events, messages = fallback_events, fallback_messages
+    conflicts = relevance.decision_conflicts(
+        (e.id, e.file, e.symbol, e.task_id, _finding_text(e.payload)) for e in events if e.type == "decision"
+    )
     candidates = []
     for order, event in enumerate(events):
         try:
@@ -267,8 +293,12 @@ def search_context(
             "source": event.source, "file": event.file, "symbol": event.symbol,
             "evidence_refs": event.evidence_refs, "content": _finding_text(event.payload),
         }
+        if event.id in conflicts:
+            record["conflicts_with"] = conflicts[event.id]
+            record["needs_revalidation"] = True
         if stale:
             record["freshness"] = stale
+            record["needs_revalidation"] = True
         if isinstance(event.payload, dict):
             if event.payload.get("status"):
                 record["status"] = event.payload["status"]
@@ -289,7 +319,7 @@ def search_context(
     results = []
     seen = set()
     remaining = MAX_CHARS
-    for _, _, _, row in sorted(candidates, key=lambda candidate: candidate[:3]):
+    for _, _, _, row in sorted(candidates, key=lambda candidate: (candidate[1], candidate[0], candidate[2])):
         row = redact_mod.redact_value(row)
         match = " ".join(row["content"].casefold().split())
         if not match or match in seen:
@@ -345,7 +375,17 @@ def _relevant_messages(conn: sqlite3.Connection, query: str, exclude_session_id:
         )
 
     out: list[dict] = []
-    for msg in sorted(hits, key=lambda message: (message.search_tier, -score(message))):
+    hits.sort(key=lambda message: (message.search_tier, -score(message)))
+    if not named and task_id is None and (not hits or hits[0].search_tier >= 3):
+        from memory.semantic import rank_transcripts
+
+        try:
+            parsed = search_routing.parse(query)
+            if not parsed.file and search_routing.should_embed(parsed, lexical_miss=True):
+                hits = rank_transcripts(conn, parsed.text, hits, exclude_session=exclude_session_id)
+        except ValueError:
+            pass
+    for msg in hits:
         content = (msg.content or "").strip()
         if msg.session_id == exclude_session_id or not _usable_message(conn, msg):
             continue
@@ -420,16 +460,17 @@ def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None,
         # Unbound sessions only receive general findings.
         scope = " AND task_id IS NULL" if store_mod.has_task_schema(conn) else ""
         rows = conn.execute(
-            "SELECT id, type, payload, file, timestamp FROM events WHERE source <> 'capture'"
+            "SELECT id, type, payload, file, timestamp, symbol FROM events WHERE source <> 'capture'"
             f"{scope} AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT ?",
             (json.dumps(list(retired)), MAX_FINDINGS * 5),
         ).fetchall()
     except sqlite3.Error:
         return []
+    conflicts = relevance.decision_conflicts(
+        (r[0], r[3], r[5], None, _finding_text(r[2])) for r in rows if r[1] == "decision"
+    )
     items: list[dict] = []
     for row in rows:
-        if len(items) >= MAX_FINDINGS:
-            break
         try:
             event_type = row[1] or "event"
             payload = row[2] or ""
@@ -453,14 +494,21 @@ def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None,
             if stale:
                 labels.append(stale)
             text, _ = _truncate(redact_mod.redact_text(text), MAX_ITEM_CHARS)
-            items.append({
+            item = {
                 "kind": "finding",
                 "role": f"{event_type} ({'; '.join(labels)})" if labels else str(event_type),
                 "text": text,
-            })
+            }
+            if stale:
+                item.update(uncertain=True, freshness="stale")
+            if row[0] in conflicts:
+                item.update(uncertain=True, event_id=row[0], conflicts_with=conflicts[row[0]])
+            items.append(item)
         except (IndexError, TypeError, AttributeError, OSError):
             continue
-    items.reverse()  # chronological within the block
+    items.sort(key=lambda item: item.get("freshness") == "stale")
+    items = items[:MAX_FINDINGS]
+    items.reverse()  # oldest first within each freshness tier
     return items
 
 
@@ -565,6 +613,10 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
     checked = {key: evidence_mod.freshness(project, key[1], value) for key, value in objects.items()}
     items = []
     supported_decisions = set()
+    conflicts = relevance.decision_conflicts(
+        (e.id, e.file, e.symbol, e.task_id, _finding_text(e.payload))
+        for e in selected.values() if e.type == "decision"
+    )
     for event in selected.values():
         refs = []
         states = []
@@ -589,7 +641,8 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
         status = event.payload.get("status")
         text = _truncate(redact_mod.redact_text(_finding_text(event.payload).strip()), MAX_ITEM_CHARS)[0]
         checks = []
-        supported_decision = (event.type == "decision" and status == "verified" and refs and freshness != "stale")
+        supported_decision = (event.type == "decision" and status == "verified" and refs
+                              and freshness != "stale" and event.id not in conflicts)
         if supported_decision:
             try:
                 checks = episodic_mod.acceptance_checks(event.payload)
@@ -610,6 +663,8 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
             "freshness": freshness, "evidence": refs or None,
             "text": text, "uncertain": status == "hypothesis" or freshness == "stale",
         }
+        if event.id in conflicts:
+            item.update(uncertain=True, conflicts_with=conflicts[event.id])
         if event.id in exact:
             item["code"] = exact[event.id]
         if event.source != "capture":
@@ -789,8 +844,15 @@ def get_session_start_context(
                     max_chars = min(max_chars, MAX_TASK_CHARS)
                 else:
                     ranked = _scoped_findings(conn, root, None, query, retired=retired) if query else []
-                    findings = list(reversed(ranked)) if ranked else _recent_findings(conn, root, retired=retired)
-                    tail_limit = MAX_TASK_TAIL if relevant else MAX_TAIL_MESSAGES
+                    # Prompt hooks must not present recent chatter as evidence for
+                    # an unrelated question. Keep continuity for open-ended follow-ups.
+                    focused = (notes_first and query and query.rstrip().endswith("?")
+                               and len(search_routing.terms(query) - {
+                                   "last", "previous", "earlier", "session", "conversation", "discuss",
+                                   "decide", "doing", "working", "next", "time", "before",
+                               }) >= 2)
+                    findings = list(reversed(ranked)) if ranked or focused else _recent_findings(conn, root, retired=retired)
+                    tail_limit = 0 if focused else (MAX_TASK_TAIL if relevant else MAX_TAIL_MESSAGES)
                     messages, prior_sessions = _tail_messages(conn, exclude_session_id, tail_limit, retired=retired)
                     if relevant:
                         max_chars = min(max_chars, MAX_TASK_CHARS)

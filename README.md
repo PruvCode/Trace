@@ -43,8 +43,9 @@ trace record --type decision --message "Use three retry attempts."
 trace context "retry attempts"
 ```
 
-Try `trace lookup SYMBOL` to find a function or
-`trace graph --impact PATH` to see which files may be affected by a change.
+Try `trace lookup SYMBOL` to see a function and its callers.
+Add `--edit "describe the change"` to rank files without modifying them.
+Use `trace graph --impact PATH` to see which files may be affected.
 The [offline walkthrough](examples/auth-debug) shows how to attach evidence.
 
 To connect Codex, Claude Code, Antigravity, or OpenCode, run

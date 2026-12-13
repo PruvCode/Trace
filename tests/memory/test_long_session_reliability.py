@@ -359,10 +359,6 @@ def test_manual_records_are_not_collapsed_by_migration(tmp_path):
     assert rows == ["first note", "second note"]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "Known limitation: retrieval is recency-based with no task identity. A long, "
-    "unrelated session in between fills the transcript budget; recorded findings "
-    "and MCP search_transcripts still reach the earlier task."))
 def test_unrelated_recent_session_crowds_out_earlier_task(env):
     project, oc, trace_db, service, state = env
     oc.long_session(project, steps=3)  # task X: the three facts

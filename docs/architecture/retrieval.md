@@ -15,8 +15,13 @@ flowchart TD
     EXACT -->|Yes| CARD["Source card, ambiguity, or file inventory"]
     EXACT -->|Discovery| FTS["Code term and symbol search"]
     FTS -->|Eligible or requested| VCODE["Optional local code vectors"]
+    EXACT -->|Detailed description| VCODE
+    VCODE -->|Unavailable or weak results| FTS
     FTS --> CARD
     VCODE --> CARD
+    CARD -->|Single definition| SITE["Show verified caller and dependency examples"]
+    CARD -->|Edit request| EDIT["Rank candidate files using the task and resolved neighbors"]
+    EDIT --> SITE
     MEMORY --> WORDS["Word search in active findings and conversations"]
     WORDS -->|Credible match| RESULT["Scoped result with source references"]
     WORDS -->|Automatic miss| VARIANTS["Configured project query variants"]
@@ -38,6 +43,7 @@ flowchart TD
 | Extract additional languages and trace dependencies | [polyglot.py](../../memory/polyglot.py), [change_impact.py](../../memory/change_impact.py) |
 | Check saved file and symbol snapshots | [freshness.py](../../memory/freshness.py) |
 | Rank code and verify excerpts against current source | [lookup.py](../../memory/lookup.py) |
+| Compare edit locations and verify call sites | [edit_context.py](../../memory/edit_context.py) |
 | Rank explicit memory results and assemble startup context | [session_context.py](../../memory/session_context.py), [dialogue.py](../../memory/dialogue.py) |
 | Validate and read project query variants | [search_fallback.py](../../memory/search_fallback.py) |
 | Build and query local vectors | [semantic.py](../../memory/semantic.py) |
