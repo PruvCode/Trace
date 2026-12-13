@@ -56,7 +56,11 @@ For a change like “Update packing and unpacking. Leave inventory alone”,
 `review_together` can suggest both sides of the exchange even when the
 functions never call one another. TRACE ranks files mentioned only for
 preservation last. If those are the only matches it returns `not_found`.
-These are suggestions based on wording. Check the requested scope yourself.
+For Python dictionary formats the local keyword index can identify a
+possible reader of a literal key written in another file, including
+`record.get("field")`. TRACE checks both excerpts and labels this as a
+possible contract. Shared names alone do not prove a runtime connection.
+Run `trace lookup-index .` first and check the proposed files before editing.
 
 Use `--file` to restrict the whole edit lookup. Use `--symbol path::name`
 to choose a starting definition while allowing callers in other files.
@@ -218,7 +222,7 @@ message IDs in explicit search. With no vectors or model, partial keyword
 hits remain available. Explicit `--mode lexical` never needs a model.
 Superseded, deleted, and newly task-bound findings are filtered at query time.
 Code vectors and keyword postings for changed files are ignored until refreshed. Run
-`trace semantic-index .` after edits and new findings. It reuses unchanged
+`trace semantic-index .` (include `--transcripts` to retain conversation vectors) after edits and new findings. It reuses unchanged
 vectors. Model files stay separate from project backups. A model-connected
 agent can still forward excerpts and recalled records to its configured provider.
 

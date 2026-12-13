@@ -255,6 +255,9 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
             for peer in lookup.body_nodes(conn, " ".join(keys), scope):
                 if peer["path"] == node["path"] or peer["language"] != "python":
                     continue
+                known = ranked.get(PurePosixPath(peer["path"]))
+                if known and (known[3] or len(known[1]["reasons"]) > 1):
+                    continue  # A possible shared key must not replace stronger task evidence.
                 code, _ = lookup.source_excerpt(project, peer, peer["stamp"], limit=800, sources=sources)
                 if not code:
                     continue
@@ -275,10 +278,13 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
     related_files = [c["file"] for _, c, _, keep in ordered[1:4] if not keep and len(c["reasons"]) > 1]
     if related_files and (not tied or ordered[1][2]["name"] != node["name"]):
         best["review_together"] = [best["file"], *related_files]
-        best["peer_context"] = [
+        inferred = [
             {"file": c["file"], "line": c["lines"][0], "symbol": c["symbol"], "excerpt": c["code"][:140]}
             for _, c, _, keep in ordered[1:4] if not keep and c["file"] in related_files
+            and c["reasons"][0].startswith("possible field contract")
         ]
+        if inferred:
+            best["peer_context"] = inferred
     if len(ordered) > 4:
         best["more"] = True
     related = list(connections(conn, project, node, scope, file, sources))
