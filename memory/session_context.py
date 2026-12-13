@@ -92,9 +92,8 @@ def _tail_messages(
 ) -> tuple[list[dict], list[str]]:
     """Newest conversational messages across prior sessions, oldest first.
 
-    The most recent prior session is read first; older sessions only fill
-    budget it leaves unused, so a long last session is never diluted with
-    older, possibly stale, work.
+    Prefer the newest session. When it contains only user prompts, reserve
+    one slot for a prior assistant conclusion with a decision or constraint.
     """
     try:
         sessions = transcript_mod.list_sessions(conn, limit=50, unassigned_only=True)
@@ -103,7 +102,10 @@ def _tail_messages(
     groups: list[list[dict]] = []
     remaining = limit
     for entry in sessions:
-        if remaining <= 0:
+        seek_conclusion = remaining <= 0 and limit >= 3 and not any(
+            item["role"] == "assistant" for group in groups for item in group
+        )
+        if remaining <= 0 and not seek_conclusion:
             break
         try:
             session_id = entry.get("session_id")
@@ -115,7 +117,8 @@ def _tail_messages(
         try:
             if transcript_mod.session_parent(conn, session_id):
                 continue  # subagent transcript, not a user-facing session
-            messages = transcript_mod.get_recent_conversation(conn, session_id, remaining, exclude_superseded=retired)
+            messages = transcript_mod.get_recent_conversation(conn, session_id, 3 if seek_conclusion else remaining,
+                                                              exclude_superseded=retired)
         except (sqlite3.Error, ValueError):
             continue
         group: list[dict] = []
@@ -133,11 +136,18 @@ def _tail_messages(
                 "session": session_id,
                 "when": when,
             })
+        if seek_conclusion:
+            summary = next((item for item in reversed(group)
+                            if item["role"] == "assistant" and _DECISION.search(item["text"])), None)
+            if summary:
+                groups[-1].pop(0)
+                groups.append([summary])
+            break
         if group:
             groups.append(group)
             remaining -= len(group)
     ordered = [item for group in reversed(groups) for item in group]
-    return ordered, [group[0]["session"] for group in groups]
+    return ordered, [group[0]["session"] for group in groups if group]
 
 
 _STOP = frozenset("""about after again also before being could does done each from have into just like make more most
@@ -199,6 +209,7 @@ def search_context(
     hybrid_ranks = {}
     exact = []
     messages = find_messages(parsed.text, natural)
+    fallback_events, fallback_messages = [], []
     embed = natural and bool(parsed.text) and mode in ("hybrid", "semantic")
     if mode == "auto" and natural and parsed.text:
         # A past question alone cannot answer a new question, but remains
@@ -229,6 +240,9 @@ def search_context(
             for msg in messages
         )
         if not sufficient:
+            # Partial matches are still useful when aliases and local vectors miss.
+            fallback_events = events
+            fallback_messages = [msg for msg in messages if not question_only(msg)]
             events, messages = [], []
             for variant in search_fallback.variants(project_root, query, parsed.text):
                 proposed_events = find_events(variant, False)
@@ -255,6 +269,8 @@ def search_context(
             hybrid_ranks = {event_id: rank for rank, event_id in enumerate(ids)}
             if used == "semantic":
                 messages = []
+    if not events and not messages:
+        events, messages = fallback_events, fallback_messages
     candidates = []
     for order, event in enumerate(events):
         try:
