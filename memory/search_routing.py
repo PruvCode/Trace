@@ -13,7 +13,6 @@ MAX_CODE_QUERY = 16_384
 # is not an FTS expression. Preserve column selectors and word prefixes.
 _OPERATOR = re.compile(r"(?<!\S)(?:AND|OR|NOT)(?!\S)")
 _SELECTOR = re.compile(r'(?<!\S)(?:symbol|name|body|file|path|type|content|message|text|payload):(?=\S)', re.I)
-_PREFIX = re.compile(r'[\w.-]+\*')
 _PHRASE = re.compile(r'"[^"]+"(?:\s+"[^"]+")*')
 _MARKUP = re.compile(r"(?m)^\s{0,3}(?:#{1,6}|[-+*>])\s+|\*{2,3}|\x60{1,3}")
 _WORDS = re.compile(r"[^\W\d][\w]*")
@@ -79,6 +78,11 @@ def _file(value: str) -> str:
     return path
 
 
+def _is_prefix(word: str) -> bool:
+    return (len(word) > 1 and word.endswith("*")
+            and all(char.isalnum() or char in "_.-" for char in word[:-1]))
+
+
 def parse(query: str, file: str | None = None) -> Query:
     paths = {_file(file)} if file is not None else set()
     query = query.strip()
@@ -90,7 +94,7 @@ def parse(query: str, file: str | None = None) -> Query:
     # Check each token once so long runs of punctuation cannot restart a prefix match.
     if not formatted and (
         _OPERATOR.search(query) or _SELECTOR.search(query)
-        or ("*" in query and any(_PREFIX.fullmatch(word) for word in query.split()))
+        or ("*" in query and any(_is_prefix(word) for word in query.split()))
     ):
         return Query(query, next(iter(paths), None), True)
 
