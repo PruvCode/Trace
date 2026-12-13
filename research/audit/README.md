@@ -110,6 +110,35 @@ the recorded times cannot rank agent speed. Session IDs are local trial IDs.
 The script resumes at complete 12-row task boundaries, retries setup failures
 before editing and records failed edits. Keep local and hosted runs separate.
 
+### Larger local model
+
+For the same tasks with [Qwen2.5-Coder 7B](https://huggingface.co/mlx-community/Qwen2.5-Coder-7B-Instruct-4bit/tree/019cc73c45c770444708a6dd8690c66243cc5c80),
+use that revision as `MODEL_DIR` and add `--model-size 7b`. The default is
+`3b`. Keep a separate output directory per model. The isolated worker verifies
+the weight digest and the runner rejects a resume with a different model.
+
+## LongMemEval-S conversation retrieval
+
+Download [the pinned cleaned S split](https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/tree/98d7416c24c778c2fee6e6f3006e7a073259d48f)
+separately. Set `TRACE_SEMANTIC_MODEL_DIR` to the local MiniLM folder.
+The runner verifies the dataset digest and requires a new results file.
+
+```sh
+python -m research.audit.longmemeval longmemeval_s_cleaned.json native.jsonl --vectors
+```
+
+Each question gets an isolated database. Only user messages enter TRACE.
+Neutral IDs hide the labels. The evaluator reports counts for the top
+distinct evidence sessions after delivery. It excludes abstentions and
+questions without a supporting user turn, as in the
+[upstream retrieval protocol](https://github.com/xiaowu0162/LongMemEval/blob/9e0b455f4ef0e2ab8f2e582289761153549043fc/src/retrieval/run_retrieval.py).
+There are 419 scored questions out of 500. Empty results count across all
+500. Hook coverage uses the four delivered records as a set, since the
+block is ordered by time. It exercises the prompt context builder with
+synthetic sessions. The unfiltered dense diagnostic reuses the same
+redacted embeddings without a delivery budget. It is a comparison within
+this run. No model answers are generated or graded.
+
 ## Optional hosted agent comparison
 
 The standalone live runner is intended for the local macOS audit setup.
