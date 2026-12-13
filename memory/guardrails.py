@@ -222,6 +222,42 @@ def validate(root: Path, item: Correction, rule: rules_mod.Rule, *, python: str 
     return report
 
 
+def learn(project: Path, item: Correction, rule: rules_mod.Rule, report: Report) -> int:
+    """Store an observed fail-to-pass transition, never promote a rule or run recalled text."""
+    from contextlib import closing
+
+    from memory import episodic, store
+    from trace_memory import project as project_mod
+
+    if not report.valid or report.later_failures or report.correction != asdict(item):
+        raise ValueError("A verified correction requires a failing parent, a passing fix and no later failures.")
+    outcomes = {(r["revision"], r["role"], r["check"]): r["outcome"] for r in report.runs}
+    for check in report.kept:
+        if (check not in {c.value for c in rule.checks} or outcomes.get((item.parent, "before", check)) != "fail"
+                or outcomes.get((item.sha, "after", check)) != "pass"
+                or any(outcomes.get((rev, "later", check)) != "pass" for rev in report.later_revisions)):
+            raise ValueError("Incomplete fail-to-pass evidence.")
+    paths = list(dict.fromkeys([rule.path, *(c.split("::")[0] for c in report.kept)]))
+    if rule.path not in item.source_files or not set(paths[1:]) <= set(item.test_files):
+        raise ValueError("The source and tests must belong to the same correction.")
+    _git(project, "merge-base", "--is-ancestor", item.sha, "HEAD")
+    # A verified result applies only to the checked version, never arbitrary local edits.
+    _git(project, "--literal-pathspecs", "diff", "--quiet", item.sha, "--", *paths)
+    payload = {
+        "status": "verified", "kind": "regression_check", "parent": item.parent,
+        "message": f"{rule.path} at {item.sha[:12]}: regression checks failed before and passed after the fix.",
+        "detail": ", ".join(report.kept), "checks": report.kept,
+        "later_revisions": report.later_revisions,
+    }
+    with closing(store.connect(project_mod.require_db(project))) as conn:
+        return episodic.record_event(
+            conn, type="observation", source="git", repo=str(project), commit=item.sha,
+            source_id=f"regression:{item.sha}:{rule.key}", file=rule.path, symbol=rule.symbol, payload=payload,
+            evidence=[{"type": "git", "commit": item.sha, "path": path} for path in paths],
+            project_root=project,
+        )
+
+
 def supporting_events(project: Path, rule: rules_mod.Rule, limit: int = 5) -> list[int]:
     """IDs of existing TRACE episodic events about the governed file (read-only; empty without memory)."""
     from memory import episodic, store

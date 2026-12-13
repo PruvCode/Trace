@@ -260,6 +260,8 @@ def build_parser() -> argparse.ArgumentParser:
     propose.add_argument("--pythonpath", action="append", default=[], metavar="DIR",
                          help="repository-relative source root to put on PYTHONPATH (repeatable, e.g. src)")
     propose.add_argument("--python", default=None, help="interpreter for checks (default: TRACE_RULES_PYTHON or this Python)")
+    propose.add_argument("--learn", action="store_true",
+                         help="record a verified, Git-backed test outcome in local memory without approving a rule")
     propose.add_argument("--write", action="store_true",
                          help="append the proposed rule to .trace/RULES.md and keep the report in .agent-memory/guardrails/")
     propose.add_argument("--json", action="store_true", help="print the full validation report")
@@ -892,8 +894,15 @@ def cmd_rules_propose(args) -> int:
     report = guardrails.validate(project, item, rule, python=args.python, pythonpath=tuple(args.pythonpath), later=args.later)
     report.supporting_events = guardrails.supporting_events(project, rule)
     block = guardrails.render(rule, report) if report.valid else ""
+    learned = {}
+    if args.learn:
+        try:
+            learned["learned_event"] = guardrails.learn(project, item, rule, report)
+        except ValueError as exc:
+            raise project_mod.TraceUserError("could not verify this correction", str(exc),
+                                             "Check the failing and passing runs and the local source and tests.") from exc
     if args.json:
-        print(json.dumps({**asdict(report), "proposal": block}, indent=2))
+        print(json.dumps({**asdict(report), "proposal": block, **learned}, indent=2))
     else:
         for check, reason in report.dropped.items():
             print(f"dropped {check}: {reason}")
@@ -904,6 +913,8 @@ def cmd_rules_propose(args) -> int:
             return EXIT_ERROR
         print(f"proposed rule (reword the sentence before approving; source files changed: {', '.join(item.source_files)}):\n")
         print(block)
+    if learned and not args.json:
+        print(f"Recorded regression evidence in event {learned['learned_event']}.")
     if report.valid and args.write:
         rules_file = project / rules_mod.RULES_PATH
         rules_file.parent.mkdir(exist_ok=True)

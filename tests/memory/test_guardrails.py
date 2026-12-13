@@ -129,3 +129,34 @@ def test_later_checks_skip_commits_that_do_not_contain_the_fix(tmp_path):
     side = git(root, "rev-parse", "side")
     assert side not in report.later_revisions  # it never contained the fix
     assert report.later_failures == []
+
+
+def test_learn_records_only_verified_history_once_without_approving(history, capsys):
+    import json
+    from contextlib import closing
+
+    from memory import episodic, store
+    from trace_memory import cli, project
+
+    root, fix = history
+    project.init_project(root)
+    assert cli.main(["rules", "propose", fix, str(root), "--learn", "--json"]) == 0
+    learned = json.loads(capsys.readouterr().out)["learned_event"]
+    assert not (root / ".trace/RULES.md").exists()
+    item = guardrails.correction(root, fix)
+    rule = guardrails.draft(root, item)
+    report = guardrails.validate(root, item, rule)
+    assert guardrails.learn(root, item, rule, report) == learned
+    with closing(store.connect(project.db_path(root))) as conn:
+        event, = episodic.search_events(conn, ids=[learned])
+        assert event.payload["status"] == "verified"
+        assert event.payload["checks"] == ["tests/test_lib.py::test_lower"]
+        assert {e["path"] for e in event.evidence} == {"lib.py", "tests/test_lib.py"}
+        assert event.commit == fix
+    report.later_failures.append({"outcome": "fail"})
+    with pytest.raises(ValueError):
+        guardrails.learn(root, item, rule, report)
+    report.later_failures.clear()
+    (root / "lib.py").write_text(BUGGY)
+    with pytest.raises(ValueError):
+        guardrails.learn(root, item, rule, report)
