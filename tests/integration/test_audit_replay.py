@@ -167,3 +167,24 @@ def test_held_out_discovery_excludes_reused_questions_and_exact_queries():
         holdout(corpus, [{"negative": [row | dict(query="WHERE is the tax   calculated!")]}])
     with pytest.raises(ValueError, match="discovery questions"):
         holdout({"code": [row | dict(kind="exact")]}, [])
+
+
+def test_longmemeval_scores_only_eligible_user_sessions():
+    from research.audit.longmemeval import evaluate, summarize
+
+    row = {
+        "question_id": "unit", "question_type": "single-session-user",
+        "question": "Where is the garden gate?",
+        "haystack_sessions": [
+            [{"role": "assistant", "content": "The garden gate is orange.", "has_answer": True}],
+            [{"role": "user", "content": "The garden gate is outside.", "has_answer": True}],
+        ],
+    }
+    result = evaluate(row, vectors=False)
+    assert result["targets"] == ["s1"]
+    assert result["results"]["auto_unindexed"] == ["s1"]
+    summary = summarize([result, dict(result, id="unit_abs"), dict(result, id="none", targets=[])])
+    assert (summary["total"], summary["scored"], summary["abstentions"]) == (3, 1, 1)
+    assert summary["auto_unindexed"]["any@5"] == 1
+    with pytest.raises(ValueError, match="duplicate"):
+        summarize([result, result])

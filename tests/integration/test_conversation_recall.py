@@ -59,8 +59,13 @@ def test_transcript_vectors_are_opt_in_scoped_and_invalidated(tmp_path, monkeypa
         result = project.get_recent_context(tmp_path, query, mode=mode)
         assert result[0]["session_id"] == "origin" and result[0]["kind"] == "transcript"
     assert not project.get_recent_context(tmp_path, query, file="other.py")
-    assert target in dialogue.recall(db, "next", query)
+    block = dialogue.recall(db, "next", query)
+    assert target in block and "screen" not in block
     assert target not in dialogue.recall(db, "origin", query)
+    monkeypatch.delenv("TRACE_SEMANTIC_MODEL_DIR")
+    assert dialogue.recall(db, "next", "How do we export a PDF?") == ""
+    assert "screen" in dialogue.recall(db, "next", "What did we discuss last time?")
+    monkeypatch.setenv("TRACE_SEMANTIC_MODEL_DIR", "/test/model")
     with closing(store.connect(db)) as conn:
         conn.execute("UPDATE transcript_messages SET content='changed' WHERE content=?", (target,))
         conn.commit()

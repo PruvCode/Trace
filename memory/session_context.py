@@ -95,6 +95,8 @@ def _tail_messages(
     Prefer the newest session. When it contains only user prompts, reserve
     one slot for a prior assistant conclusion with a decision or constraint.
     """
+    if limit <= 0:
+        return [], []
     try:
         sessions = transcript_mod.list_sessions(conn, limit=50, unassigned_only=True)
     except (sqlite3.Error, ValueError):
@@ -842,8 +844,15 @@ def get_session_start_context(
                     max_chars = min(max_chars, MAX_TASK_CHARS)
                 else:
                     ranked = _scoped_findings(conn, root, None, query, retired=retired) if query else []
-                    findings = list(reversed(ranked)) if ranked else _recent_findings(conn, root, retired=retired)
-                    tail_limit = MAX_TASK_TAIL if relevant else MAX_TAIL_MESSAGES
+                    # Prompt hooks must not present recent chatter as evidence for
+                    # an unrelated question. Keep continuity for open-ended follow-ups.
+                    focused = (notes_first and query and query.rstrip().endswith("?")
+                               and len(search_routing.terms(query) - {
+                                   "last", "previous", "earlier", "session", "conversation", "discuss",
+                                   "decide", "doing", "working", "next", "time", "before",
+                               }) >= 2)
+                    findings = list(reversed(ranked)) if ranked or focused else _recent_findings(conn, root, retired=retired)
+                    tail_limit = 0 if focused else (MAX_TASK_TAIL if relevant else MAX_TAIL_MESSAGES)
                     messages, prior_sessions = _tail_messages(conn, exclude_session_id, tail_limit, retired=retired)
                     if relevant:
                         max_chars = min(max_chars, MAX_TASK_CHARS)
