@@ -356,7 +356,7 @@ def body_nodes(conn, query, scope, file=None):
     if not match:
         return []
     return conn.execute(
-        "SELECT n.* FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
+        "SELECT n.*, d.stamp AS stamp FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
         "JOIN graph_nodes n ON n.id=d.node JOIN structural_fragments f ON f.file=n.path AND f.source_hash=d.stamp "
         f"WHERE code_lookup_fts MATCH ? AND {discovery_filter(query, scope)} AND (? IS NULL OR n.path=?) "
         "ORDER BY bm25(code_lookup_fts,5,1),n.path,n.line,n.id LIMIT 12",

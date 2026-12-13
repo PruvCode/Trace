@@ -1,6 +1,8 @@
 """Read-only edit planning from fresh definitions and resolved graph edges."""
+import ast
 from pathlib import PurePosixPath
 import re
+from textwrap import dedent
 
 from memory import lookup, redact, search_routing
 from memory.entity_graph import exact_nodes
@@ -134,6 +136,31 @@ def _task_evidence(task):
     return merged, terms, protected - terms
 
 
+def _field_access(code):
+    """Literal dictionary fields only. Matching keys suggest a contract, never a graph edge."""
+    try:
+        tree = ast.parse(dedent(code))
+    except (SyntaxError, ValueError, RecursionError):
+        return set(), set()
+    writes, reads = set(), set()
+
+    def add(target, literal):
+        if isinstance(literal, ast.Constant) and isinstance(literal.value, str):
+            if re.fullmatch(r"[a-zA-Z_][\w.-]{2,47}", literal.value):
+                target.add(literal.value)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for key in node.keys:
+                add(writes, key)
+        elif isinstance(node, ast.Subscript):
+            add(writes if isinstance(node.ctx, ast.Store) else reads, node.slice)
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr == "get" and node.args:
+                add(reads, node.args[0])
+    return writes, reads
+
+
 def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
     """Compare a bounded set of definitions and their immediate neighbors by file."""
     ids, file = _seeds(conn, query, symbols, task, scope, file, mode)
@@ -181,6 +208,9 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
         score = (16 * explicit_file + 4 * named + 12 * role_match + 3 * len(matches) + min(4, len(usage))
                  + 2 * (role == "match") + 4 * len(path_match))
         reasons = [role]
+        if role.startswith("possible field contract"):
+            score += 6
+            reasons.append("check both reader and writer")
         if preserve:
             reasons.append("mentioned for preservation")
         if explicit_file:
@@ -210,6 +240,29 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
     for node in seeds[:4]:
         for peer, role, _ in _links(conn, node, scope, file):
             consider(peer, f"{role} of {node['name']}")
+    # When a format changes there may be no call linking its writer and reader.
+    # Query only the existing scoped index and confirm both sides from fresh excerpts.
+    if mode != "exact" and not file and task_terms & {
+        "format", "field", "schema", "payload", "contract", "record", "key", "serialization",
+    }:
+        for _, card, node, keep in sorted(ranked.values(), key=lambda item: -item[0])[:3]:
+            if keep or node["language"] != "python":
+                continue
+            writes, reads = _field_access(card["code"])
+            keys = sorted(writes | reads)[:6]
+            if not keys:
+                continue
+            for peer in lookup.body_nodes(conn, " ".join(keys), scope):
+                if peer["path"] == node["path"] or peer["language"] != "python":
+                    continue
+                code, _ = lookup.source_excerpt(project, peer, peer["stamp"], limit=800, sources=sources)
+                if not code:
+                    continue
+                other_writes, other_reads = _field_access(code)
+                shared = sorted((writes & other_reads) | (reads & other_writes))
+                if shared:
+                    consider(peer, "possible field contract with " + node["path"] + " via " + ", ".join(shared[:3]))
+
     if not ranked:
         return [{"status": "not_found"}]
     ordered = sorted(ranked.values(), key=lambda entry: (entry[3], -entry[0]))
@@ -222,6 +275,10 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
     related_files = [c["file"] for _, c, _, keep in ordered[1:4] if not keep and len(c["reasons"]) > 1]
     if related_files and (not tied or ordered[1][2]["name"] != node["name"]):
         best["review_together"] = [best["file"], *related_files]
+        best["peer_context"] = [
+            {"file": c["file"], "line": c["lines"][0], "symbol": c["symbol"], "excerpt": c["code"][:140]}
+            for _, c, _, keep in ordered[1:4] if not keep and c["file"] in related_files
+        ]
     if len(ordered) > 4:
         best["more"] = True
     related = list(connections(conn, project, node, scope, file, sources))

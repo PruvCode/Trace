@@ -125,3 +125,20 @@ def test_joint_edit_keeps_qualified_restrictions(repo):
     results = cards(project.lookup_code(repo, "calculate", file="invoice.py", edit_task="Change preview and net"))
     assert len(results) == 1 and results[0]["file"] == "invoice.py"
     assert "review_together" not in results[0]
+
+
+def test_field_contract_finds_reader_without_an_import(repo):
+    (repo / "emit.py").write_text("def emit(n): return {'quantity': n}\n")
+    (repo / "consume.py").write_text("def consume(obj): return obj.get('quantity', 0)\n")
+    (repo / "duplicate.py").write_text("def duplicate(x): return {'quantity': x}\n")
+    (repo / "test_decode.py").write_text("def check(obj): return obj['quantity']\n")
+    project.index_lookup(repo)
+    task = "Change the record format in emit"
+    results = cards(project.lookup_code(repo, "emit", edit_task=task))
+    assert set(results[0]["review_together"]) == {"emit.py", "consume.py"}
+    assert "quantity" in results[0]["peer_context"][0]["excerpt"]
+    assert "possible field contract" in str(results)
+    assert "test_decode" not in str(results)
+    (repo / "consume.py").write_text("def consume(obj): return obj['something_else']\n")
+    with closing(store.connect(project.db_path(repo))) as conn:
+        assert "consume.py" not in lookup.lookup(conn, repo, query="emit", edit_task=task)
