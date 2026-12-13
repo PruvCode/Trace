@@ -95,6 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("semantic-index", help="build optional offline code and memory vectors")
     _project_arg(p)
     p.add_argument("--background", action="store_true", help="run offline indexing separately and print the log path")
+    p.add_argument("--transcripts", action="store_true", help="also embed unassigned local conversations")
     p.set_defaults(func=cmd_semantic_index)
 
     p = sub.add_parser("lookup-index", help="index code text for compact lookup without a model")
@@ -1247,12 +1248,13 @@ def cmd_semantic_index(args) -> int:
             project_mod.require_db(root)
             with NamedTemporaryFile(prefix="semantic-", suffix=".log", dir=root / ".agent-memory", delete=False) as log:
                 worker = subprocess.Popen(
-                    [sys.executable, "-m", "trace_memory.cli", "semantic-index", str(root)],
+                    [sys.executable, "-m", "trace_memory.cli", "semantic-index", str(root),
+                     *(["--transcripts"] if args.transcripts else [])],
                     stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                 )
                 print(json.dumps({"status": "started", "pid": worker.pid, "log": log.name}))
             return EXIT_OK
-        result = project_mod.index_semantics(Path(args.path))
+        result = project_mod.index_semantics(Path(args.path), transcripts=args.transcripts)
     except ValueError as exc:
         raise project_mod.TraceUserError("could not index semantic vectors", str(exc),
                                         "See the offline semantic search setup in the TRACE README.") from exc

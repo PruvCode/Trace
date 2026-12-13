@@ -418,13 +418,13 @@ def lookup_code(project: Path, query: str = "", symbols=(), *, semantic: bool | 
                              mode=mode, scope=scope, file=file, edit_task=edit_task)
 
 
-def index_semantics(project: Path) -> dict:
+def index_semantics(project: Path, *, transcripts: bool = False) -> dict:
     from memory import semantic
 
     project = project.resolve()
     ensure_structural_memory(project)
     with closing(store_mod.connect(require_db(project))) as conn:
-        return semantic.rebuild(conn, project)
+        return semantic.rebuild(conn, project, transcripts=transcripts)
 
 
 def index_lookup(project: Path) -> dict:

@@ -212,14 +212,16 @@ def search_context(
     fallback_events, fallback_messages = [], []
     embed = natural and bool(parsed.text) and mode in ("hybrid", "semantic")
     if mode == "auto" and natural and parsed.text:
-        # A past question alone cannot answer a new question, but remains
-        # searchable when the user is looking up conversation keywords.
+        # Do not echo a repeated question as evidence. Other user turns can
+        # contain facts even if they end with a follow-up question.
         asks_question = (parsed.text.endswith("?")
                          or parsed.text.split(maxsplit=1)[0].casefold() in store_mod._QUESTION_OPENERS)
 
         def question_only(msg):
-            return asks_question and msg.role == "user" and msg.content.rstrip().endswith("?")
+            return (asks_question and msg.role == "user"
+                    and " ".join(msg.content.casefold().split()) == " ".join(parsed.text.casefold().split()))
 
+        messages = [msg for msg in messages if not question_only(msg)]
         # The final FTS tier is partial coverage.
         tiers = store_mod.fts_search(parsed.text, "events_fts", natural=True)[2] if events or messages else ()
         threshold = max(1, len(tiers))
@@ -236,13 +238,13 @@ def search_context(
         sufficient = any(
             credible(event.search_tier, f"{event.symbol or ''} {_finding_text(event.payload)}") for event in events
         ) or any(
-            credible(msg.search_tier, msg.content) and not question_only(msg)
+            credible(msg.search_tier, msg.content)
             for msg in messages
         )
         if not sufficient:
             # Partial matches are still useful when aliases and local vectors miss.
             fallback_events = events
-            fallback_messages = [msg for msg in messages if not question_only(msg)]
+            fallback_messages = messages
             events, messages = [], []
             for variant in search_fallback.variants(project_root, query, parsed.text):
                 proposed_events = find_events(variant, False)
@@ -253,7 +255,7 @@ def search_context(
             else:
                 embed = search_routing.should_embed(parsed, lexical_miss=True)
     if embed:
-        from memory.semantic import rank_events
+        from memory.semantic import rank_events, rank_transcripts
 
         ranked, used = rank_events(
             conn, parsed.text, [event.id for event in events], file=parsed.file, vector_only=mode == "semantic",
@@ -269,6 +271,9 @@ def search_context(
             hybrid_ranks = {event_id: rank for rank, event_id in enumerate(ids)}
             if used == "semantic":
                 messages = []
+        if not parsed.file:
+            messages = rank_transcripts(conn, parsed.text, messages or fallback_messages,
+                                        vector_only=mode == "semantic")
     if not events and not messages:
         events, messages = fallback_events, fallback_messages
     candidates = []
@@ -361,7 +366,17 @@ def _relevant_messages(conn: sqlite3.Connection, query: str, exclude_session_id:
         )
 
     out: list[dict] = []
-    for msg in sorted(hits, key=lambda message: (message.search_tier, -score(message))):
+    hits.sort(key=lambda message: (message.search_tier, -score(message)))
+    if not named and task_id is None and (not hits or hits[0].search_tier >= 3):
+        from memory.semantic import rank_transcripts
+
+        try:
+            parsed = search_routing.parse(query)
+            if not parsed.file and search_routing.should_embed(parsed, lexical_miss=True):
+                hits = rank_transcripts(conn, parsed.text, hits, exclude_session=exclude_session_id)
+        except ValueError:
+            pass
+    for msg in hits:
         content = (msg.content or "").strip()
         if msg.session_id == exclude_session_id or not _usable_message(conn, msg):
             continue

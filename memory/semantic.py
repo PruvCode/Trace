@@ -1,7 +1,7 @@
 """Optional offline MiniLM retrieval over derived vectors in the project database."""
 
 from functools import lru_cache
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import os
@@ -11,7 +11,7 @@ import stat
 from tempfile import TemporaryDirectory
 from threading import Lock
 
-from memory import episodic, lookup, redact, search_routing
+from memory import episodic, lookup, redact, search_routing, store, transcript
 
 
 @dataclass(frozen=True)
@@ -174,7 +174,42 @@ def _code_version(spec):
     return spec.version + "-source-v2"
 
 
-def rebuild(conn, project):
+def _conversation_rows(conn, *, indexed=False, exclude_session=None):
+    # Re-apply scope at read time. A session can be bound to a task or
+    # linked to retired evidence after the last index build.
+    clauses = ["tm.role IN ('user','assistant')"]
+    args = []
+    if store.has_session_bindings(conn):
+        clauses.append(transcript._UNASSIGNED_SESSION)
+    if exclude_session is not None:
+        clauses.append("tm.session_id <> ?")
+        args.append(exclude_session)
+    retired = _scope(conn)
+    if retired != "[]" and store.has_evidence_schema(conn):
+        clauses.append(transcript._ACTIVE_EVIDENCE)
+        args.extend([retired, retired])
+    join = extra = ""
+    if indexed:
+        extra = ", v.vector, v.digest"
+        join = (" JOIN semantic_vectors v ON v.kind='transcript' AND v.key=CAST(tm.id AS TEXT)"
+                " AND v.stamp=tm.timestamp AND v.model=?")
+        args.insert(0, MINILM.version)
+    return conn.execute(
+        f"SELECT tm.*{extra} FROM transcript_messages tm{join} WHERE " + " AND ".join(clauses)
+        + " ORDER BY tm.id DESC LIMIT ?", (*args, MAX_DOCUMENTS),
+    )
+
+
+def _conversation_documents(conn):
+    from memory.session_context import _usable_message
+
+    for row in _conversation_rows(conn):
+        msg = transcript._row_to_message(row)
+        if _usable_message(conn, msg):
+            yield "transcript", str(msg.id), msg.timestamp, redact.redact_text(msg.content)
+
+
+def rebuild(conn, project, *, transcripts=False):
     """Reuse unchanged vectors and publish the derived index in one transaction."""
     project = project.resolve()
     version = conn.execute("PRAGMA data_version").fetchone()[0]
@@ -202,8 +237,10 @@ def rebuild(conn, project):
     code_documents = list(lookup.code_documents(conn, project, reusable=reusable))
     documents = [("code", key, stamp, body) for key, stamp, _, body in code_documents]
     documents.extend(_event_documents(conn))
+    if transcripts:
+        documents.extend(_conversation_documents(conn))
     rows = []
-    pending = {"code": [], "event": []}
+    pending = {"code": [], "event": [], "transcript": []}
     for kind, key, stamp, body in documents:
         spec, _ = _spec(kind)
         old = existing.get((kind, key))
@@ -265,6 +302,7 @@ def rebuild(conn, project):
     return {
         "code": sum(row[0] == "code" for row in rows),
         "events": sum(row[0] == "event" for row in rows),
+        "transcripts": sum(row[0] == "transcript" for row in rows),
         "embedded": sum(map(len, pending.values())),
         "limit_per_kind": MAX_DOCUMENTS,
     }
@@ -389,7 +427,54 @@ def _rank(conn, query, kind, scope="all", *, file=None):
          if score >= MIN_SIMILARITY[kind] and (not required or required <= search_routing.terms(row["payload"]))),
         key=lambda item: (-item[0], str(item[1]["id"])),
     )
-    return [row for _, row in ranked[:12]], "hybrid" if ranked else "lexical (no close semantic matches)"
+    return [row for _, row in ranked[:64]], "hybrid" if ranked else "lexical (no close semantic matches)"
+
+
+def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=False):
+    """Fuse current conversation turns, preserving transcript IDs and lexical fallback."""
+    from memory.session_context import _usable_message
+
+    if not _spec("transcript")[1] or not _table_exists(conn):
+        return lexical
+    rows = [row for row in _conversation_rows(conn, indexed=True, exclude_session=exclude_session)
+            if isinstance(row["vector"], bytes) and len(row["vector"]) == MINILM.dimension * 4]
+    if not rows:
+        return lexical
+    try:
+        model = _model("transcript")
+        np = model.np
+        matrix = np.frombuffer(b"".join(r["vector"] for r in rows), dtype="<f4").reshape(len(rows), -1)
+        scores = matrix @ model.encode([redact.redact_text(query)[:512]])[0]
+    except Exception:
+        return lexical
+    dense = []
+    # Use a deeper pool for fusion. Never fill the list with distant neighbors.
+    required = {t.lower() for t in re.findall(r"\b[A-Z]{4,}\b", query)} if not query.isupper() else set()
+    required -= {"http", "https", "json", "html", "code"}
+    for i in np.argsort(-scores, kind="stable"):
+        if not np.isfinite(scores[i]) or scores[i] < 0.24:
+            break
+        row = rows[i]
+        msg = transcript._row_to_message(row)
+        if not _usable_message(conn, msg) or not required <= search_routing.terms(msg.content):
+            continue
+        if hashlib.sha256(redact.redact_text(msg.content).encode()).hexdigest() != row["digest"]:
+            continue
+        if msg.content.strip().casefold() == query.strip().casefold() and query.rstrip().endswith("?"):
+            continue
+        dense.append(msg)
+        if len(dense) == 64:
+            break
+    if not dense:
+        return lexical
+    if vector_only:
+        return dense
+
+    def channel(messages):
+        return [{"id": m.id, "message": m} for m in messages]
+
+    ranked = lookup.fuse((channel(lexical), 0.45), (channel(dense), 0.55))
+    return [replace(r["message"], search_tier=0) for r in ranked]
 
 
 def rank_code(conn, query, lexical, scope, *, file=None, vector_only=False):

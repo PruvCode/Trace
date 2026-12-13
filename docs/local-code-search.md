@@ -202,7 +202,20 @@ model or index leaves lexical lookup available.
 Both indexes live in the project SQLite database, and semantic indexing also
 refreshes the code keyword index. The vector index
 indexes up to 10,000 code definitions and 10,000 recent unassigned findings.
-Project transcripts and task-bound findings are outside the semantic index.
+Task-bound findings stay outside the semantic index. Transcript indexing
+is opt-in. Run `trace semantic-index . --transcripts` to include up to
+10,000 recent unassigned conversational turns. Only complete, redacted
+user and assistant turns qualify. Tool output, subagents and synthetic
+recall blocks are excluded. This is a local derived index in SQLite.
+Run the same command after capture to include new turns. Rebuilding
+without the flag removes transcript vectors and leaves the messages intact.
+
+With that index and the MiniLM directory configured, automatic context
+search and prompt recall can use transcript vectors on weak keyword
+matches. Literal searches, scoped file lookups and bound-task searches
+do not expand into this index. Results retain the original session and
+message IDs in explicit search. With no vectors or model, partial keyword
+hits remain available. Explicit `--mode lexical` never needs a model.
 Superseded, deleted, and newly task-bound findings are filtered at query time.
 Code vectors and keyword postings for changed files are ignored until refreshed. Run
 `trace semantic-index .` after edits and new findings. It reuses unchanged
