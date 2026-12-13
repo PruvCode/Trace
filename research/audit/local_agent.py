@@ -21,19 +21,18 @@ from mcp.client.stdio import stdio_client
 from benchmark import loader, workspace
 from research.audit import contracts
 from research.audit.live import SOURCE, configure, engine, ensure_service, grade, isolated
-from research.audit.mlx_worker import WEIGHTS
+from research.audit.mlx_worker import MODELS
 
-MODEL = "mlx-community/Qwen2.5-Coder-3B-Instruct-4bit@3dd939c621c08e5753d5b89f35a2642cd83b98ca"
 NAMES = {"native": "grep", "graphify": "query_graph", "trace_minilm": "lookup_code", "scubiee": "map"}
 
 
 @contextmanager
-def worker(model, python=sys.executable):
+def worker(model, python=sys.executable, model_size="3b"):
     script = Path(__file__).resolve().with_name("mlx_worker.py")
-    with subprocess.Popen([str(python), "-I", str(script)], cwd=model,
+    with subprocess.Popen([str(python), "-I", str(script), model_size], cwd=model,
                           env=dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", PYTHONPATH=""),
                           text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-        if json.loads(proc.stdout.readline()).get("ready") != WEIGHTS:
+        if json.loads(proc.stdout.readline()).get("ready") != MODELS[model_size][1]:
             raise RuntimeError("Model unavailable")
 
         def generate(prompts, seed, limit):
@@ -172,6 +171,7 @@ def digest(text):
 
 
 def run_batch(args, generate, rows, control, number):
+    model_id = MODELS[getattr(args, "model_size", "3b")][0]
     limit = args.max_files
     with TemporaryDirectory() as tmp:
         folder = Path(tmp).resolve()
@@ -279,7 +279,7 @@ def run_batch(args, generate, rows, control, number):
             tokens = {k: sum(r[k] for r in [queries[i], decisions[j], answer]) for k in ("input", "output")}
             finished = bool(edits and not truncated)
             selection = paths if limit > 1 else (paths[0] if paths else None)
-            yield row | dict(model=MODEL, sessions=[uuid4().hex], prompt_hash=digest(prompt), setup_s=round(setup[arm], 3),
+            yield row | dict(model=model_id, sessions=[uuid4().hex], prompt_hash=digest(prompt), setup_s=round(setup[arm], 3),
                              seconds=round(duration, 3), seed=seed, query=terms[i], selected=selection,
                              max_files=limit, edit_protocol="single" if limit == 1 else "sequential-v3",
                              task_version=control["version"],
@@ -294,6 +294,7 @@ def main():
         parser.add_argument(key, type=Path)
     parser.add_argument("--worker-python", type=Path, default=Path(sys.executable),
                         help="optional isolated Python environment containing mlx-lm")
+    parser.add_argument("--model-size", choices=MODELS, default="3b")
     parser.add_argument("--max-files", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
     plan = json.loads(args.plan.read_text())
@@ -308,13 +309,15 @@ def main():
     if len(previous) % 12 or len(previous) > len(plan["planned"]):
         raise ValueError("Expected a complete task boundary")
     for i, row in enumerate(previous):
+        if row["model"] != MODELS[args.model_size][0]:
+            raise ValueError("Different coding model in earlier results")
         if args.max_files > 1 and row.get("edit_protocol") != "sequential-v3":
             raise ValueError("Different edit protocol in earlier results")
         if row.get("max_files", 1) != args.max_files or any(
             row[k] != v for k, v in plan["planned"][i].items()
         ) or row.get("task_version", plan["controls"][i//12]["version"]) != plan["controls"][i//12]["version"]:
             raise ValueError("Different plan or file budget in earlier results")
-    with worker(args.model, args.worker_python.absolute()) as generate, args.output.open("a") as stream:
+    with worker(args.model, args.worker_python.absolute(), args.model_size) as generate, args.output.open("a") as stream:
         for n, control in enumerate(plan["controls"]):
             group = plan["planned"][12*n:12*(n+1)]
             if n * 12 < len(previous):
