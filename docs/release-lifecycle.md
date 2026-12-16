@@ -11,6 +11,30 @@ legacy OpenCode setup. Review the
 [rule approval model](reference.md#project-rules-approved-engineering-notes)
 before making executable checks a CI requirement.
 
+## Reviewed wheel lifecycle
+
+Use the [one-command installer](universal-agents.md#install-the-package) in
+each trusted project. Keep the printed path to each version. To upgrade, close
+your hosts, save a private snapshot with `trace backup /private/path/before.db`
+and run bootstrap with the replacement wheel. Select previously registered
+hosts if you use explicit selection. Check the new executable with `doctor`.
+
+For Codex, Claude and Antigravity, run the new executable with
+`rollback --agent HOST` to restore the previous registration. Keep the old
+runtime and verify with its doctor. For OpenCode, detach using the current
+executable and run the old executable with `install --agent opencode`.
+For a new host, rollback removes its entries. A registration rollback does
+not rewrite your database. Use a separate, verified pre-upgrade backup if a
+previous release cannot open the new schema. Never lower SQLite user_version.
+
+To detach, close active sessions, run `trace uninstall --all` and reopen hosts.
+For permanent deletion after checking the project and making any wanted backup,
+run `trace reset . --yes`. Copies, exported data, host transcripts and external
+backups have separate lifecycles. Remove a private runtime folder printed by
+bootstrap only after checking every project for remaining references. Use
+`uv tool uninstall trace-recall` or `pipx uninstall trace-recall` only for a matching tool
+you installed through that manager.
+
 ## Install and verify
 
 If you have a reviewed Windows x64 bundle, use the [one-command installer](../packaging/windows/START-HERE.txt).

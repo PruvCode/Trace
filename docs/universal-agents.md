@@ -12,21 +12,42 @@ integration entries. Use `--agent codex`, `--agent claude`, `--agent antigravity
 or `--agent opencode` to select a host explicitly. Repeat `--agent` to select
 several hosts. Add `--project PATH` to work on a different project.
 
-To install the package and configure a project in one line on Windows, macOS,
-or Linux, use [uv](https://docs.astral.sh/uv/) and a wheel you have reviewed:
+## Install the package
 
-```text
-uv tool run --from "PATH_TO_TRACE_WHEEL" trace install --all --project "PATH_TO_PROJECT"
+The distribution is `trace-recall`. The command stays `trace`. Do not install it
+into a venv containing the old `trace` distribution. Use a separate environment
+so rollback can still run the previous executable.
+
+Verify the local wheel against the SHA-256 from its reviewer. Keep the original
+filename. In a trusted project use the following command with the actual path.
+
+```sh
+uvx --no-config --no-build --from "/path/to/reviewed.whl" trace bootstrap
 ```
 
-Keep the interpreter available while an agent uses it. For durable setup with
-uv, prefer `uv tool install PATH_TO_TRACE_WHEEL` followed by
-`trace install --all`. The one-line `uv tool run` form uses uv's cache. Cleaning
-that cache requires reinstalling or refreshing the integration with `trace update`.
-Use the wheel's original filename in the commands.
-A regular virtual environment with Python 3.11+ also works. From a reviewed
-Trace checkout, build the wheel with `python -m build` or install with
-`python -m pip install -c constraints.txt .`.
+Only the first process runs in the disposable uv cache. Bootstrap uses
+`uv tool install` under your home directory and prints the persistent
+executable. Use that path with `doctor`. Keep the base Python installed.
+`--preview` avoids project changes. The launcher may still populate its cache.
+`--interactive` asks before installation. Automation can pass `--non-interactive
+--json` and inspect the exit code, stage, agent states and executable.
+`--agent` can prepare settings before a host is installed. A pending approval
+or restart always needs attention in the host. If no hosts are found,
+the local memory CLI remains usable. Rerun after installing your client.
+
+For a command in your usual user bin directory, choose one of these alternatives
+in a shell where that directory is on PATH.
+
+```sh
+uv tool install "/path/to/reviewed.whl"
+trace install --all
+trace doctor
+```
+
+Or use `pipx install "/path/to/reviewed.whl"` followed by the same two TRACE
+commands. Avoid `pipx run` or direct `uvx … trace install` for registrations.
+Use a new persistent environment for upgrades that need easy rollback.
+The legacy [Windows bundle](../packaging/windows/START-HERE.txt) is separate.
 
 ## Host support
 
@@ -187,3 +208,19 @@ integration behavior. Coding effectiveness is measured separately.
 Use managed mode on the tested OpenCode 2.x versions when the agent needs model-facing evidence tools. On 2.x TRACE records user and assistant text and supports opt-in selected pytest outcomes. Run OpenCode once
 before `trace setup`, so setup can see which version's layout your database uses. OpenCode 1.x installs its
 plugin SDK the first time a user configures a plugin: about 60 MB and two minutes, once per user.
+
+## From source
+
+Use a dedicated environment in a trusted checkout. Keep it while hosts use it.
+
+```sh
+git clone https://github.com/PruvCode/Trace.git
+cd Trace
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -c constraints.txt .
+```
+
+In Windows PowerShell use `python -m venv .venv` and
+`.\.venv\Scripts\Activate.ps1` for creation and activation. Change to the
+project you want to manage, then run `trace install --all` and `trace doctor`.

@@ -1,6 +1,7 @@
 [project]
-name = "trace"
-version = "0.1.1"
+name = "trace-recall"
+dynamic = ["version"]
+license-files = ["LICENSE"]
 description = "Persistent local memory for coding agents across sessions, with measurement."
 readme = "README.md"
 license = "MIT"
@@ -22,17 +23,19 @@ dependencies = [
     "tree-sitter-cpp~=0.23.4",
     "tree-sitter-markdown~=0.5.4",
     "tree-sitter-sql~=0.3.13",
-    # Phase 4.1 real-agent adapter: OpenAI-compatible client only.
-    # Lazy use: the automated suite runs keyless via fakes; only real
-    # (manual, credentialed) runs touch this package.
-    "openai>=1.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/PruvCode/Trace"
+Issues = "https://github.com/PruvCode/Trace/issues"
+Documentation = "https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md"
+
 [project.optional-dependencies]
+provider = ["openai>=1.0"]
 dev = [
-    "pytest>=8.0",
+    "pytest>=8.0", "openai>=1.0", "tokenizers>=0.20,<1",
 ]
-semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20"]
+semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20,<1"]
 # Corpus pipeline (SWE-bench ingestion) only; the benchmark engine never
 # imports it. Kept optional so the deterministic test suite stays light.
 corpus = [
@@ -42,6 +45,28 @@ corpus = [
 [build-system]
 requires = ["setuptools>=84.1"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# Only the fixture seeders imported by benchmark.workspace. No research datasets.
+py-modules = [
+    "scripts.seed_api_repo",
+    "scripts.seed_cache_repo",
+    "scripts.seed_creds_repo",
+    "scripts.seed_data_repo",
+    "scripts.seed_deps_repo",
+    "scripts.seed_history_repo",
+    "scripts.seed_iface_repo",
+    "scripts.seed_net_repo",
+    "scripts.seed_pager_repo",
+    "scripts.seed_profiles_repo",
+    "scripts.seed_queue_repo",
+    "scripts.seed_store_repo",
+    "scripts.seed_swebench_repo",
+    "scripts.seed_toy_repo",
+]
+
+[tool.setuptools.dynamic]
+version = {attr = "trace_memory.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["."]

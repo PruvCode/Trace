@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Use trace-recall as the distribution name. Keep the trace CLI, Python imports
+  and host registration keys stable.
+- Add reviewed-wheel bootstrap with persistent per-user runtimes, project previews,
+  recovery checks and release validation. The OpenAI SDK is available through
+  the optional provider extra for the hosted benchmark client.
+- Refuse newer SQLite schemas and detect missing rollback interpreters.
+
 - Hierarchical code indexing (`memory/file_index.py`, `memory/engineering_graph.py`),
   query-obligation classification (`memory/query_intelligence.py`), stack-trace parsing
   (`memory/stacktrace.py`), multi-channel retrieval & reranking

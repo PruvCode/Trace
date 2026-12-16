@@ -48,6 +48,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from memory.opencode_files import remove_managed
 from memory.opencode_files import INTEGRATION_DISABLED, atomic_write_text, require_local_paths
 from memory.opencode_service import SERVICE_DIR_NAME, default_opencode_db_path
 from memory.task_library import TASK_BINDINGS_VERSION
@@ -426,7 +427,7 @@ def _remove_if_ours(project: Path, target: Path) -> dict:
     if not is_owned_plugin(target):
         return {"status": "kept", "plugin_path": str(target),
                 "message": "file was not written by TRACE; left in place"}
-    target.unlink()
+    remove_managed(target)
     for parent in (target.parent, target.parent.parent):
         try:
             parent.rmdir()  # only succeeds when empty

@@ -19,7 +19,6 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-import openai
 
 from agent.interface import AgentResult, Budget, CodingAgent, ToolCallRecord, ToolDef
 from agent.tools import call_tool, hash_args
@@ -208,6 +207,10 @@ class OpenAICompatibleClient(LLMClient):
                 "no API key: set TRACE_API_KEY or OPENAI_API_KEY"
             )
         self._model = model
+        try:
+            import openai
+        except ImportError as exc:
+            raise LLMProviderError("Install the reviewed TRACE wheel with the [provider] extra.") from exc
         self._client = openai.OpenAI(
             api_key=key, base_url=base_url, timeout=request_timeout, max_retries=2
         )
@@ -256,6 +259,8 @@ class OpenAICompatibleClient(LLMClient):
         raise LLMProviderError(f"unsupported message role: {role!r}")
 
     def complete(self, messages: list[dict], tools: list[ToolDef]) -> LLMResponse:
+        import openai
+
         try:
             provider_messages = [self._to_provider_message(m) for m in messages]
         except LLMProviderError:

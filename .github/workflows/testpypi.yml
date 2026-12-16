@@ -1,0 +1,79 @@
+name: Approved TestPyPI upload
+on:
+  workflow_dispatch:
+    inputs:
+      validation_run:
+        description: Successful candidate workflow run ID for this revision
+        required: true
+        type: string
+      checksum_file_sha256:
+        description: Independently reviewed SHA-256 of SHA256SUMS
+        required: true
+        type: string
+permissions: {}
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && vars.TRACE_TESTPYPI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Verify the successful run and revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.validation_run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > run.json
+          jq -e '.head_sha == env.GITHUB_SHA and .conclusion == "success" and .path == ".github/workflows/release-candidate.yml"' run.json
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.validation_run }}
+          name: reviewed-${{ github.sha }}
+          path: candidate
+      - name: Require approved identity, public version format and exact hashes
+        working-directory: candidate
+        env:
+          DIGEST: ${{ inputs.checksum_file_sha256 }}
+          NAME: ${{ vars.TRACE_APPROVED_DISTRIBUTION }}
+          VERSION: ${{ vars.TRACE_APPROVED_VERSION }}
+        run: |
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          echo "$DIGEST  SHA256SUMS" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          python - <<'PY'
+          import hashlib, json, os, pathlib, zipfile, email
+          p = pathlib.Path
+          m = json.loads(p('PACKAGE_MANIFEST.json').read_text())
+          assert m['revision'] == os.environ['GITHUB_SHA']
+          assert m['name'] == os.environ['NAME'] and m['version'] == os.environ['VERSION']
+          assert '+' not in m['version'] and m['name'] == 'trace-recall'
+          wheel, = p('.').glob('*.whl')
+          sdist, = p('.').glob('*.tar.gz')
+          assert set(p('SHA256SUMS').read_text().splitlines()) == {
+              hashlib.sha256(f.read_bytes()).hexdigest() + '  ' + f.name for f in (wheel, sdist)}
+          with zipfile.ZipFile(wheel) as z:
+              meta = email.message_from_bytes(z.read(next(n for n in z.namelist() if n.endswith('.dist-info/METADATA'))))
+              assert meta['Name'] == m['name'] and meta['Version'] == m['version']
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: approved-distributions
+          path: |
+            candidate/*.whl
+            candidate/*.tar.gz
+  upload:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: testpypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: approved-distributions
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+        with:
+          repository-url: https://test.pypi.org/legacy/

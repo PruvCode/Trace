@@ -20,6 +20,7 @@ from memory.capture import (
     CapturedEvent,
     CapturedMessage,
 )
+from memory.opencode_files import remove_managed
 from memory.opencode_files import atomic_write_text, integration_marker, require_local_paths
 from memory import store as store_mod
 from memory import synthetic as synthetic_mod
@@ -604,8 +605,8 @@ class OpenCodeTransparentAdapter(CaptureAdapter):
             )
         if marker.exists() and preserve_pause:
             # Explicit installation reverses a prior teardown even before OpenCode has initialized.
-            disabled.unlink(missing_ok=True)
-        marker.unlink(missing_ok=True)
+            remove_managed(disabled)
+        remove_managed(marker)
 
         # Also start persistent service
         monitor_result = {"status": "disabled"} if paused else self.start_monitoring(project_path)

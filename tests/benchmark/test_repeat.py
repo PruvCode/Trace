@@ -55,7 +55,7 @@ def test_repeated_baseline_runs_fresh_workspaces(tmp_path, repo_root, monkeypatc
         assert outcome["total_tokens"] == 150
         assert outcome["token_source"] == "provider"
         assert outcome["timestamp"]
-        assert outcome["benchmark_version"] == version("trace")
+        assert outcome["benchmark_version"] == version("trace-recall")
     rows = results_mod.read_results(results_path)
     assert len(rows) == 3
     for row in rows:

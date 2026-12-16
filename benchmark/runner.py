@@ -129,7 +129,7 @@ def _benchmark_version() -> str:
     try:
         from importlib.metadata import version
 
-        return version("trace")
+        return version("trace-recall")
     except Exception:  # noqa: BLE001 - provenance best-effort only
         return "unknown"
 

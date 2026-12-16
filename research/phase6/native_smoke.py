@@ -320,7 +320,7 @@ def main():
         parser.error("--managed requires --major 2")
     root = args.scratch.resolve()
     root.mkdir()
-    print(json.dumps(run(root, args.binary.resolve(strict=True), args.python.resolve(strict=True),
+    print(json.dumps(run(root, args.binary.resolve(strict=True), args.python.absolute(),
                          args.major, args.managed, args.universal)))
 
 

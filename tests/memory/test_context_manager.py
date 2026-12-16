@@ -85,23 +85,20 @@ def test_reference_tokenizer_when_configured(monkeypatch, tmp_path):
     context_optimizer._REFERENCE_TOKENIZER = None
     assert context_optimizer.tokenizer_identity() == "chars4-estimate"
     assert context_optimizer.estimate_tokens("abcd" * 10) == 10
-    # Point at a minimal real tokenizer file if the pinned MiniLM assets exist.
-    model_dir = context_optimizer.os.environ.get("HOME", "")
-    candidate = None
-    from pathlib import Path as _P
-    for base in (_P.home() / ".gemini/antigravity/scratch/trace-arb-eval/models/minilm",
-                 _P.home() / ".cache/trace-cross-encoder/ms-marco-MiniLM-L-6-v2"):
-        if (base / "tokenizer.json").is_file():
-            candidate = base
-            break
-    if candidate is None:
-        pytest.skip("no local reference tokenizer assets")
-    monkeypatch.setenv("TRACE_SEMANTIC_MODEL_DIR", str(candidate))
+    # Exercise the real tokenizer API without relying on private model caches.
+    from tokenizers import Tokenizer, models, pre_tokenizers
+
+    tokenizer = Tokenizer(models.WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
+    tokenizer.pre_tokenizer = pre_tokenizers.Whitespace()
+    tokenizer.enable_padding(length=64)
+    tokenizer.enable_truncation(max_length=2)
+    tokenizer.save(str(tmp_path / "tokenizer.json"))
+    monkeypatch.setenv("TRACE_SEMANTIC_MODEL_DIR", str(tmp_path))
     context_optimizer._REFERENCE_TRIED = False
     context_optimizer._REFERENCE_TOKENIZER = None
     assert context_optimizer.tokenizer_identity() == "minilm-reference"
     n = context_optimizer.estimate_tokens("def f(x): return x + 1")
-    assert 5 <= n <= 40
+    assert n == 9
 
 
 def test_lookup_without_session_unchanged(repo):

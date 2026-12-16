@@ -84,7 +84,11 @@ def pause_enrolled_hosts(project: Path) -> None:
 
 
 def _diagnostic_path(project: Path, host: str, status: str) -> Path:
-    path = receipt_path(project, host).with_name(f"native-{host}-{status}.json")
+    # Only fixed host and outcome names may become diagnostic filenames.
+    known = next((name for name in HOOK_HOSTS if name == host), None)
+    if known is None or status not in ("saved", "failed"):
+        raise ValueError("Invalid native diagnostic")
+    path = receipt_path(project, known).with_name(f"native-{known}-{status}.json")
     require_local_paths(project, path)
     return path
 
