@@ -37,7 +37,7 @@ class ParsedTrace:
 
 _PY_FRAME = re.compile(r'^\s*File\s+"([^"]+)",\s*line\s+(\d+)(?:,\s*in\s+(\S+))?', re.M)
 _JAVA_FRAME = re.compile(r"^\s*at\s+([\w.$]+)\.([\w<>\$]+)\(([^():\s]+)(?::(\d+))?\)", re.M)
-_JS_FRAME = re.compile(r"^\s*at\s+(?:([\w.$<> ]+?)\s+)?\(?((?:[A-Za-z]:)?[^\s():]+(?:[/\\][^\s():]+)*\.[A-Za-z][\w]*):(\d+)(?::(\d+))?\)?", re.M)
+_JS_FRAME = re.compile(r"^\s*at\s+(?:([\w.$<>]+(?: [\w.$<>]+)*)[ \t]+)?\(?((?:[A-Za-z]:)?[^\s():]+\.[A-Za-z][\w]*):(\d+)(?::(\d+))?\)?", re.M)
 _GO_FRAME = re.compile(r"^\s*/?((?:[^\s/]+/)*[^\s(/]+\.go):(\d+)(?:\s*\+0x[0-9a-fA-F]+)?\s*$", re.M)
 # Go panic goroutine headers name the function on the line before the file line.
 _GO_FUNC = re.compile(r"^([\w./]+)\.([\w]+)\([^)]*\)\s*$", re.M)

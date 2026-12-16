@@ -13,7 +13,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
 
 _REFERENCE_TOKENIZER = None
 _REFERENCE_TRIED = False
@@ -38,7 +37,9 @@ def _load_reference_tokenizer():
     try:
         from tokenizers import Tokenizer
 
-        path = Path(folder).expanduser() / "tokenizer.json"
+        from .local_directory import local_directory
+
+        path = local_directory(folder) / "tokenizer.json"
         if path.is_file():
             tok = Tokenizer.from_file(str(path))
             tok.no_padding()

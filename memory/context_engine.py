@@ -923,14 +923,19 @@ class ContextDeliveryConfig:
     def from_env(cls, project_root: Path | None = None) -> "ContextDeliveryConfig":
         file_cfg: dict[str, Any] = {}
         if project_root is not None:
-            cfg_path = Path(project_root) / ".agent-memory" / "context_delivery.json"
-            if cfg_path.is_file():
-                try:
+            from .opencode_files import require_local_paths
+            from trace_memory.project import TraceUserError
+
+            try:
+                root = Path(project_root).resolve()
+                cfg_path = root / ".agent-memory" / "context_delivery.json"
+                require_local_paths(root, cfg_path)
+                if cfg_path.is_file():
                     loaded = json.loads(cfg_path.read_text(encoding="utf-8"))
                     if isinstance(loaded, dict):
                         file_cfg = loaded
-                except Exception:
-                    file_cfg = {}
+            except (TraceUserError, ValueError, OSError, RuntimeError, RecursionError):
+                file_cfg = {}
 
         raw_renderer = str(os.environ.get("TRACE_RENDERER") or file_cfg.get("renderer") or "auto").strip().lower()
         raw_mode = str(os.environ.get("TRACE_CONTEXT_DELIVERY_MODE") or file_cfg.get("mode") or "").strip().lower()

@@ -41,7 +41,12 @@ def configured_root() -> Path | None:
     folder = os.environ.get("TRACE_CROSS_ENCODER_DIR")
     if not folder:
         return None
-    root = Path(folder).expanduser().resolve()
+    from .local_directory import local_directory
+
+    try:
+        root = local_directory(folder)
+    except (OSError, ValueError, RuntimeError):
+        return None
     return root if root.is_dir() else None
 
 
