@@ -1,78 +1,59 @@
-# TRACE
+# TRACE Memory
 
-TRACE gives coding agents local project memory across sessions. Find a
-function and its callers, recover a past decision, or open the transcript or
-Git evidence behind it from the terminal or an MCP client.
+TRACE keeps decisions, conversations and code references in a local project
+database. Search for a symbol, check what calls it, or recover a past decision
+from another coding session.
 
-TRACE 0.1.x is an experimental research preview.
+## Install in your project
 
-## Installation
+Use Git, [uv](https://docs.astral.sh/uv/) and a persistent Python 3.11–3.13
+with SQLite FTS5. Verify the SHA-256 of the reviewed wheel first. This is a
+private preview. The PyPI project named `trace-memory` belongs to someone else.
 
-Requires Git and Python 3.11 or newer.
-
-**macOS and Linux**
-
-```sh
-git clone https://github.com/PruvCode/Trace.git
-cd Trace
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -c constraints.txt .
-```
-
-**Windows PowerShell**
-
-```powershell
-git clone https://github.com/PruvCode/Trace.git
-cd Trace
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -c constraints.txt .
-```
-
-See [wheel installation](docs/universal-agents.md) or the
-[Windows preview bundle](packaging/windows/START-HERE.txt) for other options.
-
-## Quick start
-
-In the project you want TRACE to remember, run:
+From the project directory, replace the quoted path with the wheel's actual path.
 
 ```sh
-trace init
+uvx --no-config --no-build --from "/path/to/reviewed.whl" trace bootstrap
+```
+
+TRACE creates a persistent runtime and configures detected Codex, Claude Code,
+Antigravity and OpenCode installations. Add `--preview` to inspect the plan,
+`--interactive` for confirmation or `--agent codex` to select a host.
+Review any permissions in the host and open a new session.
+
+Use the **executable path printed by bootstrap** wherever this guide says
+`trace`. Bootstrap leaves your shell PATH alone. To put `trace` on your usual
+tool path instead, see [uv tool or pipx setup](docs/universal-agents.md).
+
+## Verify and retrieve a decision
+
+```sh
+trace doctor
 trace record --type decision --message "Use three retry attempts."
 trace context "retry attempts"
 ```
 
-Try `trace lookup SYMBOL` to see a function and its callers.
-Add `--edit "describe the change"` to rank files without modifying them.
-Use `trace graph --impact PATH` to see which files may be affected.
-The [offline walkthrough](examples/auth-debug) shows how to attach evidence.
+The last command should return your decision. Try `trace lookup SYMBOL` for
+callers or `trace graph --impact PATH` for dependencies. Other MCP clients
+can use the configuration printed by `trace mcp`.
 
-To connect Codex, Claude Code, Antigravity, or OpenCode, run
-`trace install --all` and `trace doctor` in your project. Review the hooks and
-tool connection in your host, then start a fresh session. Keep the virtual
-environment available while a host uses it. [Host setup and compatibility](docs/universal-agents.md)
+## Update or remove
 
-## How search works
+Back up first with `trace backup /private/path/before.db`. Repeat bootstrap
+with the new reviewed wheel in each project. For a separately installed
+runtime, run its `trace update --all`. Verify with `trace doctor`.
 
-- **Code lookup** checks exact names in the code graph first. Broader queries
-  search indexed code and may add optional local vectors.
-- **Memory search** tries SQLite word matches, project query variants, then
-  optional MiniLM on eligible misses. Results can include evidence links.
-  An exhausted search says **No relevant memory found**.
-- **Automatic recall** supplies a small amount of prior context to supported
-  hosts using the code graph and keyword search.
+`trace uninstall --all` removes managed integrations in this project and
+keeps your memory. Restart hosts to unload tools. Keep runtimes until every
+project using them has been updated or detached.
 
-TRACE stores memory in `.agent-memory/memory.db`. Keep that folder,
-`.trace-service/`, and backups out of Git. Your coding host may send recalled
-context to its configured model provider. [Privacy and security](SECURITY.md)
+## Privacy and help
 
-## Documentation
+Keep `.agent-memory/`, `.trace-service/`, local agent settings and backups
+out of Git. The database is unencrypted. Hosts may send recalled text to
+their provider. [Security](SECURITY.md) · [Troubleshooting](docs/install-troubleshooting.md)
 
-- [Search modes, query variants, and optional local models](docs/local-code-search.md)
-- [Architecture and search flowchart](docs/architecture/retrieval.md)
-- [Project rules, tasks, evidence, and Obsidian](docs/reference.md)
-- [Back up, upgrade, or roll back](docs/release-lifecycle.md)
-- [Benchmarks and results](docs/reference.md#measurement) and [preview changelog](CHANGELOG.md)
-
+[Host compatibility](docs/universal-agents.md) · [Backup and rollback](docs/release-lifecycle.md) ·
+[Optional local search](docs/local-code-search.md) · [Architecture](docs/architecture/retrieval.md) ·
+[Reference](docs/reference.md) · [Walkthrough](examples/auth-debug) ·
 [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)

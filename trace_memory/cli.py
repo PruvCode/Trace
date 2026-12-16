@@ -114,6 +114,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     from trace_memory import integrations
 
+    from trace_memory import bootstrap
+
+    bootstrap.register(sub)
     for name, help_text in (
         ("install", "configure installed coding agents for this project"),
         ("doctor", "inspect local memory and coding-agent integration"),
@@ -1096,6 +1099,11 @@ def cmd_transcript(args) -> int:
 
 
 def cmd_setup(args) -> int:
+    from trace_memory.integrations import temporary_runtime
+
+    if temporary_runtime():
+        raise project_mod.TraceUserError("temporary Python runtime", "The host could lose its interpreter.",
+                                         "Use uvx --from WHEEL trace bootstrap --agent opencode.")
     project = project_mod.resolve_project(args.project)
     if args.agent == "opencode":
         if args.transparent:

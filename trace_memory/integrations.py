@@ -13,6 +13,7 @@ import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
+from memory.opencode_files import remove_managed
 from memory.opencode_files import atomic_write_text, integration_marker, require_local_paths
 from memory.opencode_service import DISABLED_FILE, LockHandle, default_opencode_db_path, get_service
 from trace_memory import project as projects
@@ -266,7 +267,7 @@ def _apply(project: Path, edits: list) -> None:
             if _read(project, path) != original:
                 raise ValueError(f"{path} changed during setup. Retry after closing the host.")
             if updated is None:
-                path.unlink()
+                remove_managed(path)
             else:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 atomic_write_text(path, updated)
@@ -289,7 +290,7 @@ def _reconcile(project: Path, host: str, action: str) -> dict:
         # Resume a partially applied change, then apply the requested operation.
         _apply(project, _plan(project, host, receipt["entries"], receipt["target"], created))
         if not receipt["target"]:
-            receipt_path(project, host).unlink()
+            remove_managed(receipt_path(project, host))
         else:
             _save(project, host, "installed", receipt["target"], {}, receipt["previous"], created)
         receipt = _receipt(project, host)
@@ -299,6 +300,10 @@ def _reconcile(project: Path, host: str, action: str) -> dict:
         return {"status": "absent"}
     if action == "rollback":
         after = receipt["previous"]
+        if after:
+            previous = tomllib.loads(after["mcp"])["mcp_servers"][NAME] if host == "codex" else after["mcp"]
+            if not Path(previous["command"]).is_file():
+                raise ValueError("Previous runtime is missing. Reinstall the reviewed prior wheel and run trace update.")
     else:
         after = {} if action == "uninstall" else _entries(host, project)
     edits = _plan(project, host, before, after, created)
@@ -317,7 +322,7 @@ def _reconcile(project: Path, host: str, action: str) -> dict:
     _save(project, host, "pending", before, after, previous, created)
     _apply(project, edits)
     if not after:
-        receipt_path(project, host).unlink()
+        remove_managed(receipt_path(project, host))
     else:
         _save(project, host, "installed", after, {}, previous, created)
     return {"status": "configured" if after else "removed", "files": list(_paths(host))}
@@ -356,10 +361,14 @@ def _opencode_config(project: Path) -> dict:
 
 
 def _opencode_installed(project: Path) -> bool:
-    from memory.opencode_plugin import is_trace_plugin_entry
+    from memory.opencode_plugin import is_owned_plugin, is_trace_plugin_entry, plugin_path, plugin_v2_dir
     from memory.opencode_transparent import _is_trace_mcp
 
     config = _opencode_config(project)
+    for target in (plugin_path(project), plugin_v2_dir(project) / "index.js"):
+        require_local_paths(project, target)
+        if target.is_file() and is_owned_plugin(target):
+            return True
     if any(is_trace_plugin_entry(entry) for key in ("plugin", "plugins")
            if isinstance(config.get(key), list) for entry in config[key]):
         return True
@@ -368,6 +377,17 @@ def _opencode_installed(project: Path) -> bool:
         return False
     servers = mcp.get("servers")
     return _is_trace_mcp(mcp.get(NAME)) or (isinstance(servers, dict) and _is_trace_mcp(servers.get(NAME)))
+
+
+def opencode_runtime(project):
+    from memory.opencode_transparent import _is_trace_mcp
+
+    mcp = _opencode_config(project).get("mcp", {})
+    if isinstance(mcp, dict):
+        for scope in (mcp, mcp.get("servers")):
+            if isinstance(scope, dict) and _is_trace_mcp(scope.get(NAME)):
+                return scope[NAME]["command"][0]
+    return None
 
 
 def _opencode_major(project: Path) -> int | None:
@@ -413,7 +433,9 @@ def _doctor(project: Path, host: str) -> dict:
         if not _opencode_installed(project):
             return {"status": "absent", "binary": binary}
         service = get_service(project)
-        return {"status": "configured", "binary": binary,
+        runtime = opencode_runtime(project)
+        status = "drift" if not runtime else ("configured" if Path(runtime).is_file() else "runtime-missing")
+        return {"status": status, "binary": binary, "runtime": runtime, "runtime_current": runtime == sys.executable,
                 "capture": service.status(cleanup_stale=False)["status"],
                 "recall_disabled": integration_marker(project).exists(),
                 "capture_disabled": (integration_marker(project).parent / DISABLED_FILE).exists()}
@@ -444,13 +466,40 @@ def integration_status(project: Path, host: str) -> dict:
         return {"status": "error", "detail": str(exc)}
 
 
+def temporary_runtime() -> bool:
+    prefix = Path(sys.prefix).resolve()
+    cache = os.environ.get("UV_CACHE_DIR")
+    return (prefix.parent.name.startswith(("archive-v", "environments-v"))
+            or bool(cache and prefix.is_relative_to(Path(cache).resolve())))
+
+
+def _semantic_status() -> dict:
+    from importlib.util import find_spec
+
+    result = {}
+    for name, var, filename in (("minilm", "TRACE_SEMANTIC_MODEL_DIR", "model_quint8_avx2.onnx"),
+                                ("coderank", "TRACE_CODE_MODEL_DIR", "onnx/model.onnx")):
+        folder = os.environ.get(var)
+        if not folder or not all((Path(folder) / f).is_file() for f in (filename, "tokenizer.json")):
+            result[name] = "assets-missing"
+        elif any(find_spec(package) is None for package in ("tokenizers", "numpy", "onnxruntime")):
+            result[name] = "dependencies-missing"
+        else:
+            result[name] = "files-present-unverified"
+    return result
+
+
 def cli(args) -> int:
     project = projects.resolve_project(args.project)
     action = args.command
+    if action in ("install", "update") and temporary_runtime():
+        print(_json({"status": "error", "detail": "Temporary uv runtime. Run uvx --from WHEEL trace bootstrap."}))
+        return 1
     remove = action in ("uninstall", "rollback")
     hosts = tuple(dict.fromkeys(args.agent or HOSTS))
     results = {}
     if action == "doctor":
+        results["semantic"] = {"status": "optional", **_semantic_status()}
         try:
             db = require_local_db(project)
             results["memory"] = {"status": "present" if db.is_file() else "absent", "path": str(db)}

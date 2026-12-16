@@ -139,7 +139,7 @@ def main() -> None:
     args = parser.parse_args()
     root = args.scratch.resolve()
     root.mkdir(parents=True)
-    print(json.dumps(run(root, args.python.resolve(), args.codex.resolve(), args.claude.resolve())))
+    print(json.dumps(run(root, args.python.absolute(), args.codex.resolve(), args.claude.resolve())))
 
 
 if __name__ == "__main__":

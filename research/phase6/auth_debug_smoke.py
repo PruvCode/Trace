@@ -62,7 +62,7 @@ def main() -> None:
     parser.add_argument("--scratch", type=Path, required=True)
     parser.add_argument("--python", type=Path, required=True)
     args = parser.parse_args()
-    print(json.dumps(run(args.scratch.resolve(), args.python.resolve(), Path(__file__).resolve().parents[2])))
+    print(json.dumps(run(args.scratch.resolve(), args.python.absolute(), Path(__file__).resolve().parents[2])))
 
 
 if __name__ == "__main__":

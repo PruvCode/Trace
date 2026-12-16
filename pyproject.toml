@@ -1,6 +1,7 @@
 [project]
 name = "trace"
-version = "0.1.1"
+dynamic = ["version"]
+license-files = ["LICENSE"]
 description = "Persistent local memory for coding agents across sessions, with measurement."
 readme = "README.md"
 license = "MIT"
@@ -22,15 +23,17 @@ dependencies = [
     "tree-sitter-cpp~=0.23.4",
     "tree-sitter-markdown~=0.5.4",
     "tree-sitter-sql~=0.3.13",
-    # Phase 4.1 real-agent adapter: OpenAI-compatible client only.
-    # Lazy use: the automated suite runs keyless via fakes; only real
-    # (manual, credentialed) runs touch this package.
-    "openai>=1.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/PruvCode/Trace"
+Issues = "https://github.com/PruvCode/Trace/issues"
+Documentation = "https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md"
+
 [project.optional-dependencies]
+provider = ["openai>=1.0"]
 dev = [
-    "pytest>=8.0",
+    "pytest>=8.0", "openai>=1.0",
 ]
 semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20"]
 # Corpus pipeline (SWE-bench ingestion) only; the benchmark engine never
@@ -42,6 +45,9 @@ corpus = [
 [build-system]
 requires = ["setuptools>=84.1"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "trace_memory.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["."]

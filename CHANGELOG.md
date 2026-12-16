@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add reviewed-wheel bootstrap with persistent per-user runtimes, project previews,
+  recovery checks and release validation. The OpenAI SDK is available through
+  the optional provider extra for the hosted benchmark client.
+- Refuse newer SQLite schemas and detect missing rollback interpreters.
+
 - Explicit CLI and MCP code lookup and memory search route automatically.
   Exact and lexical overrides and the existing semantic switch are available.
 - Automatic memory search tries project-local query variants before optional

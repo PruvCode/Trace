@@ -210,6 +210,8 @@ def connect(db_path: Path) -> sqlite3.Connection:
 def init_schema(conn: sqlite3.Connection) -> None:
     # Serialize schema detection and DDL so two processes can safely upgrade the same database.
     with conn:
+        if conn.execute("PRAGMA user_version").fetchone()[0] > SCHEMA_VERSION:
+            raise ValueError("Newer TRACE database schema. Use a compatible TRACE version or a separate backup.")
         conn.executescript("BEGIN IMMEDIATE;\n" + _SCHEMA)
         _migrate_transcript_source_id(conn)
         _migrate_events_source_id(conn)
@@ -354,6 +356,8 @@ def _migrate_transcript_source_id(conn: sqlite3.Connection) -> None:
     if "source_id" not in _table_columns(conn, "transcript_messages"):
         conn.execute("ALTER TABLE transcript_messages ADD COLUMN source_id TEXT")
     version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > SCHEMA_VERSION:
+        raise ValueError("Newer TRACE database schema. Refusing to downgrade.")
     if version < SCHEMA_VERSION:
         keep: dict[str, int] = {}
         updates: list[tuple[str, int]] = []
