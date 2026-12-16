@@ -4,7 +4,9 @@ from pathlib import Path
 import subprocess
 import sys
 
-wheel = Path(sys.argv[1]).resolve()
+wheel = Path.cwd() / sys.argv[1]
+if wheel.suffix != ".whl" or ".." in wheel.parts:
+    raise SystemExit("Supply a wheel path without parent traversal")
 results = []
 for target in ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc",
                "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"):

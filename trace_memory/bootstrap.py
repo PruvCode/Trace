@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 
 from memory import opencode_plugin, store
+from memory.local_directory import local_directory
 from memory.opencode_files import integration_marker, require_local_paths
 from memory.opencode_service import DISABLED_FILE, LockHandle, get_service
 from trace_memory import DISTRIBUTION, __version__, integrations as hosts, project as projects
@@ -77,7 +78,7 @@ def _runtime(source: Path, digest: str):
     base = Path.home().resolve()
     root = base / ".trace-memory" / "runtimes" / f"{digest[:20]}-py{sys.version_info.major}{sys.version_info.minor}"
     cache = os.environ.get("UV_CACHE_DIR")
-    if cache and any(p.resolve().is_relative_to(Path(cache).resolve()) for p in (root, Path(sys._base_executable))):
+    if cache and any(p.resolve().is_relative_to(local_directory(cache)) for p in (root, Path(sys._base_executable))):
         raise ValueError("Use a durable home and Python outside the uv cache.")
     require_local_paths(base, root, root / "install.lock", root / "bin", root / "tools")
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -211,7 +212,7 @@ def main():
     data = json.load(sys.stdin)
     report = {"stage": "preflight", "version": __version__, "runtime": sys.executable}
     try:
-        _configure(projects.resolve_project(data["project"]), data["agents"], report)
+        _configure(projects.resolve_project(None), data["agents"], report)
         report["stage"] = "complete"
     except (Exception, KeyboardInterrupt) as exc:
         report["error"] = str(exc) or "Installation interrupted"
@@ -240,7 +241,7 @@ def cli(args):
             binary, python = _runtime(*_wheel())
             report["executable"] = str(binary)
             result = subprocess.run([str(python), "-I", "-m", "trace_memory.bootstrap"],
-                                    input=json.dumps({"project": str(project), "agents": args.agent}).encode(),
+                                    cwd=project, input=json.dumps({"agents": args.agent}).encode(),
                                     stdout=subprocess.PIPE, check=True)
             report.update(json.loads(result.stdout))
     except (Exception, KeyboardInterrupt) as exc:

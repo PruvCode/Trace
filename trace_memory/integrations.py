@@ -13,6 +13,7 @@ import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
+from memory.local_directory import local_directory
 from memory.opencode_files import remove_managed
 from memory.opencode_files import atomic_write_text, integration_marker, require_local_paths
 from memory.opencode_service import DISABLED_FILE, LockHandle, default_opencode_db_path, get_service
@@ -487,8 +488,12 @@ def integration_status(project: Path, host: str) -> dict:
 def temporary_runtime() -> bool:
     prefix = Path(sys.prefix).resolve()
     cache = os.environ.get("UV_CACHE_DIR")
+    try:
+        cached = bool(cache and prefix.is_relative_to(local_directory(cache)))
+    except (ValueError, OSError, RuntimeError):
+        return True
     return (prefix.parent.name.startswith(("archive-v", "environments-v"))
-            or bool(cache and prefix.is_relative_to(Path(cache).resolve())))
+            or cached)
 
 
 def _semantic_status() -> dict:
@@ -498,7 +503,11 @@ def _semantic_status() -> dict:
     for name, var, filename in (("minilm", "TRACE_SEMANTIC_MODEL_DIR", "model_quint8_avx2.onnx"),
                                 ("coderank", "TRACE_CODE_MODEL_DIR", "onnx/model.onnx")):
         folder = os.environ.get(var)
-        if not folder or not all((Path(folder) / f).is_file() for f in (filename, "tokenizer.json")):
+        try:
+            root = local_directory(folder) if folder else None
+        except (ValueError, OSError, RuntimeError):
+            root = None
+        if not root or not all((root / f).is_file() for f in (filename, "tokenizer.json")):
             result[name] = "assets-missing"
         elif any(find_spec(package) is None for package in ("tokenizers", "numpy", "onnxruntime")):
             result[name] = "dependencies-missing"

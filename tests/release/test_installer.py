@@ -199,3 +199,25 @@ def test_INS_031_bootstrap_catalog(tmp_path, monkeypatch, mode):
         assert integrations.integration_status(tmp_path, "opencode")["runtime_current"]
     assert main(["uninstall", "--all", "--project", str(tmp_path)]) == 0
     assert project.db_path(tmp_path).is_file()
+
+
+def test_bootstrap_worker_uses_current_project(tmp_path, monkeypatch, capsys):
+    from io import StringIO
+
+    other = tmp_path / "unrelated"
+    other.mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "stdin", StringIO(json.dumps({"project": str(other), "agents": ["codex"]})))
+    bootstrap.main()
+    assert json.loads(capsys.readouterr().out)["stage"] == "complete"
+    assert active(tmp_path, "codex")
+    assert not list(other.iterdir())
+
+
+def test_invalid_runtime_paths(tmp_path, monkeypatch):
+    from trace_memory.native import _diagnostic_path
+
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / ".."))
+    assert integrations.temporary_runtime()
+    with pytest.raises(ValueError):
+        _diagnostic_path(tmp_path, "../other", "saved")
