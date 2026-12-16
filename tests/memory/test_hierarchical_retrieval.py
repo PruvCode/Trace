@@ -331,7 +331,7 @@ def test_segmented_semantic_preserves_tail_of_long_query(tmp_path, fake_encoder)
     assert long_queries and all(len(q) < len(query) for q in long_queries)
 
 
-def test_context_optimizer_dedupes_and_obeys_budget():
+def test_context_optimizer_dedupes_and_obeys_budget(monkeypatch):
     from memory import context_optimizer
 
     dup = {"file": "a.py", "symbol": "f", "lines": [1, 3], "code": "x" * 400}
@@ -340,4 +340,95 @@ def test_context_optimizer_dedupes_and_obeys_budget():
     assert len(out) == 2
     total = sum(len(json.dumps(c, separators=(",", ":"))) for c in out)
     assert total <= 300
+    monkeypatch.delenv("TRACE_SEMANTIC_MODEL_DIR", raising=False)
     assert context_optimizer.estimate_tokens("abcd" * 10) == 10
+
+
+@pytest.mark.parametrize("description", [
+    "Split a partly typed shell command while preserving quoted arguments",
+    "Remove a header when a caller explicitly supplies an undefined value",
+    "Extract the hostname from the host header",
+    "Is a column belonging to an index affected by this update?",
+    "Extract audio from an MP4 file",
+    "Split a URL into a host and a port",
+])
+def test_data_operations_use_function_discovery(description):
+    assert not query_intelligence.analyze(description).is_complex
+
+
+@pytest.mark.parametrize(("query", "intent"), [
+    ("Extract an authentication helper from the login method", "refactoring"),
+    ("Split the parser module into two files", "refactoring"),
+    ("Extract parse_time from parser.py", "refactoring"),
+    ("What callers are affected if I remove parse_user?", "change_impact"),
+    ("Which modules are affected by this update?", "change_impact"),
+])
+def test_engineering_operations_still_use_graph(query, intent):
+    assert query_intelligence.analyze(query).intent == intent
+
+
+def test_file_index_reuses_only_verified_sources(tmp_path, monkeypatch):
+    source = tmp_path / "rates.py"
+    source.write_text("def rate():\n    return 'marmot'\n")
+    other = tmp_path / "unchanged.py"
+    other.write_text("def stable():\n    return 'juniper'\n")
+    project.init_project(tmp_path)
+    project.index_lookup(tmp_path)
+    with closing(store.connect(project.db_path(tmp_path))) as conn:
+        original = file_index.coverage(conn)
+        assert original["span_documents"] == 2
+        incremental = "contentless_delete=1" in conn.execute(
+            "SELECT sql FROM sqlite_master WHERE name='file_lookup_fts'").fetchone()[0]
+        if incremental:
+            with monkeypatch.context() as patch:
+                patch.setattr(file_index.redact, "redact_text", lambda text: pytest.fail("unchanged file"))
+                before = conn.total_changes
+                file_index.publish(conn, tmp_path)
+                assert conn.total_changes == before
+        source.write_text("def rate():\n    return 'gopher'\nDB_PASSWORD='raincloud123456'\n")
+        # Structural inventory still points at the old bytes, so neither copy is eligible.
+        file_index.publish(conn, tmp_path)
+        assert not file_index.search(conn, "marmot")
+        assert not file_index.search(conn, "gopher")
+        assert file_index.search(conn, "juniper")
+        project.index_lookup(tmp_path)
+        assert file_index.search(conn, "gopher")
+        assert not file_index.search(conn, "raincloud123456")
+        assert file_index.coverage(conn) == original
+        source.unlink()
+        project.index_lookup(tmp_path)
+        assert not file_index.search(conn, "gopher")
+        assert file_index.search(conn, "juniper")
+
+
+def test_incremental_span_limit_and_legacy_metadata(repo, monkeypatch):
+    with closing(store.connect(project.db_path(repo))) as conn:
+        conn.execute("DROP TABLE file_lookup_documents")
+        conn.execute("CREATE TABLE file_lookup_documents(id INTEGER PRIMARY KEY, digest TEXT)")
+        monkeypatch.setattr(file_index, "MAX_SPAN_DOCUMENTS", 1)
+        assert file_index.publish(conn, repo)["span_documents"] == 1
+        monkeypatch.setattr(file_index, "MAX_SPAN_DOCUMENTS", 3)
+        assert file_index.publish(conn, repo)["span_documents"] == 3
+        monkeypatch.setattr(file_index, "MAX_SPAN_DOCUMENTS", 2)
+        file_index.publish(conn, repo)
+        assert file_index.coverage(conn)["span_documents"] == 2
+        assert conn.execute("SELECT count(DISTINCT path) FROM file_lookup_documents WHERE kind='span'").fetchone()[0] == 2
+
+
+def test_coderank_batches_share_inputs_and_restore_document_order():
+    from tokenizers import Tokenizer, models, pre_tokenizers
+
+    model = semantic.LocalModel.__new__(semantic.LocalModel)
+    model.tokenizer = Tokenizer(models.WordLevel({"?": 0, "a": 1, "b": 2}, unk_token="?"))
+    model.tokenizer.pre_tokenizer = pre_tokenizers.Whitespace()
+    model.tokenizer.enable_truncation(max_length=3)
+    model.tokenizer.enable_padding()
+    batches = []
+
+    def encode(tokens):
+        batches.append([t.ids for t in tokens])
+        return [sum(t.ids) for t in tokens]
+
+    model._encode_tokens = encode
+    assert list(model.encode_code(["a b a b", "b", "a b a", "a b", "b"])) == [4, 2, 4, 3, 2]
+    assert batches == [[[2, 0, 0], [1, 2, 0], [1, 2, 1]]]
