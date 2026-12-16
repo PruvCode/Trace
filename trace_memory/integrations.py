@@ -382,11 +382,29 @@ def _opencode_installed(project: Path) -> bool:
 def opencode_runtime(project):
     from memory.opencode_transparent import _is_trace_mcp
 
-    mcp = _opencode_config(project).get("mcp", {})
+    config = _opencode_config(project)
+    mcp = config.get("mcp", {})
     if isinstance(mcp, dict):
         for scope in (mcp, mcp.get("servers")):
             if isinstance(scope, dict) and _is_trace_mcp(scope.get(NAME)):
                 return scope[NAME]["command"][0]
+    # Plugin-only OpenCode installations intentionally omit the MCP server.
+    # Read only the generated constant. Never execute the plugin for discovery.
+    from memory import opencode_plugin as plugin
+
+    for key, entry, target in (
+        ("plugin", plugin.plugin_uri(project), plugin.plugin_path(project)),
+        ("plugins", plugin.plugin_v2_entry(), plugin.plugin_v2_dir(project) / "index.js"),
+    ):
+        entries = config.get(key)
+        if isinstance(entries, list) and entry in entries:
+            raw = _read(project, target)
+            if raw and plugin.is_owned_plugin(target):
+                match = re.search(r"^const TRACE_PYTHON = (.+);$", raw, re.MULTILINE)
+                if match:
+                    runtime = json.loads(match[1])
+                    if isinstance(runtime, str) and Path(runtime).is_absolute():
+                        return runtime
     return None
 
 

@@ -164,3 +164,16 @@ def test_INS_028_detach_orphaned_plugin(tmp_path):
     assert main(["uninstall", "--all", "--project", str(tmp_path)]) == 0
     assert not opencode_plugin.plugin_path(tmp_path).exists()
     assert not integrations._opencode_installed(tmp_path)
+
+
+@pytest.mark.parametrize("major", [1, 2])
+def test_INS_030_plugin_only_registration(tmp_path, major):
+    from memory import opencode_plugin as plugin
+
+    integrations._initialize(tmp_path)
+    plugin.install_plugin(tmp_path)
+    key, value = ("plugin", plugin.plugin_uri(tmp_path)) if major == 1 else ("plugins", plugin.plugin_v2_entry())
+    (tmp_path / "opencode.json").write_text(json.dumps({key: [value]}))
+    info = integrations.integration_status(tmp_path, "opencode")
+    assert info["status"] == "configured" and info["runtime_current"]
+    assert main(["uninstall", "--all", "--project", str(tmp_path)]) == 0
