@@ -90,7 +90,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scope", choices=("code", "tests", "all"), default="code", help="discovery scope")
     p.add_argument("--project", default=".", help="project directory")
     p.add_argument("--edit", dest="edit_task", help="rank possible files for this change without editing them")
+    p.add_argument("--session", dest="session_id", help="session id for delta delivery (suppresses evidence already delivered in this epoch)")
+    p.add_argument("--epoch", dest="context_epoch", default="default", help="context epoch for delta delivery")
+    p.add_argument("--brief", action="store_true", help="return the compact derived engineering brief instead of code lookup")
+    p.add_argument("--budget", type=int, default=256, help="reference-token budget for --brief (default: 256)")
     p.set_defaults(func=cmd_lookup)
+
+    p = sub.add_parser("brief", help="print the compact derived engineering brief for a project")
+    p.add_argument("path", nargs="?", default=".", help="project directory")
+    p.add_argument("--query", default="", help="current task or keywords to rank memory against")
+    p.add_argument("--budget", type=int, default=256, help="reference-token budget (default: 256)")
+    p.add_argument("--task", dest="task_id", default=None, help="restrict to one task's memory")
+    p.add_argument("--json", action="store_true", help="include accounting metadata as JSON after the brief")
+    p.set_defaults(func=cmd_brief)
 
     p = sub.add_parser("semantic-index", help="build optional offline code and memory vectors")
     _project_arg(p)
@@ -1249,10 +1261,33 @@ def cmd_capture(args) -> int:
     )
 
 
+def cmd_brief(args) -> int:
+    try:
+        result = project_mod.engineering_brief(Path(args.path), args.query,
+                                               budget_tokens=args.budget, task_id=args.task_id)
+    except ValueError as exc:
+        raise project_mod.TraceUserError("could not build engineering brief", str(exc),
+                                         "See trace brief --help.") from exc
+    print(result["text"])
+    if args.json:
+        print(json.dumps({k: v for k, v in result.items() if k != "text"}))
+    return EXIT_OK
+
+
 def cmd_lookup(args) -> int:
+    if getattr(args, "brief", False):
+        try:
+            result = project_mod.engineering_brief(Path(args.project), args.query,
+                                                   budget_tokens=args.budget)
+        except ValueError as exc:
+            raise project_mod.TraceUserError("could not build engineering brief", str(exc),
+                                             "See trace brief --help.") from exc
+        print(result["text"])
+        return EXIT_OK
     try:
         result = project_mod.lookup_code(Path(args.project), args.query, args.symbol, mode=args.mode,
-                                         scope=args.scope, file=args.file, edit_task=args.edit_task)
+                                         scope=args.scope, file=args.file, edit_task=args.edit_task,
+                                         session_id=args.session_id, context_epoch=args.context_epoch)
     except ValueError as exc:
         raise project_mod.TraceUserError("could not look up code", str(exc), "See trace lookup --help.") from exc
     print(result)

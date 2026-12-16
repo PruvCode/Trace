@@ -632,12 +632,20 @@ class OpenCodeTransparentAdapter(CaptureAdapter):
         ``opencode run`` to fail with 403 FreeTierError.
         """
         import json
+        import os
 
         from memory import opencode_plugin as opencode_plugin_mod
         from memory import opencode_service as opencode_service_mod
 
         project_path = project_path.resolve()
-        command = [*project_mod.mcp_server_command(project_path, opencode=True), "--tools", "core"]
+        tool_catalog = (os.environ.get("TRACE_OPENCODE_TOOL_CATALOG") or "core").strip().lower()
+        if tool_catalog not in ("none", "minimal", "core"):
+            tool_catalog = "core"
+        if tool_catalog == "minimal":
+            base_cmd = [tok for tok in project_mod.mcp_server_command(project_path, opencode=True) if tok != "--evidence"]
+            command = [*base_cmd, "--tools", "minimal"]
+        else:
+            command = [*project_mod.mcp_server_command(project_path, opencode=True), "--tools", "core"]
         entry = {"type": "local", "enabled": True, "command": command}
         manual = (
             "Use mcp.trace-memory on 1.x, or mcp.servers.trace-memory on 2.x without the enabled field.\n"
@@ -679,7 +687,10 @@ class OpenCodeTransparentAdapter(CaptureAdapter):
             v2 = isinstance(opencode_config.get("plugins"), list) or (
                 isinstance(mcp, dict) and isinstance(mcp.get("servers"), dict)
             )
-        _merge_trace_mcp(opencode_config, entry, v2, config_path)
+        if tool_catalog == "none":
+            _remove_trace_mcp(opencode_config)
+        else:
+            _merge_trace_mcp(opencode_config, entry, v2, config_path)
         key, ours, stale = ("plugins", opencode_plugin_mod.plugin_v2_entry(), "plugin") if v2 else (
             "plugin", opencode_plugin_mod.plugin_uri(project_path), "plugins")
         plugins = opencode_config.get(key, [])

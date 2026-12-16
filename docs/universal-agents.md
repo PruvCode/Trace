@@ -86,7 +86,15 @@ supported activity through a hook or monitor. Automatic delivery builds a
 separate bounded context for the next eligible request. The native hooks
 use up to four context items and 3,000 characters. Unrelated recent
 sessions can displace older material. For a specific record, use a focused
-query with `search_events`, `search_context`, or the CLI.
+query with `search_events`, `search_context`, `expand_memory`, or the CLI.
+
+For OpenCode integrations, optional environment variables or
+`.agent-memory/context_delivery.json` can tune schema overhead and adaptive
+formatting while keeping conservative defaults unchanged:
+
+- `TRACE_OPENCODE_TOOL_CATALOG`: `core` (default 4-tool set: `record_event`, `search_events`, `search_transcripts`, `get_transcript_session`), `minimal` (`expand_memory` read-only expansion tool), `none` (omit TRACE MCP registration when using automatic plugin briefs alone).
+- `TRACE_CONTEXT_DELIVERY_MODE`: `legacy` (default) or `adaptive` (enables necessity gating, model-adaptive representation selection `R0`–`R5`, and content-hash/epoch delivery tracking).
+- `TRACE_CONTEXT_BUDGET`: soft reference-token budget for adaptive rendering (default `256`; mandatory constraints never silently dropped).
 
 Executable engineering rules use the separate
 [Git approval model](reference.md#project-rules-approved-engineering-notes).
@@ -200,3 +208,19 @@ integration behavior. Coding effectiveness is measured separately.
 Use managed mode on the tested OpenCode 2.x versions when the agent needs model-facing evidence tools. On 2.x TRACE records user and assistant text and supports opt-in selected pytest outcomes. Run OpenCode once
 before `trace setup`, so setup can see which version's layout your database uses. OpenCode 1.x installs its
 plugin SDK the first time a user configures a plugin: about 60 MB and two minutes, once per user.
+
+## From source
+
+Use a dedicated environment in a trusted checkout. Keep it while hosts use it.
+
+```sh
+git clone https://github.com/PruvCode/Trace.git
+cd Trace
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -c constraints.txt .
+```
+
+In Windows PowerShell use `python -m venv .venv` and
+`.\.venv\Scripts\Activate.ps1` for creation and activation. Change to the
+project you want to manage, then run `trace install --all` and `trace doctor`.

@@ -210,6 +210,18 @@ def _insert_event(
             raise ValueError(f"supersedes refers to unknown event id {old_id} in this project")
         if (row["task_id"] if "task_id" in row.keys() else None) != task_id:
             raise ValueError("a replacement and the event it supersedes must have the same task scope")
+        # Authority (Phase 11, D-P11-13): only a verified record may supersede
+        # a verified record. A hypothesis/observed suggestion must not be
+        # able to deactivate a verified decision.
+        try:
+            target_status = json.loads(row["payload"]).get("status")
+        except (ValueError, TypeError):
+            target_status = None
+        if target_status == "verified" and event["payload"].get("status") != "verified":
+            raise ValueError(
+                "only a verified record can supersede a verified record "
+                f"(target #{old_id} is verified; new record status is "
+                f"{event['payload'].get('status')!r})")
     values = (
         event["type"],
         event["timestamp"],

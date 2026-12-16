@@ -131,6 +131,14 @@ requests also need two concepts in a declaration or two matching words in a
 single indexed excerpt. These checks reduce unrelated answers but can miss
 paraphrases. Try a shorter question or use an exact symbol when available.
 
+Retrieval confidence is calibrated separately from candidate similarity using
+`SUPPORTED`, `PARTIALLY_SUPPORTED`, `RELATED_CANDIDATE`, `CONFLICTING_EVIDENCE`,
+`AMBIGUOUS`, and `INSUFFICIENT_EVIDENCE` outcomes (`memory/retrieval_confidence.py`).
+Queries naming symbols absent from the current workspace or lacking verified
+witness edges are capped below `SUPPORTED`, and stack traces are parsed directly
+to anchor failing paths (`memory/stacktrace.py`). Use `--brief` (with `--budget`)
+on `trace lookup` to synthesize a compact engineering brief when needed.
+
 New agent findings linked to a working file can use a saved content hash.
 When a unique symbol is known, edits to unrelated functions can leave that
 finding current. Reindexing can identify a move to a single identical file.

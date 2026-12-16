@@ -9,6 +9,21 @@
   the optional provider extra for the hosted benchmark client.
 - Refuse newer SQLite schemas and detect missing rollback interpreters.
 
+- Hierarchical code indexing (`memory/file_index.py`, `memory/engineering_graph.py`),
+  query-obligation classification (`memory/query_intelligence.py`), stack-trace parsing
+  (`memory/stacktrace.py`), multi-channel retrieval & reranking
+  (`memory/retrieval_candidates.py`, `memory/engineering_ranker.py`,
+  `memory/contextual_reranker.py`), and evidence-support calibration
+  (`memory/retrieval_confidence.py`: `SUPPORTED`, `PARTIALLY_SUPPORTED`,
+  `RELATED_CANDIDATE`, `CONFLICTING_EVIDENCE`, `AMBIGUOUS`, `INSUFFICIENT_EVIDENCE`).
+- Adaptive context management (`memory/context_engine.py`, `memory/context_manager.py`,
+  `memory/context_optimizer.py`, `memory/engineering_brief.py`), including necessity
+  assessment, Canonical IR (`MemoryItem` / `RequirementAtom`), opt-in model-adaptive
+  renderers (`TRACE_CONTEXT_DELIVERY_MODE=adaptive`, defaulting to `legacy`),
+  content-hash + verified-epoch `DeliveryReceipt` deduplication (`D-P13-02`), and
+  targeted engineering-brief framing (`BRIEF_FOOTER`, `D-P13-01`).
+- OpenCode MCP tool catalog options (`TRACE_OPENCODE_TOOL_CATALOG=core|minimal|none`,
+  defaulting to `core`) and read-only `expand_memory` tool, plus `trace brief` CLI.
 - Explicit CLI and MCP code lookup and memory search route automatically.
   Exact and lexical overrides and the existing semantic switch are available.
 - Automatic memory search tries project-local query variants before optional

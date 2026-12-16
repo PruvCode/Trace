@@ -177,3 +177,25 @@ def test_INS_030_plugin_only_registration(tmp_path, major):
     info = integrations.integration_status(tmp_path, "opencode")
     assert info["status"] == "configured" and info["runtime_current"]
     assert main(["uninstall", "--all", "--project", str(tmp_path)]) == 0
+
+
+@pytest.mark.parametrize("mode", ["core", "minimal", "none"])
+def test_INS_031_bootstrap_catalog(tmp_path, monkeypatch, mode):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(integrations, "_opencode_major", lambda project: 2)
+    if mode == "core":
+        monkeypatch.delenv("TRACE_OPENCODE_TOOL_CATALOG", raising=False)
+    else:
+        monkeypatch.setenv("TRACE_OPENCODE_TOOL_CATALOG", mode)
+    for _ in range(2):
+        bootstrap._configure(tmp_path, ["opencode"], {})
+        cfg = json.loads((tmp_path / "opencode.json").read_text())
+        assert len(cfg["plugins"]) == 1
+        if mode == "none":
+            assert "mcp" not in cfg
+        else:
+            cmd = cfg["mcp"]["servers"]["trace-memory"]["command"]
+            assert mode in cmd
+        assert integrations.integration_status(tmp_path, "opencode")["runtime_current"]
+    assert main(["uninstall", "--all", "--project", str(tmp_path)]) == 0
+    assert project.db_path(tmp_path).is_file()

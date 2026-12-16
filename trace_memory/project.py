@@ -247,11 +247,57 @@ def preview_context(project: Path, session_id: str | None, query: str | None, *,
     if marker.exists():
         return ""
     task_aware = os.environ.get("TRACE_TASK_AWARE") != "0"
+    if task_aware and query:
+        from memory import context_manager, message_context, query_intelligence
+
+        if session_id and message_context.has_redundant_continuation(database, session_id):
+            return ""
+        brief_block, _included = message_context.try_engineering_brief_block(
+            database, project, query=query, exclude_session_id=session_id, use_bound_task=task_aware
+        )
+        if brief_block:
+            return brief_block
+        # Selective automatic injection: bypass context assembly for
+        # short self-contained requests with no repository anchors.
+        _eng = query_intelligence.analyze(query)
+        _route, _reasons = context_manager.assess(_eng, explicit=False)
+        if _route == "BYPASS":
+            return ""
     result = session_context_mod.get_session_start_context(
         database, project_root=project, exclude_session_id=session_id,
         query=query if task_aware else None, use_bound_task=task_aware, notes_first=True,
     )
     return result.get("notes") or synthetic.render_user_block(result["items"])
+
+
+def engineering_brief(project: Path, query: str = "", budget_tokens: int = 256,
+                      task_id: str | None = None,
+                      exclude_session_id: str | None = None) -> dict:
+    """Derived compact engineering brief (Phase 11): authority-ranked,
+    supersession-aware projection of canonical memory. Returns text plus
+    accounting metadata; never writes memory."""
+    from memory import engineering_brief as brief_mod
+
+    project = project.resolve()
+    db = require_db(project)
+    conn = store_mod.connect(db)
+    try:
+        result = brief_mod.build_brief(conn, project, query=query,
+                                       budget_tokens=budget_tokens, task_id=task_id,
+                                       exclude_session_id=exclude_session_id)
+    finally:
+        conn.close()
+    return {
+        "text": result.text,
+        "ref_tokens": result.ref_tokens,
+        "tokenizer_identity": result.tokenizer_identity,
+        "budget_tokens": int(budget_tokens),
+        "over_budget": result.over_budget,
+        "included": result.included,
+        "omitted_superseded": result.omitted_superseded,
+        "omitted_unverified": result.omitted_unverified,
+        "stale": result.stale,
+    }
 
 
 def status_info(project: Path) -> dict:
@@ -407,15 +453,22 @@ def find_definitions(project: Path, name: str, limit: int = 10) -> list[dict]:
 
 
 def lookup_code(project: Path, query: str = "", symbols=(), *, semantic: bool | None = None,
-                mode=None, scope: str = "code", file: str | None = None, edit_task: str | None = None) -> str:
+                mode=None, scope: str = "code", file: str | None = None, edit_task: str | None = None,
+                token_budget: int | None = None, session_id: str | None = None,
+                context_epoch: str = "default") -> str:
     from memory import lookup
 
     project = project.resolve()
     ensure_structural_memory(project)
     with closing(store_mod.connect(require_db(project))) as conn:
         conn.execute("BEGIN")
-        return lookup.lookup(conn, project, query=query, symbols=symbols, semantic=semantic,
-                             mode=mode, scope=scope, file=file, edit_task=edit_task)
+        result = lookup.lookup(conn, project, query=query, symbols=symbols, semantic=semantic,
+                               mode=mode, scope=scope, file=file, edit_task=edit_task,
+                               token_budget=token_budget, session_id=session_id,
+                               context_epoch=context_epoch)
+        if session_id:
+            conn.commit()  # persist context-ledger receipts
+        return result
 
 
 def index_semantics(project: Path, *, transcripts: bool = False) -> dict:

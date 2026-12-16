@@ -10,7 +10,8 @@ Use Git, [uv](https://docs.astral.sh/uv/) and a persistent Python 3.11–3.13
 with SQLite FTS5. Verify the SHA-256 of the reviewed wheel first. This is a
 private preview of the `trace-recall` distribution. The PyPI project named `trace-memory` belongs to someone else.
 
-From the project directory, replace the quoted path with the wheel's actual path.
+For a [source install](docs/universal-agents.md#from-source), use a dedicated virtual environment.
+For the wheel, from the project directory, replace the quoted path with the wheel's actual path.
 
 ```sh
 uvx --no-config --no-build --from "/path/to/reviewed.whl" trace bootstrap
@@ -37,11 +38,23 @@ The last command should return your decision. Try `trace lookup SYMBOL` for
 callers or `trace graph --impact PATH` for dependencies. Other MCP clients
 can use the configuration printed by `trace mcp`.
 
+## How much context gets sent?
+
+TRACE checks evidence against current files and can link stack traces to code
+and tests. The default delivery mode is `legacy`. Opt into
+`TRACE_CONTEXT_DELIVERY_MODE=adaptive` to budget context, keep mandatory
+constraints and avoid repeating verified, unchanged information. Savings vary
+by task, model and caching. See the [benchmarks](docs/benchmarks/README.md).
+
+OpenCode uses `TRACE_OPENCODE_TOOL_CATALOG=core` by default. Set it to
+`minimal` for one expansion tool or `none` for plugin-only operation before setup.
+
 ## Update or remove
 
 Back up first with `trace backup /private/path/before.db`. Repeat bootstrap
 with the new reviewed wheel in each project. For a separately installed
 runtime, run its `trace update --all`. Verify with `trace doctor`.
+Keep the old runtime for [host-specific rollback](docs/release-lifecycle.md#reviewed-wheel-lifecycle).
 
 `trace uninstall --all` removes managed integrations in this project and
 keeps your memory. Restart hosts to unload tools. Keep runtimes until every

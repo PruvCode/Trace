@@ -241,7 +241,12 @@ def main() -> int:
     parser.add_argument("project", type=Path)
     parser.add_argument("event", nargs="?", choices=("PreInvocation", "UserPromptSubmit", "Stop"))
     args = parser.parse_args()
-    project = args.project
+    from memory.local_directory import local_directory
+
+    try:
+        project = local_directory(args.project)
+    except (ValueError, OSError, RuntimeError):
+        return 1 if args.mode == "mcp" else 0
     if args.mode == "mcp":
         from memory import mcp_server
 

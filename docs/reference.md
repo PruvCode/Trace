@@ -42,7 +42,15 @@ Visual guides cover the [system overview](architecture/trace-architecture.html),
   Identifiers, quoted phrases and explicit search syntax retain literal or
   structured matching.
 - Injected synthetic memory is labeled `[TRACE PROJECT MEMORY - ...]` and
-  is never re-captured as ordinary transcript memory.
+  is never re-captured as ordinary transcript memory. Engineering briefs use a
+  targeted historical-context footer (`BRIEF_FOOTER`) preserving current-request
+  precedence without triggering internal storage inspection, while raw
+  transcripts retain `SYNTHETIC_FOOTER`.
+- Adaptive context management (`TRACE_CONTEXT_DELIVERY_MODE=adaptive`, opt-in;
+  default `legacy`) uses `trace brief` / `memory.context_engine` to assess task
+  necessity, preserve mandatory constraints, format per-model briefs, and
+  deduplicate repeat deliveries only within verified `(project, session, epoch)`
+  and SHA-256 `content_hash` receipts.
 - Inspect with `trace status` / `trace report`, or open the SQLite file
   with any SQLite browser.
 
@@ -458,9 +466,7 @@ accordingly.
 
 ## Measurement
 
-The latest internal engineering rating is **8.9/10**. See the [local search
-evaluation](../research/search-routing.md#project-query-fallback-evaluation)
-for accuracy, inference usage, and limits.
+See [Phase 13 benchmarks & methodology](benchmarks/README.md) for current deterministic retrieval evaluations, local causal/economic comparisons (`ollama/qwen3:8b`), and hosted comparisons (`opencode/muse-ember-1.1-free`). The latest internal engineering rating is **8.9/10**. See the [local search evaluation](../research/search-routing.md#project-query-fallback-evaluation) for earlier routing accuracy, inference usage, and limits.
 
 TRACE measures token usage so you can evaluate whether memory helps your
 workflow. Per-run accounting (input/output/total tokens, turns, tool

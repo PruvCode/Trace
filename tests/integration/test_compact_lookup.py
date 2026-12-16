@@ -311,10 +311,18 @@ def test_routed_code_paths_are_hard_filters_for_vectors_and_fts(repo, fake_encod
     for invalid in (
         "Where in ../first.ts do we stop?",
         "Where in /tmp/first.ts do we stop?",
-        "Where in src/first.ts and src/second.ts do we stop?",
     ):
         with pytest.raises(ValueError, match="repository-relative file"):
             project.lookup_code(repo, invalid)
+    # Phase 11 (D-P11-14): a short multi-path query is an engineering task
+    # with path anchors, not an error — the lookup.py guard comment already
+    # stated this intent, but the word-count/intent conditions ignored
+    # is_complex (>=2 mentioned paths), so search_routing raised and the
+    # adapter swallowed it to an empty delivery (ARB sample 725dd77b).
+    # Corrected contract: anchored delivery instead of ValueError. The
+    # single-path/outside-path hard filters above are unchanged.
+    anchored = project.lookup_code(repo, "Where in src/first.ts and src/second.ts do we stop?")
+    assert isinstance(anchored, str) and anchored
 
 
 def test_routed_memory_preserves_file_scope_lifecycle_and_evidence(repo, fake_encoder):
