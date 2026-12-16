@@ -65,7 +65,15 @@ supported activity through a hook or monitor. Automatic delivery builds a
 separate bounded context for the next eligible request. The native hooks
 use up to four context items and 3,000 characters. Unrelated recent
 sessions can displace older material. For a specific record, use a focused
-query with `search_events`, `search_context`, or the CLI.
+query with `search_events`, `search_context`, `expand_memory`, or the CLI.
+
+For OpenCode integrations, optional environment variables or
+`.agent-memory/context_delivery.json` can tune schema overhead and adaptive
+formatting while keeping conservative defaults unchanged:
+
+- `TRACE_OPENCODE_TOOL_CATALOG`: `core` (default 4-tool set: `record_event`, `search_events`, `search_transcripts`, `get_transcript_session`), `minimal` (`expand_memory` read-only expansion tool), `none` (omit TRACE MCP registration when using automatic plugin briefs alone), or `all`.
+- `TRACE_CONTEXT_DELIVERY_MODE`: `legacy` (default) or `adaptive` (enables necessity gating, model-adaptive representation selection `R0`–`R5`, and content-hash/epoch delivery tracking).
+- `TRACE_CONTEXT_BUDGET`: soft reference-token budget for adaptive rendering (default `256`; mandatory constraints never silently dropped).
 
 Executable engineering rules use the separate
 [Git approval model](reference.md#project-rules-approved-engineering-notes).
