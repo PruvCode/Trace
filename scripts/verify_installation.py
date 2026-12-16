@@ -42,7 +42,7 @@ def verify(root, wheel, old, interpreter):
                                 env={**env, **(extra or {})}, timeout=300)
         if bool(result.returncode) != fail:
             raise RuntimeError(f"{args[0]} exited {result.returncode}\n{result.stderr[-1200:]}\n{result.stdout[-1200:]}")
-        return result.stdout.strip()
+        return (result.stderr if fail else result.stdout).strip()
 
     uvx = ["uvx", "--no-config", "--no-build", "--from", wheel, "trace"]
     setup = [*uvx, "bootstrap", "--non-interactive", "--agent", "claude", "--agent", "codex", "--json"]
@@ -80,7 +80,7 @@ def verify(root, wheel, old, interpreter):
     error = run(python, "-I", "-c", "from trace_memory.bootstrap import _runtime; from pathlib import Path; "
                 "import sys; _runtime(Path(sys.argv[1]), sys.argv[2])", wheel_copy,
                 hashlib.sha256(wheel_copy.read_bytes()).hexdigest(), cwd=root, extra=offline, fail=True)
-    check(19, not error and not (repl / ".agent-memory").exists() and before == config.read_bytes())
+    check(19, "uv tool install failed" in error and not (repl / ".agent-memory").exists() and before == config.read_bytes())
     check(11, json.loads(run(exe, "doctor", "--project", work, cwd=root))["claude"]["runtime_current"])
     details = json.loads(run(python, "-I", "-c", """
 from importlib import metadata as md
@@ -89,6 +89,7 @@ import sys, json, trace_memory, memory, agent, benchmark, corpus
 from trace_memory import DISTRIBUTION
 root = Path(sys.prefix)
 assert all(Path(m.__file__).is_relative_to(root) for m in (trace_memory, memory, agent, benchmark, corpus))
+assert DISTRIBUTION == "trace-recall"
 assert md.version(DISTRIBUTION) == trace_memory.__version__
 plugin = Path(trace_memory.__file__).parent / 'obsidian_graph_plugin'
 assert all((plugin / f).is_file() for f in ('main.js','styles.css','manifest.json'))

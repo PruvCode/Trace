@@ -32,7 +32,7 @@ For permanent deletion after checking the project and making any wanted backup,
 run `trace reset . --yes`. Copies, exported data, host transcripts and external
 backups have separate lifecycles. Remove a private runtime folder printed by
 bootstrap only after checking every project for remaining references. Use
-`uv tool uninstall trace` or `pipx uninstall trace` only for a matching tool
+`uv tool uninstall trace-recall` or `pipx uninstall trace-recall` only for a matching tool
 you installed through that manager.
 
 ## Install and verify

@@ -12,4 +12,4 @@ research infrastructure (``python -m benchmark.runner``).
 
 __version__ = "0.1.1+packaging.1"
 
-DISTRIBUTION = "trace"
+DISTRIBUTION = "trace-recall"

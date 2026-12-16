@@ -48,7 +48,7 @@ jobs:
           m = json.loads(p('PACKAGE_MANIFEST.json').read_text())
           assert m['revision'] == os.environ['GITHUB_SHA']
           assert m['name'] == os.environ['NAME'] and m['version'] == os.environ['VERSION']
-          assert '+' not in m['version'] and m['name'] not in ['trace', 'trace-memory']
+          assert '+' not in m['version'] and m['name'] == 'trace-recall'
           wheel, = p('.').glob('*.whl')
           sdist, = p('.').glob('*.tar.gz')
           assert set(p('SHA256SUMS').read_text().splitlines()) == {

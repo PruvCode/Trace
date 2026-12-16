@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use trace-recall as the distribution name. Keep the trace CLI, Python imports
+  and host registration keys stable.
 - Add reviewed-wheel bootstrap with persistent per-user runtimes, project previews,
   recovery checks and release validation. The OpenAI SDK is available through
   the optional provider extra for the hosted benchmark client.

@@ -14,6 +14,10 @@ several hosts. Add `--project PATH` to work on a different project.
 
 ## Install the package
 
+The distribution is `trace-recall`. The command stays `trace`. Do not install it
+into a venv containing the old `trace` distribution. Use a separate environment
+so rollback can still run the previous executable.
+
 Verify the local wheel against the SHA-256 from its reviewer. Keep the original
 filename. In a trusted project use the following command with the actual path.
 

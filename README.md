@@ -8,7 +8,7 @@ from another coding session.
 
 Use Git, [uv](https://docs.astral.sh/uv/) and a persistent Python 3.11–3.13
 with SQLite FTS5. Verify the SHA-256 of the reviewed wheel first. This is a
-private preview. The PyPI project named `trace-memory` belongs to someone else.
+private preview of the `trace-recall` distribution. The PyPI project named `trace-memory` belongs to someone else.
 
 From the project directory, replace the quoted path with the wheel's actual path.
 

@@ -1,5 +1,5 @@
 [project]
-name = "trace"
+name = "trace-recall"
 dynamic = ["version"]
 license-files = ["LICENSE"]
 description = "Persistent local memory for coding agents across sessions, with measurement."
