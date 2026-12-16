@@ -6,6 +6,8 @@ from memory.local_directory import local_directory
 
 
 def test_directory_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr("pathlib.Path.home", lambda: tmp_path)
+    assert local_directory("~/models") == tmp_path.resolve() / "models"
     assert local_directory(tmp_path) == tmp_path.resolve()
     for folder in (tmp_path.anchor, str(tmp_path / "..")):
         with pytest.raises(ValueError):
