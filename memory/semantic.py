@@ -94,7 +94,10 @@ class LocalModel:
         if not 1 <= threads <= 8:
             raise ValueError("TRACE_EMBED_THREADS must be an integer from 1 to 8")
         options.intra_op_num_threads = min(os.cpu_count() or 1, threads)
-        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        # Reuse active workers between operators in a batch, but stop spinning
+        # as soon as the last concurrent Run returns (also for idle MCP hosts).
+        options.add_session_config_entry("session.intra_op.allow_spinning", "1")
+        options.add_session_config_entry("session.force_spinning_stop", "1")
         options.inter_op_num_threads = 1
         with TemporaryDirectory(prefix="trace-model-") as directory:
             staged = Path(directory)
