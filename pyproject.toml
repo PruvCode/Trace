@@ -33,9 +33,9 @@ Documentation = "https://github.com/PruvCode/Trace/blob/main/docs/universal-agen
 [project.optional-dependencies]
 provider = ["openai>=1.0"]
 dev = [
-    "pytest>=8.0", "openai>=1.0",
+    "pytest>=8.0", "openai>=1.0", "tokenizers>=0.20,<1",
 ]
-semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20"]
+semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20,<1"]
 # Corpus pipeline (SWE-bench ingestion) only; the benchmark engine never
 # imports it. Kept optional so the deterministic test suite stays light.
 corpus = [
