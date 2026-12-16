@@ -276,3 +276,13 @@ def test_stage_n_adaptive_no_memory_suppresses_irrelevant_injection(repo, monkey
     )
     assert out_sc["text"] == ""
     assert out_sc["stats"]["reason"] == "no-applicable-memory"
+
+
+def test_zero_catalog_preserves_user_mcp(repo, monkeypatch):
+    root, _ = repo
+    config = root / "opencode.json"
+    user = {"type": "local", "command": ["custom"]}
+    config.write_text(json.dumps({"mcp": {"servers": {"trace-memory": user}}}))
+    monkeypatch.setenv("TRACE_OPENCODE_TOOL_CATALOG", "none")
+    project.setup_opencode_transparent(root, major=2)
+    assert json.loads(config.read_text())["mcp"]["servers"]["trace-memory"] == user

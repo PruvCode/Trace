@@ -687,16 +687,7 @@ class OpenCodeTransparentAdapter(CaptureAdapter):
                 isinstance(mcp, dict) and isinstance(mcp.get("servers"), dict)
             )
         if tool_catalog == "none":
-            mcp_obj = opencode_config.get("mcp")
-            if isinstance(mcp_obj, dict):
-                mcp_obj.pop("trace-memory", None)
-                srvs = mcp_obj.get("servers")
-                if isinstance(srvs, dict):
-                    srvs.pop("trace-memory", None)
-                    if not srvs:
-                        mcp_obj.pop("servers", None)
-                if not mcp_obj:
-                    opencode_config.pop("mcp", None)
+            _remove_trace_mcp(opencode_config)
         else:
             _merge_trace_mcp(opencode_config, entry, v2, config_path)
         key, ours, stale = ("plugins", opencode_plugin_mod.plugin_v2_entry(), "plugin") if v2 else (

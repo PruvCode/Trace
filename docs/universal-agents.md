@@ -71,7 +71,7 @@ For OpenCode integrations, optional environment variables or
 `.agent-memory/context_delivery.json` can tune schema overhead and adaptive
 formatting while keeping conservative defaults unchanged:
 
-- `TRACE_OPENCODE_TOOL_CATALOG`: `core` (default 4-tool set: `record_event`, `search_events`, `search_transcripts`, `get_transcript_session`), `minimal` (`expand_memory` read-only expansion tool), `none` (omit TRACE MCP registration when using automatic plugin briefs alone), or `all`.
+- `TRACE_OPENCODE_TOOL_CATALOG`: `core` (default 4-tool set: `record_event`, `search_events`, `search_transcripts`, `get_transcript_session`), `minimal` (`expand_memory` read-only expansion tool), `none` (omit TRACE MCP registration when using automatic plugin briefs alone).
 - `TRACE_CONTEXT_DELIVERY_MODE`: `legacy` (default) or `adaptive` (enables necessity gating, model-adaptive representation selection `R0`–`R5`, and content-hash/epoch delivery tracking).
 - `TRACE_CONTEXT_BUDGET`: soft reference-token budget for adaptive rendering (default `256`; mandatory constraints never silently dropped).
 
