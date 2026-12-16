@@ -4,7 +4,7 @@ from pathlib import PurePosixPath
 import re
 from textwrap import dedent
 
-from memory import lookup, redact, search_routing
+from memory import engineering_graph, file_index, lookup, query_intelligence, redact, search_routing
 from memory.entity_graph import exact_nodes
 
 
@@ -95,7 +95,8 @@ def _seeds(conn, query, symbols, task, scope, file, mode):
     # several files. Only the search query or --file constrains traversal.
     parsed = search_routing.parse(query, file) if query else search_routing.Query(task, file, False)
     if parsed.literal and len(query) > 512:
-        raise ValueError("Explicit full-text expressions may contain up to 512 characters.")
+        cleaned = " ".join(search_routing._MARKUP.sub(" ", query).replace('"', " ").split())
+        parsed = search_routing.Query(cleaned, parsed.file, False)
     if parsed.file and not parsed.text:
         rows = conn.execute(
             "SELECT n.* FROM graph_nodes n WHERE n.path=? AND n.line IS NOT NULL "
@@ -105,7 +106,7 @@ def _seeds(conn, query, symbols, task, scope, file, mode):
         rows, _ = lookup.discover(conn, parsed, scope, mode)
         if query and not rows and not parsed.literal and not lookup._anchors(parsed.text):
             rows, _ = lookup.discover(conn, search_routing.Query(task, parsed.file, False), scope, mode)
-    return [row["id"] for row in rows[:6]], parsed.file
+    return [row["id"] for row in rows[:8]], parsed.file
 
 
 _PRESERVE = re.compile(
@@ -237,9 +238,37 @@ def candidates(conn, project, query, symbols, task, scope, file, mode, sources):
         ).fetchone()
         if node and consider(node, "match"):
             seeds.append(node)
-    for node in seeds[:4]:
-        for peer, role, _ in _links(conn, node, scope, file):
+    # Test-discovery tasks must be able to see test files even when the
+    # caller used the ordinary code scope.
+    eng = query_intelligence.analyze(task, explicit_file=file)
+    effective_scope = "all" if eng.intent in ("test_discovery", "mixed") and scope == "code" and not file else scope
+    for node in seeds[:8]:
+        for peer, role, _ in _links(conn, node, effective_scope, file):
             consider(peer, f"{role} of {node['name']}")
+    # Bounded second hop: contracts and tests one step beyond direct links,
+    # with hub suppression inside the traversal.
+    try:
+        expanded = engineering_graph.expand(
+            conn, [node["id"] for node in seeds[:8]], effective_scope,
+            max_hops=2, max_nodes=120, intent=eng.intent)
+    except Exception:
+        expanded = []
+    for peer in expanded:
+        if peer["path"] in ranked:
+            continue
+        row = conn.execute(
+            f"{lookup.CODE_ROWS} WHERE n.id=? AND {lookup.SCOPE_FILTERS[effective_scope]} "
+            "AND (? IS NULL OR n.path=?)", (peer["id"], file, file),
+        ).fetchone()
+        if row is not None:
+            if row["line"] is None:
+                rep = file_index.representative_node(conn, row["path"])
+                if rep is not None and rep["line"] is not None:
+                    row = conn.execute(
+                        f"{lookup.CODE_ROWS} WHERE n.id=?", (rep["id"],)).fetchone() or row
+            via = peer.get("via") or ()
+            anchor_name = via[0][0] if via else "seed"
+            consider(row, f"{(peer.get('relation') or 'references').lower()} via {anchor_name}")
     # When a format changes there may be no call linking its writer and reader.
     # Query only the existing scoped index and confirm both sides from fresh excerpts.
     if mode != "exact" and not file and task_terms & {

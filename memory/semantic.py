@@ -299,13 +299,20 @@ def rebuild(conn, project, *, transcripts=False):
         conn.execute("INSERT INTO code_vector_snapshot SELECT randomblob(16) WHERE NOT EXISTS "
                      "(SELECT 1 FROM code_vector_snapshot)")
         lookup.publish_terms(conn, code_documents)
-    return {
+    stats = {
         "code": sum(row[0] == "code" for row in rows),
         "events": sum(row[0] == "event" for row in rows),
         "transcripts": sum(row[0] == "transcript" for row in rows),
         "embedded": sum(map(len, pending.values())),
         "limit_per_kind": MAX_DOCUMENTS,
     }
+    try:
+        from memory import file_index
+
+        stats.update(file_index.publish(conn, project))
+    except Exception:
+        stats["file_documents"] = 0
+    return stats
 
 
 # One immutable matrix (at most 10,000 x 768 float32), no source, events,
@@ -342,7 +349,20 @@ def _code_matrix(conn, spec, np):
         return ids, matrix
 
 
-def _code_search(conn, spec, query, scope, file):
+def _segment_scores(model, spec, matrix, queries):
+    """Priority-weighted max cosine over query segments.
+
+    Segments arrive in priority order (errors, frames, symbols, summary,
+    remainder windows); later segments decay so generic continuation text
+    cannot outvote anchored evidence, while tail information still counts.
+    """
+    texts = [spec.query_prefix + redact.redact_text(q[:search_routing.MAX_CODE_QUERY]) for q in queries]
+    vectors = model.encode(texts)
+    weights = model.np.array([1.0 / (1.0 + 0.15 * i) for i in range(len(texts))])
+    return ((matrix @ vectors.T) * weights).max(axis=1)
+
+
+def _code_search(conn, spec, query, scope, file, *, limit=12, queries=None):
     try:
         model = _model("code")
         np = model.np
@@ -352,13 +372,13 @@ def _code_search(conn, spec, query, scope, file):
         # The tokenizer applies the verified model's 128-token budget.
         # Character limits otherwise cut identifiers in the middle.
         clean = redact.redact_text(query[:search_routing.MAX_CODE_QUERY])
-        scores = matrix @ model.encode([spec.query_prefix + clean])[0]
+        scores = _segment_scores(model, spec, matrix, queries or [clean])
         eligible = np.flatnonzero(np.isfinite(scores) & (scores >= MIN_SIMILARITY["code"]))
         order = eligible[np.argsort(-scores[eligible], kind="stable")]
     except (ValueError, OSError, ImportError, RuntimeError):
         return [], "lexical (local model unavailable)"
     # Scope and source stamps are checked in the current transaction even
-    # after cache hits. Continue until 12 eligible rows or pool exhaustion.
+    # after cache hits. Continue until `limit` eligible rows or exhaustion.
     sql = (
         "SELECT n.*, f.source_hash AS stamp FROM json_each(?) j CROSS JOIN graph_nodes n ON n.id=j.value "
         "JOIN structural_fragments f ON f.file=n.path "
@@ -369,8 +389,8 @@ def _code_search(conn, spec, query, scope, file):
     rows = []
     for start in range(0, len(order), 64):
         keys = json.dumps([ids[i] for i in order[start:start+64]])
-        rows.extend(conn.execute(sql, (keys, _code_version(spec), file, file, 12 - len(rows))))
-        if len(rows) == 12:
+        rows.extend(conn.execute(sql, (keys, _code_version(spec), file, file, limit - len(rows))))
+        if len(rows) == limit:
             break
     return rows, "hybrid" if rows else "lexical (no close semantic matches)"
 
@@ -493,6 +513,103 @@ def rank_code(conn, query, lexical, scope, *, file=None, vector_only=False):
         leaders = {ranked[0]["id"], lexical[0]["id"], semantic[0]["id"]}
         ranked.sort(key=lambda row: row["id"] not in leaders)
     return ranked, mode
+
+
+def rank_code_segmented(conn, segments, scope, *, file=None, limit=50):
+    """Definition retrieval scoring the max over structured query segments.
+
+    Returns (rows, scores_by_id, mode). Callers keep the legacy single-query
+    path for short queries; this exists so long engineering queries do not
+    lose their tail to the encoder's 128-token window.
+    """
+    segments = [s for s in (segments or []) if s and s.strip()]
+    if not segments or len(re.findall(r"\w+", " ".join(segments))) < 2:
+        return [], {}, "lexical (exact lookup)"
+    if not _table_exists(conn):
+        return [], {}, "lexical (semantic index unavailable)"
+    spec, folder = _spec("code")
+    if not folder:
+        return [], {}, "lexical (local model unavailable)"
+    own_transaction = not conn.in_transaction
+    if own_transaction:
+        conn.execute("BEGIN")
+    try:
+        rows, mode = _code_search(conn, spec, segments[0], scope, file, limit=limit, queries=segments)
+        # Recompute scores for the surviving rows from the same matrix.
+        scores = {}
+        if rows:
+            try:
+                model = _model("code")
+                ids, matrix = _code_matrix(conn, spec, model.np)
+                all_scores = _segment_scores(model, spec, matrix, segments)
+                index = {node: i for i, node in enumerate(ids)}
+                scores = {row["id"]: float(all_scores[index[row["id"]]])
+                          for row in rows if row["id"] in index}
+            except Exception:
+                scores = {}
+        return rows, scores, mode
+    finally:
+        if own_transaction:
+            conn.rollback()
+
+
+def rank_files_segmented(conn, segments, scope, *, file=None, limit=50):
+    """Per-file semantic ranking: centroid of each file's definition vectors.
+
+    Reuses the existing definition index (no rebuild, no extra embeddings)
+    and aggregates evidence at file granularity so many definitions from one
+    file cannot displace other candidate files. Returns [(path, score)].
+    """
+    from memory import file_index
+
+    segments = [s for s in (segments or []) if s and s.strip()]
+    if not segments or not _table_exists(conn):
+        return []
+    spec, folder = _spec("code")
+    if not folder:
+        return []
+    try:
+        model = _model("code")
+        np = model.np
+        ids, matrix = _code_matrix(conn, spec, np)
+        if not ids:
+            return []
+        nodes = {}
+        for start in range(0, len(ids), 256):
+            keys = json.dumps(list(ids[start:start + 256]))
+            for row in conn.execute(
+                "SELECT id, path, kind FROM graph_nodes WHERE id IN (SELECT value FROM json_each(?))", (keys,)
+            ):
+                nodes[row["id"]] = row
+        by_file: dict[str, list[int]] = {}
+        for i, node_id in enumerate(ids):
+            node = nodes.get(node_id)
+            if node is None or node["kind"] not in ("function", "method", "class"):
+                continue
+            if file is not None and node["path"] != file:
+                continue
+            if not file_index.scope_allows(node["path"], scope):
+                continue
+            by_file.setdefault(node["path"], []).append(i)
+        if not by_file:
+            return []
+        vectors = model.encode([spec.query_prefix + redact.redact_text(s[:search_routing.MAX_CODE_QUERY])
+                                for s in segments])
+        ranked = []
+        for path, indexes in by_file.items():
+            centroid = matrix[indexes].mean(axis=0)
+            norm = float(np.linalg.norm(centroid))
+            if not np.isfinite(norm) or norm <= 0:
+                continue
+            centroid = centroid / norm
+            weights = [1.0 / (1.0 + 0.15 * i) for i in range(len(segments))]
+            score = float(((vectors @ centroid) * np.array(weights)).max())
+            if score >= 0.20:
+                ranked.append((path, score))
+        ranked.sort(key=lambda item: (-item[1], item[0]))
+        return ranked[:limit]
+    except Exception:
+        return []
 
 
 def rank_events(conn, query, event_ids, *, file=None, vector_only=False):
