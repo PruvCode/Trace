@@ -153,17 +153,20 @@ export const TraceMemoryPlugin = async ({ directory }) => {
           }
           spawned = true;
           traceAttempts.set(sessionID, (traceAttempts.get(sessionID) || 0) + 1);
+          const isContinuation = output.messages.some((m) => m && m.info && m.info.role === "assistant");
+          const helperArgs = [
+            TRACE_PYTHON, "-P", "-m", "memory.message_context",
+            "--db", TRACE_DB,
+            "--opencode-db", OPENCODE_DB,
+            "--project-dir", directory,
+            "--session-id", sessionID,
+            "--ensure-capture",
+            "--query-stdin",
+          ];
+          if (isContinuation) helperArgs.push("--continuation");
           let proc = null;
           try {
-            proc = Bun.spawnSync([
-              TRACE_PYTHON, "-P", "-m", "memory.message_context",
-              "--db", TRACE_DB,
-              "--opencode-db", OPENCODE_DB,
-              "--project-dir", directory,
-              "--session-id", sessionID,
-              "--ensure-capture",
-              "--query-stdin",
-            ], { cwd: directory, stdin: Buffer.from(taskText, "utf8"),
+            proc = Bun.spawnSync(helperArgs, { cwd: directory, stdin: Buffer.from(taskText, "utf8"),
                  stderr: "pipe", stdout: "pipe", timeout: 30000 });
           } catch (spawnError) {
             reason = "spawn-failed";
@@ -256,9 +259,9 @@ function textOf(message) {
   return content.filter((p) => p && typeof p.text === "string").map((p) => p.text).join(" ");
 }
 
-function helper(sessionID, task) {
+function helper(sessionID, task, isContinuation) {
   traceAttempts.set(sessionID, (traceAttempts.get(sessionID) || 0) + 1);
-  const proc = spawnSync(TRACE_PYTHON, [
+  const args = [
     "-P", "-m", "memory.message_context",
     "--db", TRACE_DB,
     "--opencode-db", OPENCODE_DB,
@@ -266,7 +269,9 @@ function helper(sessionID, task) {
     "--session-id", sessionID,
     "--ensure-capture",
     "--query-stdin",
-  ], { cwd: TRACE_PROJECT, input: task, encoding: "utf8", windowsHide: true, timeout: 30000 });
+  ];
+  if (isContinuation) args.push("--continuation");
+  const proc = spawnSync(TRACE_PYTHON, args, { cwd: TRACE_PROJECT, input: task, encoding: "utf8", windowsHide: true, timeout: 30000 });
   const out = (proc.stdout || "").trim();
   if (out.startsWith(TRACE_LABEL)) traceBlocks.set(sessionID, out);
   else if (proc.status === 0 || traceAttempts.get(sessionID) >= TRACE_HELPER_ATTEMPTS) traceBlocks.set(sessionID, "");
@@ -281,18 +286,24 @@ export default {
       const started = Date.now();
       let spawned = false;
       let chars = 0;
+      let initialDelivery = false;
+      let cachedReapply = false;
       let error = null;
       try {
-        const first = event.messages.find((m) => m && m.role === "user");
+        const userMsgs = event.messages.filter((m) => m && m.role === "user" && !textOf(m).startsWith(TRACE_LABEL));
+        const latestUser = userMsgs.length > 0 ? userMsgs[userMsgs.length - 1] : null;
+        const isContinuation = event.messages.some((m) => m && m.role === "assistant");
         refreshTaskBindings();
         if (!traceBlocks.has(event.sessionID)) {
           spawned = true;
-          helper(event.sessionID, textOf(first).slice(0, 2000));
+          helper(event.sessionID, textOf(latestUser).slice(0, 2000), isContinuation);
         }
         const block = traceBlocks.get(event.sessionID);
         if (block && !memoryUnavailable() && !event.messages.some((m) => textOf(m).startsWith(TRACE_LABEL))) {
           event.messages.unshift({ role: "user", content: [{ type: "text", text: block }] });
           chars = block.length;
+          initialDelivery = spawned;
+          cachedReapply = !spawned;
         }
       } catch (e) {
         traceBlocks.set(event.sessionID, "");
@@ -301,7 +312,7 @@ export default {
       try {
         appendFileSync(join(dirname(TRACE_DB), "retrieval.log"), JSON.stringify({
           ts: new Date().toISOString(), sessionID: event.sessionID, channel: "session.context",
-          spawned, injected: chars > 0, chars, latencyMs: Date.now() - started, error,
+          spawned, injected: chars > 0, initialDelivery, cachedReapply, chars, latencyMs: Date.now() - started, error,
         }) + "\\n");
       } catch {}
     });

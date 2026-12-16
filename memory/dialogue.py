@@ -49,8 +49,22 @@ def capture(db: Path, host: str, session: str, role: str, content: str, turn: st
 def recall(db: Path, session: str, query: str) -> str:
     if not query.strip():
         return ""
+    from memory import message_context
+
+    clean_query = redact.redact_text(query)[:2_000]
+    if session and message_context.has_redundant_continuation(db, session):
+        return ""
+    project_root = db.parent.parent if db.parent.name == ".agent-memory" else None
+    brief_block, _included = message_context.try_engineering_brief_block(
+        db,
+        project_root,
+        query=clean_query,
+        exclude_session_id=session or None,
+    )
+    if brief_block:
+        return brief_block
     result = session_context.get_session_start_context(
-        db, exclude_session_id=session, query=redact.redact_text(query)[:2_000],
-        max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=db.parent.parent, notes_first=True,
+        db, exclude_session_id=session, query=clean_query,
+        max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=project_root, notes_first=True,
     )
     return result.get("notes") or synthetic.render_user_block(result["items"])

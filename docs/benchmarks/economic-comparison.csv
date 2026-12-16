@@ -1,0 +1,16 @@
+cohort,model,arm,scenarios_attempted,strict_success,decision_dep_success,logical_input_plus_cache,cached_input,uncached_input,output_tokens,reasoning_tokens,total_logical_usage,logical_per_success,uncached_per_success,provider_cost,tool_calls,memory_ops,wall_clock_s
+local_20s,ollama/qwen3:8b,trace_p13_auto,20,9,8,997077,917550,79527,12053,0,1009130,112125.6,10175.6,0.00 (local),117,0,1472.0
+local_20s,ollama/qwen3:8b,notes,20,3,2,1041578,958970,82608,13637,0,1055215,351738.3,32081.7,0.00 (local),123,0,1619.9
+local_20s,ollama/qwen3:8b,trace_p13_mem_off,20,1,0,1060318,976914,83404,11365,0,1071683,1071683.0,94769.0,0.00 (local),119,0,1474.0
+local_20s,ollama/qwen3:8b,native,20,1,0,973281,891563,81718,10512,0,983793,983793.0,92230.0,0.00 (local),109,0,1379.2
+cloud_s01_s04,opencode/muse-ember-1.1-free,trace_p13_auto,4,4,4,464049,439300,24749,6480,6689,470529,117632.2,7807.2,0.00 (free-tier),57,0,125.8
+cloud_s01_s04,opencode/muse-ember-1.1-free,notes,4,4,4,500866,474208,26658,8741,5522,509607,127401.8,8849.8,0.00 (free-tier),63,0,123.1
+cloud_s01_s04,opencode/muse-ember-1.1-free,trace_p12,4,4,4,612873,576664,36209,7976,6055,620849,155212.2,11046.2,0.00 (free-tier),70,0,140.8
+cloud_s01_s04,opencode/muse-ember-1.1-free,native_resume,4,4,4,689857,642368,47489,6679,9992,696536,174134.0,13542.0,0.00 (free-tier),44,0,136.4
+cloud_s01_s04,opencode/muse-ember-1.1-free,trace_p13_mem_off,3,1,1,472091,444316,27775,6591,7995,478682,478682.0,34366.0,0.00 (free-tier),59,0,121.9
+cloud_s01_s04,opencode/muse-ember-1.1-free,native,4,2,2,471361,446084,25277,6332,9575,477693,238846.5,15804.5,0.00 (free-tier),54,0,147.3
+cloud_long_horizon_5s,opencode/muse-ember-1.1-free,native,1,0,0,NA,NA,89069,NA,NA,923705,UNDEFINED,UNDEFINED,0.00 (free-tier),59,0,360.1
+cloud_long_horizon_5s,opencode/muse-ember-1.1-free,notes,1,1,1,NA,NA,38507,NA,NA,421423,421423,38507,0.00 (free-tier),48,0,135.4
+cloud_long_horizon_5s,opencode/muse-ember-1.1-free,mode1_v4_full_mcp,1,1,1,NA,NA,80663,NA,NA,649839,649839,80663,0.00 (free-tier),62,15,216.0
+cloud_long_horizon_5s,opencode/muse-ember-1.1-free,mode2_p12_r2_nomcp,1,1,1,NA,NA,71028,NA,NA,726628,726628,71028,0.00 (free-tier),55,0,198.4
+cloud_long_horizon_5s,opencode/muse-ember-1.1-free,mode2_p13_r1_nomcp,1,1,1,NA,NA,38259,NA,NA,408607,408607,38259,0.00 (free-tier),46,0,135.6

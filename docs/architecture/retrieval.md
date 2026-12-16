@@ -38,23 +38,26 @@ flowchart TD
 | Job | Files |
 | --- | --- |
 | CLI and MCP entry points | [cli.py](../../trace_memory/cli.py), [project.py](../../trace_memory/project.py), [mcp_server.py](../../memory/mcp_server.py) |
-| Interpret paths, modes, and literal search syntax | [search_routing.py](../../memory/search_routing.py) |
-| Create and refresh the structural index | [structural.py](../../memory/structural.py), [entity_graph.py](../../memory/entity_graph.py), [code_graph.py](../../memory/code_graph.py) |
+| Interpret paths, modes, obligations, and stack traces | [search_routing.py](../../memory/search_routing.py), [query_intelligence.py](../../memory/query_intelligence.py), [stacktrace.py](../../memory/stacktrace.py) |
+| Create and refresh hierarchical structural indexes | [structural.py](../../memory/structural.py), [entity_graph.py](../../memory/entity_graph.py), [code_graph.py](../../memory/code_graph.py), [file_index.py](../../memory/file_index.py), [engineering_graph.py](../../memory/engineering_graph.py) |
 | Extract additional languages and trace dependencies | [polyglot.py](../../memory/polyglot.py), [change_impact.py](../../memory/change_impact.py) |
 | Check saved file and symbol snapshots | [freshness.py](../../memory/freshness.py) |
-| Rank code and verify excerpts against current source | [lookup.py](../../memory/lookup.py) |
+| Multi-channel candidate fusion, ranking, and evidence calibration | [lookup.py](../../memory/lookup.py), [retrieval_candidates.py](../../memory/retrieval_candidates.py), [engineering_ranker.py](../../memory/engineering_ranker.py), [contextual_reranker.py](../../memory/contextual_reranker.py), [retrieval_confidence.py](../../memory/retrieval_confidence.py) |
 | Compare edit locations and verify call sites | [edit_context.py](../../memory/edit_context.py) |
-| Rank explicit memory results and assemble startup context | [session_context.py](../../memory/session_context.py), [dialogue.py](../../memory/dialogue.py) |
+| Rank explicit memory results, brief synthesis, and startup context | [session_context.py](../../memory/session_context.py), [dialogue.py](../../memory/dialogue.py), [engineering_brief.py](../../memory/engineering_brief.py), [message_context.py](../../memory/message_context.py) |
+| Necessity routing, budget optimization, and adaptive delivery | [context_manager.py](../../memory/context_manager.py), [context_optimizer.py](../../memory/context_optimizer.py), [context_engine.py](../../memory/context_engine.py) |
 | Validate and read project query variants | [search_fallback.py](../../memory/search_fallback.py) |
 | Build and query local vectors | [semantic.py](../../memory/semantic.py) |
 | Keep project data, lifecycle, and evidence in scope | [store.py](../../memory/store.py), [episodic.py](../../memory/episodic.py), [task_library.py](../../memory/task_library.py), [evidence.py](../../memory/evidence.py) |
 
 Exact and literal searches preserve their scope and skip model inference.
-Mode overrides apply to explicit search. Explicit hybrid mode can combine
-keyword and vector ranks, and semantic mode can fall back to keywords when
-vectors are unavailable. Task-bound context uses its own entry point.
-Evidence references can be opened separately, and findings linked to changed
-or missing files carry a freshness warning.
+Evidence support is calibrated separately from candidate relevance (`SUPPORTED`,
+`PARTIALLY_SUPPORTED`, `RELATED_CANDIDATE`, `CONFLICTING_EVIDENCE`, `AMBIGUOUS`,
+`INSUFFICIENT_EVIDENCE`) so unrelated or unverified matches are not marked as
+established support. Automatic session context uses necessity routing and
+remains opt-in for model-adaptive formatting (`TRACE_CONTEXT_DELIVERY_MODE=adaptive`,
+default `legacy`). Evidence references can be opened separately, and findings
+linked to changed or missing files carry a freshness warning.
 
 See the [configuration guide](../local-code-search.md), the [host integration
-guide](../universal-agents.md), and the [local evaluation](../../research/search-routing.md).
+guide](../universal-agents.md), and the [Phase 13 benchmarks](../benchmarks/README.md).

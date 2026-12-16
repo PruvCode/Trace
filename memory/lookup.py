@@ -6,8 +6,12 @@ from pathlib import PurePosixPath
 import re
 import sqlite3
 
+from threading import local as _thread_local
+
 from memory.entity_graph import exact_nodes
-from memory import entity_history, episodic, redact, search_routing, source_files, store
+from memory import context_optimizer, entity_history, episodic, file_index, query_intelligence, redact, retrieval_candidates, retrieval_confidence, search_routing, source_files, store
+
+_LAST = _thread_local()
 
 MAX_TARGETS = 4
 MAX_CHARS = 4200
@@ -91,7 +95,8 @@ def source_excerpt(project, node, source_hash, *, limit, sources=None):
     lines = sources[path]
     if lines is None:
         return None, False
-    start, end = node["line"], node["end_line"]
+    start = node["line"] or 1
+    end = node["end_line"] or min(len(lines), 60)
     code = redact.redact_text("\n".join(lines[start - 1 : min(end, start + 59)]))
     return code[:limit], len(code) > limit or end >= start + 60
 
@@ -199,7 +204,13 @@ def rebuild_terms(conn, project):
         if conn.execute("PRAGMA data_version").fetchone()[0] != version:
             raise ValueError("Project memory changed during code indexing. Retry lookup indexing.")
         publish_terms(conn, documents)
-    return {"code": len(documents), "limit": MAX_DOCUMENTS}
+    stats = {"code": len(documents), "limit": MAX_DOCUMENTS}
+    try:
+        stats.update(file_index.publish(conn, project))
+        stats["file_coverage"] = file_index.coverage(conn)
+    except Exception:
+        stats["file_coverage"] = {"complete": False}
+    return stats
 
 
 def _anchors(text):
@@ -340,27 +351,31 @@ def _supported(conn, text, scope, file, strong=False):
     return True
 
 
-def body_nodes(conn, query, scope, file=None):
+def body_nodes(conn, query, scope, file=None, *, limit=12, priority_terms=()):
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='code_lookup_fts'").fetchone():
         return []
+    prioritized = [w.casefold() for term in priority_terms for w in _WORD.findall(str(term))
+                   if len(w) > 2 and w.casefold() not in store._QUERY_STOP | _CODE_STOP]
     terms = dict.fromkeys(
-        word.casefold()
-        for word in _WORD.findall(query)
-        if len(word) > 2 and word.casefold() not in store._QUERY_STOP | _CODE_STOP
+        prioritized + [
+            word.casefold()
+            for word in _WORD.findall(query)
+            if len(word) > 2 and word.casefold() not in store._QUERY_STOP | _CODE_STOP
+        ]
     )
     words = list(terms)
-    if len(words) > 16 and detailed(query):
+    if len(words) > 16 and detailed(query) and not prioritized:
         # Reserve lexical capacity for constraints after a long introduction.
         words = words[:12] + words[-4:]
-    match = " OR ".join(store.fts_query(word) for word in words[:16])
+    match = " OR ".join(store.fts_query(word) for word in words[:24])
     if not match:
         return []
     return conn.execute(
         "SELECT n.*, d.stamp AS stamp FROM code_lookup_fts JOIN code_lookup_documents d ON d.id=code_lookup_fts.rowid "
         "JOIN graph_nodes n ON n.id=d.node JOIN structural_fragments f ON f.file=n.path AND f.source_hash=d.stamp "
         f"WHERE code_lookup_fts MATCH ? AND {discovery_filter(query, scope)} AND (? IS NULL OR n.path=?) "
-        "ORDER BY bm25(code_lookup_fts,5,1),n.path,n.line,n.id LIMIT 12",
-        (match, file, file),
+        "ORDER BY bm25(code_lookup_fts,5,1),n.path,n.line,n.id LIMIT ?",
+        (match, file, file, max(1, min(int(limit), 200))),
     ).fetchall()
 
 
@@ -438,6 +453,12 @@ def _related_locations(conn, project, nodes, terms, scope, sources):
 def _card(conn, project, node, code_chars, retired, sources):
     card = _location(node)
     source_hash = conn.execute("SELECT source_hash FROM structural_fragments WHERE file=?", (node["path"],)).fetchone()
+    if source_hash is None and node["line"] is None:
+        # Files without structural fragments (config/docs): self-consistent
+        # freshness from the bytes read for this excerpt.
+        data = source_files.read_source(project, node["path"])
+        if data is not None:
+            source_hash = (hashlib.sha256(data).hexdigest(),)
     excerpt, clipped = (
         source_excerpt(project, node, source_hash[0], limit=code_chars, sources=sources)
         if (source_hash)
@@ -466,7 +487,145 @@ def _card(conn, project, node, code_chars, retired, sources):
     return card
 
 
-def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode):
+def _assess_candidates(candidates, anchors=()):
+    anchor_set = set(anchors or ())
+
+    def _anchor_tests_relation(c) -> bool:
+        feats = getattr(c, "features", None) or {}
+        try:
+            return float(feats.get("graph_from_anchor") or 0) >= 1.0 and float(feats.get("tests_relation") or 0) > 0
+        except (TypeError, ValueError):
+            return False
+
+    return [
+        {
+            "channels": set(c.channel_ranks),
+            "score": c.score,
+            "semantic_max": c.semantic_max,
+            "named_anchor": c.path in anchor_set,
+            "anchor_tests_relation": _anchor_tests_relation(c),
+            "from_anchor_seed": bool(getattr(c, "from_anchor_seed", False)),
+            "role": getattr(c, "role", ""),
+            "generic_exact_only": bool(getattr(c, "generic_exact_only", False)),
+            "verified_exact_symbols": list(getattr(c, "verified_exact_symbols", ()) or ()),
+        }
+        for c in candidates
+    ]
+
+
+def _build_witness(candidates, eng) -> dict:
+    spec_q = query_intelligence.specific_symbols(eng)
+    spec_low = {s.lower() for s in spec_q}
+    matched_spec = []
+    for c in candidates:
+        for sym in getattr(c, "verified_exact_symbols", ()) or ():
+            if sym.lower() in spec_low and sym not in matched_spec:
+                matched_spec.append(sym)
+    anchors = set(getattr(eng, "anchor_paths", ()) or ()) if eng is not None else set()
+    resolved_anchors = tuple(c.path for c in candidates if c.path in anchors)
+    resolved_stacks = tuple(c.path for c in candidates if "stack" in (c.channel_ranks or {}))
+    return {
+        "specific_query_symbols": spec_q,
+        "matched_specific_symbols": tuple(matched_spec),
+        "resolved_anchor_paths": resolved_anchors,
+        "resolved_stack_paths": resolved_stacks,
+    }
+
+
+def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode, project=None, *, eng=None):
+    """Rank already-scoped code candidates using the selected retrieval path.
+
+    Complex engineering queries (stack traces, multi-file tasks, test
+    discovery, long prose) go through unified hierarchical candidate
+    generation and evidence fusion. Short/exact/natural-language function
+    queries keep the established legacy routing untouched (fast path).
+    """
+    _LAST.confidence = None
+    _LAST.candidates = None
+    _LAST.activation_pathway = None
+    if mode != "exact" and not query.literal:
+        if eng is None or query.file != eng.explicit_scope:
+            try:
+                raw_source = eng.raw_text if eng is not None else query.text
+                eng = query_intelligence.analyze(raw_source, explicit_file=query.file)
+            except Exception:
+                eng = None
+        if eng is not None and eng.is_complex:
+            try:
+                candidates = retrieval_candidates.gather_ranked(
+                    conn, project, eng, scope, mode=mode, file=query.file,
+                    budgets=retrieval_candidates.RetrievalBudgets(final_files=100))
+            except Exception:
+                candidates = []
+            assessed = _assess_candidates(candidates, eng.anchor_paths)
+            confidence = retrieval_confidence.assess(
+                assessed,
+                obligation=query_intelligence.evidence_obligation(eng),
+                witness=_build_witness(candidates, eng),
+            )
+            _LAST.confidence = confidence
+            _LAST.candidates = candidates
+            if retrieval_confidence.should_abstain(assessed, confidence):
+                return [], "lexical (insufficient evidence)"
+            nodes = []
+            for cand in candidates:
+                node = cand.node
+                if node is None:
+                    continue
+                nodes.append(dict(node) if not isinstance(node, dict) else node)
+            used = "hybrid" if any("semantic" in c.channel_ranks or "semantic_file" in c.channel_ranks
+                                   for c in candidates) else "lexical"
+            return nodes, used
+    rows, used = _discover_legacy(conn, query, scope, mode, eng=eng)
+    if rows or mode == "exact" or query.literal or len(query.text.split()) < 32:
+        return rows, used
+    # Native-parity fallback: long engineering prose (e.g. PR descriptions)
+    # can abstain entirely on the legacy evidence gate while the unified
+    # pool contains calibrated, deliverable evidence. Accept it only with
+    # anchor evidence or multi-group agreement at the top candidate.
+    try:
+        if eng is None or query.file != eng.explicit_scope:
+            # Cause A completion (D-P11-21): preserve the raw-input
+            # EngineeringQuery analysis; never silently reanalyze the
+            # degraded (quote/markup-stripped) parsed text when the caller
+            # already analyzed the original query.
+            raw_source = eng.raw_text if eng is not None else query.text
+            eng = query_intelligence.analyze(raw_source, explicit_file=query.file)
+        candidates = retrieval_candidates.gather_ranked(
+            conn, project, eng, scope, mode=mode, file=query.file,
+            budgets=retrieval_candidates.RetrievalBudgets(final_files=100))
+    except Exception:
+        return rows, used
+    if not candidates:
+        return rows, used
+    assessed = _assess_candidates(candidates, eng.anchor_paths)
+    confidence = retrieval_confidence.assess(
+        assessed,
+        obligation=query_intelligence.evidence_obligation(eng),
+        witness=_build_witness(candidates, eng),
+    )
+    if retrieval_confidence.should_abstain(assessed, confidence):
+        return rows, used
+    top_channels = set(candidates[0].channel_ranks)
+    groups = sum(1 for group in ({"exact", "stack"}, {"lexical_def", "lexical_file"},
+                                 {"semantic", "semantic_file"}, {"graph"})
+                 if top_channels & group)
+    test_intent = eng.intent in ("test_discovery", "mixed")
+    if not (top_channels & {"exact", "stack"} or groups >= 2 or (test_intent and groups >= 1)):
+        return rows, used
+    _LAST.confidence = confidence
+    _LAST.candidates = candidates
+    nodes = []
+    for cand in candidates:
+        if cand.node is None:
+            continue
+        nodes.append(dict(cand.node) if not isinstance(cand.node, dict) else cand.node)
+    used = "hybrid" if any("semantic" in c.channel_ranks or "semantic_file" in c.channel_ranks
+                           for c in candidates) else "lexical"
+    return nodes, used
+
+
+def _discover_legacy(conn, query: search_routing.Query, scope, mode: search_routing.Mode, *, eng=None):
     """Rank already-scoped code candidates using the selected retrieval path."""
     literal = query.literal
     # A long description dilutes keyword overlap. Use dense ranking first,
@@ -478,7 +637,21 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
 
         if _anchors(query.text) and not _supported(conn, query.text, scope, query.file, strong=True):
             return [], "lexical (insufficient evidence)"
-        ranked, fallback = rank_code(conn, query.text, [], scope, file=query.file, vector_only=True)
+        if len(query.text.split()) > 200:
+            # Preserve tail evidence of very long descriptions via segments
+            # while keeping the established semantic-first outcome (>=3 hits).
+            # Standard-length conceptual queries keep the exact legacy
+            # single-query scoring (RepoQA-verified behaviour).
+            from memory.semantic import rank_code_segmented
+
+            if eng is None:
+                eng = query_intelligence.analyze(query.text, explicit_file=query.file)
+            ranked, _scores, fallback = rank_code_segmented(
+                conn, list(eng.semantic_segments) or [query.text], scope, file=query.file)
+            if not ranked:
+                ranked, fallback = rank_code(conn, query.text, [], scope, file=query.file, vector_only=True)
+        else:
+            ranked, fallback = rank_code(conn, query.text, [], scope, file=query.file, vector_only=True)
         if ranked and (mode == "semantic" or len(ranked) >= 3):
             return ranked, "semantic"
         semantic_hits = ranked
@@ -544,9 +717,13 @@ def _file_cards(conn, path):
     ]
 
 
-def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, scope="code", file=None, edit_task=None):
+def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, scope="code", file=None, edit_task=None, token_budget=None, session_id=None, context_epoch="default"):
     """Use exact resolution first, then rank an open-ended code query."""
     from memory import edit_context
+
+    _LAST.confidence = None
+    _LAST.candidates = None
+    _LAST.activation_pathway = None
 
     if edit_task is not None and (not edit_task.strip() or len(edit_task) > search_routing.MAX_CODE_QUERY):
         raise ValueError(f"Provide a nonempty edit task of at most {search_routing.MAX_CODE_QUERY} characters.")
@@ -601,17 +778,58 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
         elif nodes:
             cards.append(_card(conn, project, nodes[0], 1100, retired, sources))
         else:
-            parsed = search_routing.parse(query, scoped_file)
+            eng = query_intelligence.analyze(query, explicit_file=scoped_file)
+            try:
+                parsed = search_routing.parse(query, scoped_file)
+            except ValueError:
+                # Multiple contextual paths are an engineering task, not an
+                # error: keep them as anchors instead of rejecting the query.
+                # An explicit --file argument still constrains the search.
+                multi_task = bool(
+                    eng.stack_frames or eng.intent in query_intelligence.COMPLEX_INTENTS
+                    or eng.word_count >= 32 or eng.is_complex
+                )
+                if scoped_file is not None or not multi_task:
+                    raise
+                if len(eng.mentioned_paths) <= 1 and not (
+                        eng.stack_frames or eng.word_count >= 32 or eng.is_complex):
+                    raise
+                # Absolute paths in traces/reports are untrusted context:
+                # keep only their last two segments, which the stack-trace
+                # resolver can suffix-match safely against the inventory.
+                def _suffix(match):
+                    raw = match[0].strip("\"'`").replace("\\", "/").strip("/")
+                    parts = [p for p in raw.split("/") if p not in ("", ".", "..")]
+                    return " ".join(parts[-2:]) if parts else "file"
+
+                cleaned = search_routing._OUTSIDE.sub(lambda m: " " + _suffix(m) + " ", query)
+                cleaned = " ".join(search_routing._MARKUP.sub(" ", cleaned).replace('"', " ").split())
+                parsed = search_routing.Query(cleaned, None, False)
+            if parsed.file and parsed.text and scoped_file is None and (eng.is_complex or eng.word_count >= 32):
+                # A path mentioned inside a complex task is context/anchor,
+                # not a hard single-file scope. Explicit --file (above) and
+                # short scoped lookups keep the historical behavior.
+                cleaned = " ".join(search_routing._MARKUP.sub(" ", query).replace('"', " ").split())
+                parsed = search_routing.Query(cleaned, None, False)
             scoped_file = parsed.file
             if parsed.literal and len(query) > 512:
-                raise ValueError("Explicit full-text expressions may contain up to 512 characters.")
+                # Long prose that incidentally contains quotes/operators is
+                # not an explicit FTS expression: degrade to a cleaned
+                # non-literal query (preserving any explicit file scope)
+                # instead of failing the whole lookup.
+                cleaned = " ".join(
+                    search_routing._MARKUP.sub(" ", query).replace('"', " ").split())
+                parsed = search_routing.Query(cleaned, parsed.file, False)
             if parsed.file and not parsed.text:
                 cards.extend(_file_cards(conn, parsed.file))
             elif mode == "exact" or re.fullmatch(r"\S+::\S+", query.strip()):
                 cards.append({"status": "not_found", "target": query[:512]})
             else:
-                nodes, used = discover(conn, parsed, scope, mode)
+                nodes, used = discover(conn, parsed, scope, mode, project=project, eng=eng)
                 lines.append(f"Search mode: {used}.")
+                confidence = getattr(_LAST, "confidence", None)
+                if confidence:
+                    lines.append(f"Evidence: {confidence['status'].lower().replace('_', ' ')}.")
                 if nodes:
                     discovery = used != "semantic" and mode != "semantic" and not parsed.literal and not parsed.file
                     terms = search_routing.terms(parsed.text) if discovery else set()
@@ -623,10 +841,28 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
                         if len(defaults) == 1:
                             nodes = defaults + [node for node in nodes if node["id"] != defaults[0]["id"]]
                     cards.append(_card(conn, project, nodes[0], 1100, retired, sources))
-                    related = _related_locations(conn, project, nodes, terms, scope, sources) if terms else []
+                    # Unified reranked delivery: the reranker already spent
+                    # the graph/term budget; do not let legacy related-file
+                    # heuristics displace reranked alternatives from slots.
+                    unified = bool(getattr(_LAST, "candidates", None))
+                    related = [] if unified else (
+                        _related_locations(conn, project, nodes, terms, scope, sources) if terms else [])
                     related_ids = {node["id"] for node in related}
                     alternatives = [node for node in nodes[1:] if node["id"] not in related_ids]
-                    cards.extend(_location(node) for node in (related + alternatives)[:2])
+                    deliver = 3 if eng.is_complex else 2
+                    anchor_set = set(eng.anchor_paths) if unified else set()
+                    if anchor_set:
+                        non_anchors = [n for n in alternatives if n["path"] not in anchor_set]
+                        other_anchors = [n for n in alternatives if n["path"] in anchor_set]
+                        selected_alts = (other_anchors[:1] + non_anchors[:deliver])[:deliver + 1] if non_anchors else alternatives[:deliver]
+                        has_impl_anchor = scope == "all" and any(not file_index.is_test_path(p) for p in anchor_set)
+                        if has_impl_anchor and not any(file_index.is_test_path(n["path"]) for n in [nodes[0], *selected_alts]):
+                            top_test = next((n for n in non_anchors[:10] if file_index.is_test_path(n["path"])), None)
+                            if top_test is not None:
+                                selected_alts = ([*selected_alts[:-1], top_test] if selected_alts else [top_test])
+                        cards.extend(_location(node) for node in selected_alts)
+                    else:
+                        cards.extend(_location(node) for node in (related + alternatives)[:deliver])
                 else:
                     cards.append({"status": "not_found"})
     if edit_task is None and len(cards) == 1 and "code" in cards[0]:
@@ -634,6 +870,44 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
         related = list(edit_context.connections(conn, project, node, scope, scoped_file, sources))
         if related:
             cards[0]["related"] = related
+    # Context optimization on the unified/edit production paths: dedupe
+    # evidence, preserve one card per file first, and trim spans at line
+    # boundaries under the delivered-character (and optional token) budget.
+    # Session-managed delivery additionally applies the necessity route's
+    # token budget and (epoch-scoped) delta suppression via the ledger.
+    from memory import context_manager
+
+    managed = bool(session_id)
+    suppressed = 0
+    if edit_task is not None or getattr(_LAST, "candidates", None) or managed:
+        used_chars = sum(map(len, lines)) + len(lines)
+        budget = MAX_CHARS - used_chars
+        effective_tokens = token_budget
+        if effective_tokens is None and managed:
+            _eng = query_intelligence.analyze(
+                " ".join(p for p in (query or "", edit_task or "") if p), explicit_file=scoped_file)
+            _pathway, _reasons = context_manager.assess_activation(
+                _eng, explicit=True, symbols=symbols, file=scoped_file)
+            _LAST.activation_pathway = _pathway
+            effective_tokens = context_manager.budget_for(_pathway)
+        if effective_tokens is not None:
+            budget = min(budget, max(0, int(effective_tokens) * 4))
+        cards = context_optimizer.optimize_cards(cards, max_chars=max(0, budget))
+    if managed:
+        try:
+            cards, suppressed = context_manager.filter_delta(
+                conn, project, session_id, context_epoch or "default", cards)
+        except Exception:
+            # Delivery-receipt safety (DEL-007): a ledger failure must never
+            # lose evidence — fall back to full delivery for every card.
+            suppressed = 0
+        if suppressed and not cards:
+            note = "No new evidence since last delivery in this session epoch."
+            if sum(map(len, lines)) + len(lines) + len(note) + 1 <= MAX_CHARS:
+                lines.append(note)
+            return "\n".join(lines)
+    truncated = False
+    rendered = []
     for card in cards:
         line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
         remaining = MAX_CHARS - sum(map(len, lines)) - len(lines) - 20
@@ -643,6 +917,72 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
             line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
         if len(line) > remaining:
             lines.append("Results truncated.")
+            truncated = True
             break
         lines.append(line)
+        rendered.append(card)
+    if managed:
+        try:
+            context_manager.record_delivered(conn, project, session_id, context_epoch or "default", rendered)
+        except Exception:
+            # Receipt failure after successful rendering: evidence was
+            # delivered; missing receipts only cause a safe resend later.
+            suppressed = 0
+        if suppressed:
+            note = f"Delta: {suppressed} previously delivered item(s) unchanged in this session epoch; use a new epoch to resend."
+            if sum(map(len, lines)) + len(lines) + len(note) + 1 <= MAX_CHARS:
+                lines.append(note)
+    if truncated and getattr(_LAST, "candidates", None):
+        hint = (f"More ranked evidence exists ({len(_LAST.candidates)} candidate files); "
+                "refine the query or look up a specific symbol/file for the next slice.")
+        if sum(map(len, lines)) + len(lines) + len(hint) + 1 <= MAX_CHARS:
+            lines.append(hint)
     return "\n".join(lines)
+
+
+def ranked_file_candidates(conn, project, query="", *, scope="all", mode="auto",
+                           file=None, edit_task=None, limit=100):
+    """Pre-delivery file ranking for engineering tasks (internal budget).
+
+    Returns (rows, confidence) where rows carry path, representative symbol
+    and lines, fused score, contributing channels, reasons and evidence
+    references. This is the same production core ``lookup`` delivers from;
+    ``limit`` bounds internal reasoning, not the delivered context.
+    """
+    combined = " ".join(part for part in (query or "", edit_task or "") if part and part.strip())
+    if not combined.strip():
+        raise ValueError("Provide a code query or edit task.")
+    eng = query_intelligence.analyze(combined, explicit_file=file)
+    budgets = retrieval_candidates.RetrievalBudgets(final_files=100)
+    candidates = retrieval_candidates.gather_ranked(
+        conn, project, eng, scope, mode=mode, file=file, budgets=budgets)[:max(1, min(int(limit), 200))]
+    assessed = _assess_candidates(candidates, eng.anchor_paths)
+    confidence = retrieval_confidence.assess(
+        assessed,
+        obligation=query_intelligence.evidence_obligation(eng),
+        witness=_build_witness(candidates, eng),
+    )
+    rows = []
+    for cand, meta in zip(candidates, assessed):
+        node = cand.node
+        if node is not None and not isinstance(node, dict):
+            node = dict(node)
+        rows.append({
+            "path": cand.path,
+            "symbol": node.get("name") if node else None,
+            "id": node.get("id") if node else None,
+            "lines": [node.get("line"), node.get("end_line")] if node else [None, None],
+            "score": round(cand.score, 6),
+            "final_score": round(cand.final_score, 6),
+            "rrf_rank": cand.rrf_rank,
+            "role": cand.role,
+            "graph_depth": cand.graph_depth,
+            "graph_relation": cand.graph_relation,
+            "features": dict(cand.features),
+            "semantic_max": round(cand.semantic_max, 4),
+            "channels": sorted(meta["channels"]),
+            "reasons": list(cand.reasons),
+            "evidence_refs": list(cand.evidence_refs),
+            "granularity": cand.granularity,
+        })
+    return rows, confidence
