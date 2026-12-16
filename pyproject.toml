@@ -46,6 +46,25 @@ corpus = [
 requires = ["setuptools>=84.1"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+# Only the fixture seeders imported by benchmark.workspace. No research datasets.
+py-modules = [
+    "scripts.seed_api_repo",
+    "scripts.seed_cache_repo",
+    "scripts.seed_creds_repo",
+    "scripts.seed_data_repo",
+    "scripts.seed_deps_repo",
+    "scripts.seed_history_repo",
+    "scripts.seed_iface_repo",
+    "scripts.seed_net_repo",
+    "scripts.seed_pager_repo",
+    "scripts.seed_profiles_repo",
+    "scripts.seed_queue_repo",
+    "scripts.seed_store_repo",
+    "scripts.seed_swebench_repo",
+    "scripts.seed_toy_repo",
+]
+
 [tool.setuptools.dynamic]
 version = {attr = "trace_memory.__version__"}
 

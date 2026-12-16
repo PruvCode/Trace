@@ -61,7 +61,7 @@ def _wheel():
     with zipfile.ZipFile(source) as wheel:
         names = wheel.namelist()
         expected = {str(f).replace(os.sep, "/") for f in dist.files or ()
-                    if f.parts[0] in {"memory", "trace_memory", "agent", "benchmark", "corpus"}
+                    if f.parts[0] in {"memory", "trace_memory", "agent", "benchmark", "corpus", "scripts"}
                     and f.suffix != ".pyc"}
         if (not expected or len(set(names)) != len(names)
                 or {n for n in names if ".dist-info/" not in n} != expected):

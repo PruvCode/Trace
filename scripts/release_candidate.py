@@ -56,6 +56,8 @@ def inspect(source, out, rev):
     packages = ("trace_memory", "memory", "benchmark", "agent", "corpus")
     expected = {p.relative_to(source).as_posix(): sha(p.read_bytes())
                 for package in packages for p in (source / package).rglob("*.py")}
+    for helper in (source / "scripts").glob("seed_*_repo.py"):
+        expected[helper.relative_to(source).as_posix()] = sha(helper.read_bytes())
     for name in ["main.js", "manifest.json", "styles.css"]:
         rel = "trace_memory/obsidian_graph_plugin/" + name
         expected[rel] = sha((source / rel).read_bytes())

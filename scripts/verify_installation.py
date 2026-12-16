@@ -99,6 +99,11 @@ deps = sum(p.stat().st_size for d in md.distributions() if d.name != DISTRIBUTIO
 print(json.dumps(dict(python=sys.version.split()[0], installed_dependency_bytes=deps, packages=packages)))
 """, cwd=root))
     check(17, "onnxruntime" not in details["packages"] and "openai" not in details["packages"])
+    # INS-029 — benchmark fixtures live outside the wheel, but the runner
+    # and its seeding helpers must import without an editable checkout.
+    check(29, run(python, "-I", "-c",
+                  "from benchmark.runner import _benchmark_version; print(_benchmark_version())",
+                  cwd=root) == meta["Version"])
     results.update(details)
     run("uv", "pip", "check", "--python", python, cwd=root)
     db = work / ".agent-memory/memory.db"
