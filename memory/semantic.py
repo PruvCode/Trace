@@ -479,14 +479,111 @@ def _rank(conn, query, kind, scope="all", *, file=None):
     return [row for _, row in ranked[:64]], "hybrid" if ranked else "lexical (no close semantic matches)"
 
 
-def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=False):
+_TRANSCRIPT_VECTOR_CACHE: dict[tuple[str, str], object] = {}
+_EVENT_VECTOR_CACHE: dict[tuple[str, str], object] = {}
+
+
+def rank_transcripts(
+    conn,
+    query,
+    lexical,
+    *,
+    exclude_session=None,
+    vector_only=False,
+    allow_unindexed=False,
+    lexical_weak=False,
+):
     """Fuse current conversation turns, preserving transcript IDs and lexical fallback."""
     from memory.session_context import _usable_message
 
-    if not _spec("transcript")[1] or not _table_exists(conn):
+    if not _spec("transcript")[1]:
         return lexical
-    rows = [row for row in _conversation_rows(conn, indexed=True, exclude_session=exclude_session)
-            if isinstance(row["vector"], bytes) and len(row["vector"]) == MINILM.dimension * 4]
+    has_table = bool(_table_exists(conn))
+    if not has_table and not allow_unindexed:
+        return lexical
+    rows = []
+    if has_table:
+        rows = [
+            row for row in _conversation_rows(conn, indexed=True, exclude_session=exclude_session)
+            if isinstance(row["vector"], bytes) and len(row["vector"]) == MINILM.dimension * 4
+        ]
+    stale_keys = set()
+    if has_table and allow_unindexed:
+        stale_keys = {
+            r[0] for r in conn.execute(
+                "SELECT key FROM semantic_vectors WHERE kind='transcript' AND model=?",
+                (MINILM.version,),
+            )
+        } - {str(r["id"]) for r in rows}
+    unindexed_msgs = []
+    if allow_unindexed and not rows:
+        # Bounded on-the-fly corpus encoding when transcript vectors were not
+        # pre-built (never mutates the database or includes stale rows).
+        try:
+            model = _model("transcript")
+            np = model.np
+        except Exception:
+            return lexical
+        pending_msgs = []
+        pending_texts = []
+        cached_vecs = {}
+        for row in _conversation_rows(conn, indexed=False, exclude_session=exclude_session):
+            if str(row["id"]) in stale_keys:
+                continue
+            msg = transcript._row_to_message(row)
+            if not _usable_message(conn, msg):
+                continue
+            redacted_body = redact.redact_text(msg.content)
+            digest = hashlib.sha256(redacted_body.encode()).hexdigest()
+            cache_key = (digest, MINILM.version)
+            unindexed_msgs.append((msg, digest, cache_key))
+            if cache_key in _TRANSCRIPT_VECTOR_CACHE:
+                cached_vecs[len(unindexed_msgs) - 1] = _TRANSCRIPT_VECTOR_CACHE[cache_key]
+            else:
+                pending_msgs.append(len(unindexed_msgs) - 1)
+                pending_texts.append(redacted_body[:512])
+            if len(unindexed_msgs) >= 1500:
+                break
+        if not unindexed_msgs:
+            return lexical
+        try:
+            if pending_texts:
+                for s in range(0, len(pending_texts), 64):
+                    encoded = model.encode(pending_texts[s:s + 64])
+                    for offset, vec in enumerate(encoded):
+                        idx = pending_msgs[s + offset]
+                        vec_f32 = np.asarray(vec, dtype="<f4")
+                        cached_vecs[idx] = vec_f32
+                        if len(_TRANSCRIPT_VECTOR_CACHE) >= 8192:
+                            _TRANSCRIPT_VECTOR_CACHE.clear()
+                        _TRANSCRIPT_VECTOR_CACHE[unindexed_msgs[idx][2]] = vec_f32
+            matrix = np.vstack([cached_vecs[i] for i in range(len(unindexed_msgs))])
+            scores = matrix @ model.encode([redact.redact_text(query)[:512]])[0]
+        except Exception:
+            return lexical
+        dense = []
+        required = {t.lower() for t in re.findall(r"\b[A-Z]{4,}\b", query)} if not query.isupper() else set()
+        required -= {"http", "https", "json", "html", "code"}
+        for i in np.argsort(-scores, kind="stable"):
+            if not np.isfinite(scores[i]) or scores[i] < 0.24:
+                break
+            msg = unindexed_msgs[i][0]
+            if not required <= search_routing.terms(msg.content):
+                continue
+            if msg.content.strip().casefold() == query.strip().casefold() and query.rstrip().endswith("?"):
+                continue
+            dense.append(msg)
+            if len(dense) == 64:
+                break
+        if not dense:
+            return lexical
+        if vector_only or not lexical:
+            return [replace(m, search_tier=0) for m in dense]
+        def channel(messages):
+            return [{"id": m.id, "message": m} for m in messages]
+        lw, dw = (0.25, 0.75) if lexical_weak else (0.45, 0.55)
+        ranked = lookup.fuse((channel(lexical), lw), (channel(dense), dw))
+        return [replace(r["message"], search_tier=0) for r in ranked]
     if not rows:
         return lexical
     try:
@@ -516,13 +613,14 @@ def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=
             break
     if not dense:
         return lexical
-    if vector_only:
-        return dense
+    if vector_only or (lexical_weak and not lexical):
+        return [replace(m, search_tier=0) for m in dense]
 
     def channel(messages):
         return [{"id": m.id, "message": m} for m in messages]
 
-    ranked = lookup.fuse((channel(lexical), 0.45), (channel(dense), 0.55))
+    lw, dw = (0.25, 0.75) if lexical_weak else (0.45, 0.55)
+    ranked = lookup.fuse((channel(lexical), lw), (channel(dense), dw))
     return [replace(r["message"], search_tier=0) for r in ranked]
 
 
@@ -641,8 +739,83 @@ def rank_files_segmented(conn, segments, scope, *, file=None, limit=50):
         return []
 
 
-def rank_events(conn, query, event_ids, *, file=None, vector_only=False):
+def _rank_unindexed_events(conn, query, *, file=None):
+    from memory.session_context import _finding_text, _is_captured_tool_activity
+
+    spec, folder = _spec("event")
+    if not folder or len(re.findall(r"\w+", query)) < 2:
+        return [], "lexical (semantic index has no current candidates)"
+    has_table = bool(_table_exists(conn))
+    stale_keys = set()
+    if has_table:
+        stale_keys = {
+            r[0] for r in conn.execute(
+                "SELECT key FROM semantic_vectors WHERE kind='event' AND model=?",
+                (spec.version,),
+            )
+        }
+    sql = _EVENT_ROWS + " AND (? IS NULL OR replace(e.file, char(92), '/')=?) ORDER BY e.id DESC LIMIT 512"
+    rows = conn.execute(sql, (_scope(conn), file, file)).fetchall()
+    candidates = []
+    pending_idx, pending_texts, cached = [], [], {}
+    for row in rows:
+        if str(row["id"]) in stale_keys:
+            continue
+        payload = json.loads(row["payload"])
+        if _is_captured_tool_activity(payload) or not (finding := _finding_text(payload)):
+            continue
+        clean_body = redact.redact_text(finding[:1800])
+        digest = hashlib.sha256(clean_body.encode()).hexdigest()
+        key = (digest, spec.version)
+        candidates.append((row, clean_body, key))
+        if key in _EVENT_VECTOR_CACHE:
+            cached[len(candidates) - 1] = _EVENT_VECTOR_CACHE[key]
+        else:
+            pending_idx.append(len(candidates) - 1)
+            pending_texts.append(spec.query_prefix + clean_body)
+    if not candidates:
+        return [], "lexical (semantic index has no current candidates)"
+    try:
+        model = _model("event")
+        np = model.np
+        if pending_texts:
+            for s in range(0, len(pending_texts), 64):
+                encoded = model.encode(pending_texts[s:s + 64])
+                for offset, vec in enumerate(encoded):
+                    idx = pending_idx[s + offset]
+                    vec_f32 = np.asarray(vec, dtype="<f4")
+                    cached[idx] = vec_f32
+                    if len(_EVENT_VECTOR_CACHE) >= 4096:
+                        _EVENT_VECTOR_CACHE.clear()
+                    _EVENT_VECTOR_CACHE[candidates[idx][2]] = vec_f32
+        matrix = np.vstack([cached[i] for i in range(len(candidates))])
+        clean_q = redact.redact_text(query[:512])
+        scores = matrix @ model.encode([spec.query_prefix + clean_q])[0]
+        if not (scores >= MIN_SIMILARITY["event"]).any():
+            aliases = search_routing.related_terms(clean_q)
+            if aliases:
+                scores = matrix @ model.encode([clean_q + " " + " ".join(aliases)])[0]
+    except Exception:
+        return [], "lexical (local model unavailable)"
+    required = {t.casefold() for t in re.findall(r"\b[A-Z]{4,}\b", query)}
+    required.difference_update({"http", "https", "json", "html", "code"})
+    if query.isupper():
+        required.clear()
+    valid_rows = [c[0] for c in candidates]
+    ranked = sorted(
+        ((float(score), row) for score, row in zip(scores, valid_rows, strict=True)
+         if score >= MIN_SIMILARITY["event"] and (not required or required <= search_routing.terms(row["payload"]))),
+        key=lambda item: (-item[0], str(item[1]["id"])),
+    )
+    return [row for _, row in ranked[:64]], "hybrid" if ranked else "lexical (no close semantic matches)"
+
+
+def rank_events(conn, query, event_ids, *, file=None, vector_only=False, allow_unindexed=False):
     semantic, mode = _rank(conn, query, "event", file=file)
+    if not semantic and allow_unindexed:
+        unindexed, u_mode = _rank_unindexed_events(conn, query, file=file)
+        if unindexed:
+            semantic, mode = unindexed, u_mode
     if semantic and vector_only:
         return [row["id"] for row in semantic], "semantic"
     ranked = lookup.fuse(([{"id": event_id} for event_id in event_ids], 0.35), (semantic, 0.65)) if semantic else []

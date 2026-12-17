@@ -216,6 +216,14 @@ _DIRECT_IMPACT = re.compile(
     r"\b(?:impact|ripple|downstream|upstream|callers|dependents|dependencies|what (?:is |will be )?affected|"
     r"what (?:else )?(?:would |will )?breaks?)\b", re.I)
 _DATA_OPERATION = re.compile(r"^\s*(?:please\s+)?(?:extract|split)\b", re.I)
+_SPEC_DOCSTRING = re.compile(r"^\s*1\.\s*\*\*Purpose\*\*:")
+_UNIFIED_TASK_CUE = re.compile(
+    r"\b(?:fixes?|closes?|resolves?)\s+#\d+\b|```|--[a-z][\w-]{2,}|"
+    r"\b(?:expected|actual)\s+behaviou?r\b|\bsteps to reproduce\b|\bdescribe the bug\b|"
+    r"\bpull request\b|\bfeature request\b|\binstead of\b|\bwould crash\b|"
+    r"\bcurrently\b[\s\S]{0,160}\binstead\b",
+    re.I,
+)
 _CONFIG_TASK = re.compile(
     r"\b(?:find|locate|where|which)\b[^.\n]{0,40}\b(?:config|settings?)\b|"
     r"\b(?:config|settings?) file\b|\.(?:toml|yaml|yml|ini|cfg)\b", re.I)
@@ -332,3 +340,31 @@ def analyze(raw_text: str, *, explicit_file: str | None = None, edit_task: str |
 
 def is_complex(eng: EngineeringQuery) -> bool:
     return eng.is_complex
+
+
+def is_unified_task(eng: EngineeringQuery | None) -> bool:
+    """True when unified multi-channel retrieval should handle this query.
+
+    Extends ``is_complex`` to conceptual engineering tasks that carry concrete
+    localization anchors (repo paths, specific identifiers, config/history
+    intent, issue/PR/CLI markers, or compact multi-line descriptions) while
+    preserving the legacy semantic-first path for short exact lookups and
+    structured single-function specification descriptions.
+    """
+    if eng is None:
+        return False
+    if eng.intent == "exact_symbol":
+        return False
+    if (
+        eng.is_complex
+        or eng.mentioned_paths
+        or (eng.word_count >= 3 and specific_symbols(eng))
+        or eng.intent in ("config", "historical")
+    ):
+        return True
+    raw = (eng.raw_text or "").strip()
+    if not raw or _SPEC_DOCSTRING.match(raw):
+        return False
+    if _UNIFIED_TASK_CUE.search(raw):
+        return True
+    return "\n" in raw and eng.word_count <= 45

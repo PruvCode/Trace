@@ -134,3 +134,161 @@ def optimize_cards(cards: list[dict], *, max_chars: int, reserve_chars: int = 0)
         else:
             used += len(code)
     return ordered
+
+
+def _location_stub(card: dict, *, compact: bool = False) -> dict:
+    stub = {}
+    keys = ("symbol", "file", "lines", "status", "target") if compact else ("symbol", "id", "file", "lines", "status", "target")
+    for k in keys:
+        if k in card:
+            stub[k] = card[k]
+    if not compact and ("code" in card or card.get("code_truncated")):
+        stub["code_truncated"] = True
+    return stub
+
+
+def _serialize_card(card: dict, redact_fn) -> str:
+    payload = redact_fn(card) if redact_fn else card
+    return json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
+
+
+def enforce_serialized_budget(
+    header_lines: list[str],
+    cards: list[dict],
+    *,
+    token_budget: int | None = None,
+    max_chars: int | None = None,
+    redact_fn=None,
+    extra_lines: tuple[str, ...] | list[str] = (),
+) -> tuple[list[str], list[dict], bool]:
+    """Serialize ``cards`` under a strict token_budget (or max_chars fallback).
+
+    Counts header lines, file paths, line references, JSON structure,
+    confidence/constraints lines, and truncation/incomplete-coverage notices
+    directly via ``estimate_tokens`` so serialized output never overflows
+    ``token_budget``.
+    """
+    t_budget = None if token_budget is None else max(1, int(token_budget))
+    c_budget = None if max_chars is None else max(1, int(max_chars))
+
+    def _fits(cand_lines: list[str]) -> bool:
+        joined = "\n".join(cand_lines)
+        if t_budget is not None and estimate_tokens(joined) > t_budget:
+            return False
+        if c_budget is not None and len(joined) > c_budget:
+            return False
+        return True
+
+    lines = list(header_lines)
+    # If the uncompacted header alone exceeds a tight budget, keep essential lines cleanly.
+    while len(lines) > 1 and not _fits(lines):
+        lines.pop()
+    if t_budget is not None and estimate_tokens("\n".join(lines)) > t_budget and lines:
+        while lines[0] and estimate_tokens("\n".join(lines)) > t_budget:
+            lines[0] = lines[0][:-1]
+
+    rendered: list[dict] = []
+    truncated = False
+    incomplete = False
+    for raw_card in cards:
+        card = dict(raw_card)
+        line = _serialize_card(card, redact_fn)
+        if _fits([*lines, line]):
+            lines.append(line)
+            rendered.append(card)
+            continue
+
+        truncated = True
+        if "related" in card:
+            card.pop("related", None)
+            card["related_truncated"] = True
+            line = _serialize_card(card, redact_fn)
+            if _fits([*lines, line]):
+                lines.append(line)
+                rendered.append(card)
+                continue
+
+        if card.get("code"):
+            orig_code = card["code"]
+            # Binary search largest line-aligned prefix that fits.
+            lo, hi = 0, len(orig_code)
+            best_card = None
+            best_line = None
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if mid == 0:
+                    lo = mid + 1
+                    continue
+                snippet = orig_code[:mid]
+                if "\n" in snippet and mid < len(orig_code):
+                    head = snippet.rsplit("\n", 1)[0]
+                    if head:
+                        snippet = head
+                trial = dict(card)
+                trial["code"] = snippet
+                trial["code_truncated"] = True
+                trial_line = _serialize_card(trial, redact_fn)
+                if _fits([*lines, trial_line]):
+                    best_card = trial
+                    best_line = trial_line
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            if best_card is not None and best_line is not None:
+                lines.append(best_line)
+                rendered.append(best_card)
+                continue
+
+        # Fall back to location-only stub rather than dropping identity silently.
+        stub = _location_stub(card)
+        stub_line = _serialize_card(stub, redact_fn)
+        if _fits([*lines, stub_line]):
+            lines.append(stub_line)
+            rendered.append(stub)
+            continue
+
+        # For the very first card under a very tight budget (e.g. 48-64 tokens),
+        # compact secondary header metadata and hash IDs so primary file identity survives.
+        if not rendered:
+            c_stub = _location_stub(card, compact=True)
+            c_line = _serialize_card(c_stub, redact_fn)
+            while len(lines) > 1 and not _fits([*lines, c_line]):
+                lines.pop()
+            if _fits([*lines, c_line]):
+                lines.append(c_line)
+                rendered.append(c_stub)
+                continue
+            compact_hdr = ["TRACE context."]
+            if _fits([*compact_hdr, c_line]):
+                lines = [*compact_hdr, c_line]
+                rendered.append(c_stub)
+                continue
+
+        incomplete = True
+        break
+
+    if incomplete or truncated:
+        notice = (
+            "Incomplete coverage: token budget reached."
+            if incomplete
+            else "Results truncated to fit budget."
+        )
+        if _fits([*lines, notice]):
+            lines.append(notice)
+        elif incomplete:
+            short_notice = "Truncated (budget)."
+            if _fits([*lines, short_notice]):
+                lines.append(short_notice)
+
+    for note in extra_lines:
+        if note and _fits([*lines, note]):
+            lines.append(note)
+
+    # Hard final invariant: never return serialized text over t_budget.
+    if t_budget is not None:
+        while len(lines) > 1 and estimate_tokens("\n".join(lines)) > t_budget:
+            removed = lines.pop()
+            if removed.startswith("{") and rendered:
+                rendered.pop()
+                truncated = True
+    return lines, rendered, truncated

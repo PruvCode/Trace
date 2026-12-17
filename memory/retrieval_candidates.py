@@ -59,6 +59,7 @@ class RetrievalCandidate:
     features: dict = field(default_factory=dict)
     final_score: float = 0.0
     rrf_rank: int = 0
+    extra_nodes: list = field(default_factory=list)
 
     def add(self, channel: str, rank: int, node=None, reason: str = "", ref: str = ""):
         weight = WEIGHTS.get(channel, 1.0) / (60.0 + rank)
@@ -68,18 +69,60 @@ class RetrievalCandidate:
             self.channel_ranks[channel] = rank
         self.channels[channel] = self.channels.get(channel, 0.0) + weight
         if node is not None:
+            nd = dict(node) if not isinstance(node, dict) else node
+            key = (nd.get("id"), nd.get("path"), nd.get("line"), nd.get("end_line"))
+            if not any(
+                (e.get("id"), e.get("path"), e.get("line"), e.get("end_line")) == key
+                for e in self.extra_nodes
+            ):
+                self.extra_nodes.append(nd)
             current = _NODE_PRIORITY.get(channel, 9)
             existing = _NODE_PRIORITY.get(getattr(self, "_node_channel", ""), 9)
             if self.node is None or current < existing or (
                 current == existing and getattr(self.node, "get", lambda k, d=None: None)("line") is None
-                and node.get("line") is not None
+                and nd.get("line") is not None
             ):
-                self.node = node
+                self.node = nd
                 self._node_channel = channel
         if reason and reason not in self.reasons:
             self.reasons.append(reason)
         if ref and ref not in self.evidence_refs:
             self.evidence_refs.append(ref)
+
+    def top_spans(self, max_spans: int = 3) -> list[dict]:
+        """Return up to ``max_spans`` distinct non-overlapping nodes/spans for this file."""
+        out: list[dict] = []
+        pool = []
+        if self.node is not None:
+            pool.append(dict(self.node) if not isinstance(self.node, dict) else self.node)
+        # Prefer nodes with line numbers over line-less file placeholders.
+        pool.extend(sorted(
+            (dict(n) if not isinstance(n, dict) else n for n in self.extra_nodes),
+            key=lambda n: (n.get("line") is None, int(n.get("line") or 0)),
+        ))
+
+        def _overlaps(a: dict, b: dict) -> bool:
+            if a.get("id") and a.get("id") == b.get("id"):
+                return True
+            la, ea = a.get("line"), a.get("end_line") or a.get("line")
+            lb, eb = b.get("line"), b.get("end_line") or b.get("line")
+            if la is None or lb is None:
+                return False
+            sa, ea_i = int(la), max(int(la), int(ea or la))
+            sb, eb_i = int(lb), max(int(lb), int(eb or lb))
+            inter = max(0, min(ea_i, eb_i) - max(sa, sb) + 1)
+            if inter <= 0:
+                return False
+            shorter = min(ea_i - sa + 1, eb_i - sb + 1)
+            return inter / max(1, shorter) >= 0.50
+
+        for node in pool:
+            if any(_overlaps(node, kept) for kept in out):
+                continue
+            out.append(node)
+            if len(out) >= max_spans:
+                break
+        return out
 
     _node_channel: str = ""
 
@@ -250,8 +293,31 @@ def gather(conn, project, eng: query_intelligence.EngineeringQuery, scope: str =
             if not allowed(path):
                 continue
             rep = _representative(conn, path, _node_dict(file_index.representative_node(conn, path, hit.get("symbol"))), hit.get("symbol"))
+            chosen_node = rep
+            if hit["kind"] == "span" and hit.get("line_start"):
+                s_line = int(hit["line_start"])
+                e_line = int(hit.get("line_end") or s_line)
+                r_line = rep.get("line") if isinstance(rep, dict) else None
+                r_end = (rep.get("end_line") or r_line) if isinstance(rep, dict) else None
+                overlaps_rep = (
+                    r_line is not None and not (e_line < int(r_line) or s_line > int(r_end))
+                )
+                if not overlaps_rep:
+                    chosen_node = {
+                        "id": f"span:{path}:{s_line}-{e_line}",
+                        "path": path,
+                        "name": hit.get("symbol") or _PP(path).name,
+                        "kind": "span",
+                        "language": rep.get("language") if isinstance(rep, dict) else None,
+                        "line": s_line,
+                        "end_line": e_line,
+                    }
             cand = slot(path, "file" if hit["kind"] == "file" else "span")
-            cand.add("lexical_file", rank, rep,
+            if rep is not None and chosen_node is not rep:
+                cand.add("lexical_file", rank, rep,
+                         f"{hit['kind']} file context",
+                         f"{path}:{hit['line_start']}-{hit['line_end']}")
+            cand.add("lexical_file", rank, chosen_node,
                      f"{hit['kind']} text matches task terms",
                      f"{path}:{hit['line_start']}-{hit['line_end']}")
 

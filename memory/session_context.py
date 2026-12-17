@@ -213,6 +213,7 @@ def search_context(
     messages = find_messages(parsed.text, natural)
     fallback_events, fallback_messages = [], []
     embed = natural and bool(parsed.text) and mode in ("hybrid", "semantic")
+    lexical_weak = False
     if mode == "auto" and natural and parsed.text:
         # Do not echo a repeated question as evidence. Other user turns can
         # contain facts even if they end with a follow-up question.
@@ -231,11 +232,29 @@ def search_context(
             word.casefold() for word in store_mod._IDENTIFIER.findall(parsed.text)
             if len(store_mod._identifier_parts(word)) > 1
         }
+        q_terms = search_routing.terms(parsed.text)
+        cues = {w.casefold() for w in re.findall(r"\b(?:[a-z]+\d+|\d+[a-z]+|[A-Z]{2,})\b", parsed.text)}
+        all_req = q_terms | cues
+
+        def _row_terms(text):
+            return search_routing.terms(text) | {
+                w.casefold() for w in re.findall(r"\b(?:[a-z]+\d+|\d+[a-z]+|[A-Z]{2,})\b", text or "")
+            }
 
         def credible(tier, text):
-            return tier < threshold or bool(identifiers) and any(
-                word.casefold() in identifiers for word in store_mod._IDENTIFIER.findall(text)
-            )
+            if identifiers and any(
+                word.casefold() in identifiers for word in store_mod._IDENTIFIER.findall(text or "")
+            ):
+                return tier < threshold
+            if tier >= threshold:
+                return False
+            r_terms = _row_terms(text)
+            if cues and not (cues <= r_terms):
+                return False
+            if len(all_req) >= 3:
+                needed = max(2, (len(all_req) * 2 + 2) // 3)
+                return tier == 0 and len(all_req & r_terms) >= needed
+            return not all_req or len(all_req & r_terms) >= len(all_req)
 
         sufficient = any(
             credible(event.search_tier, f"{event.symbol or ''} {_finding_text(event.payload)}") for event in events
@@ -244,6 +263,7 @@ def search_context(
             for msg in messages
         )
         if not sufficient:
+            lexical_weak = True
             # Partial matches are still useful when aliases and local vectors miss.
             fallback_events = events
             fallback_messages = messages
@@ -260,7 +280,8 @@ def search_context(
         from memory.semantic import rank_events, rank_transcripts
 
         ranked, used = rank_events(
-            conn, parsed.text, [event.id for event in events], file=parsed.file, vector_only=mode == "semantic",
+            conn, parsed.text, [event.id for event in events], file=parsed.file,
+            vector_only=mode == "semantic", allow_unindexed=True,
         )
         if ranked:
             # Preserve verbatim matches and retrieve canonical provenance for any new candidates.
@@ -271,13 +292,36 @@ def search_context(
                 if not _is_captured_tool_activity(event.payload)
             ]
             hybrid_ranks = {event_id: rank for rank, event_id in enumerate(ids)}
-            if used == "semantic":
+            if used == "semantic" and mode == "semantic":
                 messages = []
         if not parsed.file:
-            messages = rank_transcripts(conn, parsed.text, messages or fallback_messages,
-                                        vector_only=mode == "semantic")
+            messages = rank_transcripts(
+                conn,
+                parsed.text,
+                messages or fallback_messages,
+                vector_only=mode == "semantic",
+                allow_unindexed=True,
+                lexical_weak=lexical_weak,
+            )
     if not events and not messages:
         events, messages = fallback_events, fallback_messages
+    elif fallback_events and messages and not events:
+        # Transcript fallback can succeed even when no event vector index
+        # exists. Keep verified lexical decisions in the authority check.
+        events = [
+            event for event in fallback_events
+            if event.type == "decision" and event.payload.get("status") == "verified"
+        ]
+    notes = {}
+    if mode == "auto" and natural and not parsed.file and not events and parsed.text:
+        from memory import transcript_evidence
+
+        def lookup(phrase):
+            return [m for m in find_messages(phrase, False) if not question_only(m)]
+
+        messages, notes = transcript_evidence.expand(
+            parsed.text, messages, lookup, ordered=os.getenv("TRACE_ORDERED_HISTORY") == "1",
+        )
     conflicts = relevance.decision_conflicts(
         (e.id, e.file, e.symbol, e.task_id, _finding_text(e.payload)) for e in events if e.type == "decision"
     )
@@ -313,7 +357,7 @@ def search_context(
     candidates.extend(
         (msg.search_tier + (1 if hybrid_ranks else 0)
          + (3 if events and msg.role == "user" and msg.content.rstrip().endswith("?") else 0),
-         False, order, {**msg.as_record(), "kind": "transcript"})
+         False, order, {**msg.as_record(), **notes.get(msg.id, {}), "kind": "transcript"})
         for order, msg in enumerate(messages)
     )
     results = []

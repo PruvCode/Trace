@@ -453,9 +453,9 @@ def _related_locations(conn, project, nodes, terms, scope, sources):
 def _card(conn, project, node, code_chars, retired, sources):
     card = _location(node)
     source_hash = conn.execute("SELECT source_hash FROM structural_fragments WHERE file=?", (node["path"],)).fetchone()
-    if source_hash is None and node["line"] is None:
-        # Files without structural fragments (config/docs): self-consistent
-        # freshness from the bytes read for this excerpt.
+    if source_hash is None:
+        # Files without structural fragments (config/docs/synthesized spans):
+        # self-consistent freshness from the bytes read for this excerpt.
         data = source_files.read_source(project, node["path"])
         if data is not None:
             source_hash = (hashlib.sha256(data).hexdigest(),)
@@ -550,7 +550,7 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
                 eng = query_intelligence.analyze(raw_source, explicit_file=query.file)
             except Exception:
                 eng = None
-        if eng is not None and eng.is_complex:
+        if query_intelligence.is_unified_task(eng):
             try:
                 candidates = retrieval_candidates.gather_ranked(
                     conn, project, eng, scope, mode=mode, file=query.file,
@@ -567,14 +567,26 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
             _LAST.candidates = candidates
             if retrieval_confidence.should_abstain(assessed, confidence):
                 return [], "lexical (insufficient evidence)"
+            anchors = _anchors(query.text)
+            if anchors:
+                matched_syms = {
+                    s.casefold()
+                    for c in candidates
+                    for s in (c.exact_symbols or [])
+                }
+                if not any(a.casefold() in matched_syms for a in anchors) and not _supported(
+                    conn, query.text, scope, query.file, strong=True
+                ):
+                    return [], "lexical (insufficient evidence)"
             nodes = []
             for cand in candidates:
                 node = cand.node
                 if node is None:
                     continue
                 nodes.append(dict(node) if not isinstance(node, dict) else node)
-            used = "hybrid" if any("semantic" in c.channel_ranks or "semantic_file" in c.channel_ranks
-                                   for c in candidates) else "lexical"
+            used = ("semantic" if mode == "semantic" else "hybrid") if any(
+                "semantic" in c.channel_ranks or "semantic_file" in c.channel_ranks for c in candidates
+            ) else "lexical"
             return nodes, used
     rows, used = _discover_legacy(conn, query, scope, mode, eng=eng)
     if rows or mode == "exact" or query.literal or len(query.text.split()) < 32:
@@ -620,8 +632,9 @@ def discover(conn, query: search_routing.Query, scope, mode: search_routing.Mode
         if cand.node is None:
             continue
         nodes.append(dict(cand.node) if not isinstance(cand.node, dict) else cand.node)
-    used = "hybrid" if any("semantic" in c.channel_ranks or "semantic_file" in c.channel_ranks
-                           for c in candidates) else "lexical"
+    used = ("semantic" if mode == "semantic" else "hybrid") if any(
+        "semantic" in c.channel_ranks or "semantic_file" in c.channel_ranks for c in candidates
+    ) else "lexical"
     return nodes, used
 
 
@@ -845,11 +858,17 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
                     # the graph/term budget; do not let legacy related-file
                     # heuristics displace reranked alternatives from slots.
                     unified = bool(getattr(_LAST, "candidates", None))
+                    is_high_budget = token_budget is not None and int(token_budget) >= 1024
                     related = [] if unified else (
                         _related_locations(conn, project, nodes, terms, scope, sources) if terms else [])
                     related_ids = {node["id"] for node in related}
                     alternatives = [node for node in nodes[1:] if node["id"] not in related_ids]
-                    deliver = 3 if eng.is_complex else 2
+                    if token_budget is not None and int(token_budget) >= 2048:
+                        deliver = 8
+                    elif is_high_budget or query_intelligence.is_unified_task(eng):
+                        deliver = 5 if is_high_budget else 3
+                    else:
+                        deliver = 2
                     anchor_set = set(eng.anchor_paths) if unified else set()
                     if anchor_set:
                         non_anchors = [n for n in alternatives if n["path"] not in anchor_set]
@@ -860,9 +879,34 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
                             top_test = next((n for n in non_anchors[:10] if file_index.is_test_path(n["path"])), None)
                             if top_test is not None:
                                 selected_alts = ([*selected_alts[:-1], top_test] if selected_alts else [top_test])
-                        cards.extend(_location(node) for node in selected_alts)
                     else:
-                        cards.extend(_location(node) for node in (related + alternatives)[:deliver])
+                        selected_alts = (related + alternatives)[:deliver]
+                    for idx_alt, alt_node in enumerate(selected_alts):
+                        if is_high_budget and idx_alt < 3:
+                            cards.append(_card(conn, project, alt_node, 900, retired, sources))
+                        else:
+                            cards.append(_location(alt_node))
+                    if unified and getattr(_LAST, "candidates", None):
+                        seen_spans = {
+                            (c.get("file"), tuple(c.get("lines") or ()))
+                            for c in cards if c.get("file")
+                        }
+                        extra_count = 0
+                        for cand in _LAST.candidates[:4]:
+                            for extra_node in cand.top_spans(max_spans=3)[1:]:
+                                skey = (extra_node.get("path"), (extra_node.get("line"), extra_node.get("end_line")))
+                                if skey in seen_spans:
+                                    continue
+                                seen_spans.add(skey)
+                                if is_high_budget or extra_count < 2:
+                                    cards.append(_card(conn, project, extra_node, 700, retired, sources))
+                                else:
+                                    cards.append(_location(extra_node))
+                                extra_count += 1
+                                if extra_count >= (6 if is_high_budget else 4):
+                                    break
+                            if extra_count >= (6 if is_high_budget else 4):
+                                break
                 else:
                     cards.append({"status": "not_found"})
     if edit_task is None and len(cards) == 1 and "code" in cards[0]:
@@ -879,17 +923,18 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
 
     managed = bool(session_id)
     suppressed = 0
-    if edit_task is not None or getattr(_LAST, "candidates", None) or managed:
+    effective_tokens = token_budget
+    if effective_tokens is None and managed:
+        _eng = query_intelligence.analyze(
+            " ".join(p for p in (query or "", edit_task or "") if p), explicit_file=scoped_file)
+        _pathway, _reasons = context_manager.assess_activation(
+            _eng, explicit=True, symbols=symbols, file=scoped_file)
+        _LAST.activation_pathway = _pathway
+        effective_tokens = context_manager.budget_for(_pathway)
+    char_cap = max(MAX_CHARS, int(effective_tokens) * 5) if effective_tokens is not None and int(effective_tokens) >= 1024 else MAX_CHARS
+    if edit_task is not None or getattr(_LAST, "candidates", None) or managed or effective_tokens is not None:
         used_chars = sum(map(len, lines)) + len(lines)
-        budget = MAX_CHARS - used_chars
-        effective_tokens = token_budget
-        if effective_tokens is None and managed:
-            _eng = query_intelligence.analyze(
-                " ".join(p for p in (query or "", edit_task or "") if p), explicit_file=scoped_file)
-            _pathway, _reasons = context_manager.assess_activation(
-                _eng, explicit=True, symbols=symbols, file=scoped_file)
-            _LAST.activation_pathway = _pathway
-            effective_tokens = context_manager.budget_for(_pathway)
+        budget = char_cap - used_chars
         if effective_tokens is not None:
             budget = min(budget, max(0, int(effective_tokens) * 4))
         cards = context_optimizer.optimize_cards(cards, max_chars=max(0, budget))
@@ -903,24 +948,19 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
             suppressed = 0
         if suppressed and not cards:
             note = "No new evidence since last delivery in this session epoch."
-            if sum(map(len, lines)) + len(lines) + len(note) + 1 <= MAX_CHARS:
-                lines.append(note)
-            return "\n".join(lines)
-    truncated = False
-    rendered = []
-    for card in cards:
-        line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
-        remaining = MAX_CHARS - sum(map(len, lines)) - len(lines) - 20
-        if len(line) > remaining and "related" in card:
-            card.pop("related")
-            card["related_truncated"] = True
-            line = json.dumps(redact.redact_value(card), ensure_ascii=True, separators=(",", ":"))
-        if len(line) > remaining:
-            lines.append("Results truncated.")
-            truncated = True
-            break
-        lines.append(line)
-        rendered.append(card)
+            note_lines = [*lines, note] if (
+                (effective_tokens is None and sum(map(len, lines)) + len(lines) + len(note) + 1 <= char_cap)
+                or (effective_tokens is not None and context_optimizer.estimate_tokens("\n".join([*lines, note])) <= int(effective_tokens))
+            ) else lines
+            return "\n".join(note_lines)
+    lines, rendered, truncated = context_optimizer.enforce_serialized_budget(
+        lines,
+        cards,
+        token_budget=effective_tokens,
+        max_chars=(char_cap if effective_tokens is None else None),
+        redact_fn=redact.redact_value,
+    )
+    extra_notes = []
     if managed:
         try:
             context_manager.record_delivered(conn, project, session_id, context_epoch or "default", rendered)
@@ -929,14 +969,20 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
             # delivered; missing receipts only cause a safe resend later.
             suppressed = 0
         if suppressed:
-            note = f"Delta: {suppressed} previously delivered item(s) unchanged in this session epoch; use a new epoch to resend."
-            if sum(map(len, lines)) + len(lines) + len(note) + 1 <= MAX_CHARS:
-                lines.append(note)
+            extra_notes.append(f"Delta: {suppressed} previously delivered item(s) unchanged in this session epoch; use a new epoch to resend.")
     if truncated and getattr(_LAST, "candidates", None):
-        hint = (f"More ranked evidence exists ({len(_LAST.candidates)} candidate files); "
-                "refine the query or look up a specific symbol/file for the next slice.")
-        if sum(map(len, lines)) + len(lines) + len(hint) + 1 <= MAX_CHARS:
-            lines.append(hint)
+        extra_notes.append(
+            f"More ranked evidence exists ({len(_LAST.candidates)} candidate files); "
+            "refine the query or look up a specific symbol/file for the next slice."
+        )
+    for extra in extra_notes:
+        candidate = [*lines, extra]
+        joined = "\n".join(candidate)
+        if effective_tokens is not None:
+            if context_optimizer.estimate_tokens(joined) <= int(effective_tokens):
+                lines = candidate
+        elif len(joined) <= char_cap:
+            lines = candidate
     return "\n".join(lines)
 
 
