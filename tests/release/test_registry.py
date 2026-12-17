@@ -36,3 +36,29 @@ def test_registry_rejects_mismatched_version_and_editable(tmp_path, monkeypatch)
     dist.read_text = lambda _: '{"url":"file:///source","dir_info":{"editable":true}}'
     with pytest.raises(ValueError, match="local wheel"):
         bootstrap._wheel()
+
+
+def test_publication_waits_only_for_missing_package(monkeypatch):
+    from unittest.mock import Mock
+
+    from scripts import verify_registry
+
+    sleep = Mock()
+    monkeypatch.setattr(verify_registry.time, "sleep", sleep)
+    missing = RuntimeError("trace-recall was not found in the package registry")
+    run = Mock(side_effect=[missing, "installed"])
+    cmd = ["uvx", "--from", "trace-recall", "trace", "bootstrap"]
+    assert verify_registry.production_bootstrap(run, cmd) == "installed"
+    assert run.call_count == 2
+    run.assert_called_with(*cmd)
+    sleep.assert_called_once_with(10)
+
+    run = Mock(side_effect=RuntimeError("invalid wheel"))
+    with pytest.raises(RuntimeError, match="invalid wheel"):
+        verify_registry.production_bootstrap(run, cmd)
+    run.assert_called_once_with(*cmd)
+
+    run = Mock(side_effect=missing)
+    with pytest.raises(RuntimeError, match="not found"):
+        verify_registry.production_bootstrap(run, cmd)
+    assert run.call_count == 7
