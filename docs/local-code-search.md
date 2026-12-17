@@ -75,7 +75,7 @@ end-to-end flow.
 Explicit CLI and MCP searches route automatically. A known symbol resolves
 against the code graph. Short keyword searches start with SQLite. Meaningful
 code questions and keyword misses can also use local vectors when the model
-and vector index are available. Startup recall continues to use SQLite.
+and vector index are available. On weak matches, prompt recall can also use opt-in transcript vectors.
 
 ```sh
 trace lookup refresh_token
@@ -176,7 +176,7 @@ loaded model on later misses.
 
 ## Optional semantic search
 
-Install the `semantic` extra from this checkout, then prepare the two files from
+Use a dedicated virtual environment for the CLI and its `semantic` extra. Prepare the two files from
 the [pinned MiniLM revision](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41).
 Place `tokenizer.json` and `onnx/model_quint8_avx2.onnx` together in one local directory.
 Keep the model files inside the configured directory, including when copying
@@ -185,7 +185,7 @@ hashes, and uses ONNX Runtime's CPU provider. The runtime has
 no model downloader or hosted inference path.
 
 ```sh
-python -m pip install '.[semantic]'
+python -m pip install 'trace-recall[semantic]'
 export TRACE_SEMANTIC_MODEL_DIR=/absolute/path/to/model-files
 trace semantic-index .
 trace lookup "where do we stop retrying?"

@@ -1,6 +1,6 @@
-# TRACE preview changelog
+# TRACE changelog
 
-## Unreleased
+## [v0.1.2](https://github.com/PruvCode/Trace/releases/tag/v0.1.2) · Beta
 
 - Transition TRACE to Apache License 2.0 for new releases and contributions.
   Preserve the original MIT license and copyright notice in `LICENSE-MIT`,
@@ -9,7 +9,7 @@
 
 - Use trace-recall as the distribution name. Keep the trace CLI, Python imports
   and host registration keys stable.
-- Add reviewed-wheel bootstrap with persistent per-user runtimes, project previews,
+- Add PyPI and reviewed-wheel bootstrap with persistent per-user runtimes, project previews,
   recovery checks and release validation. The OpenAI SDK is available through
   the optional provider extra for the hosted benchmark client.
 - Refuse newer SQLite schemas and detect missing rollback interpreters.

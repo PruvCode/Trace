@@ -1,36 +1,30 @@
 # TRACE Memory
 
-TRACE keeps decisions, conversations and code references in a local project
-database. Search for a symbol, check what calls it, or recover a past decision
-from another coding session.
-
 [![PyPI](https://img.shields.io/pypi/v/trace-recall.svg)](https://pypi.org/project/trace-recall/)
+[![CI](https://github.com/PruvCode/Trace/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PruvCode/Trace/actions/workflows/ci.yml)
 
-## Install in your project
+Save project decisions, find code and pick up where another coding agent left off.
+TRACE keeps each project's memory in a local SQLite database.
 
-Start in a trusted project with Git, [uv](https://docs.astral.sh/uv/) and a persistent Python 3.11–3.13 with SQLite FTS5. Tested on macOS (Apple Silicon and Intel), Linux (x86-64 and ARM64) and Windows x64.
+## Installation
+
+**You'll need** Git, [uv](https://docs.astral.sh/uv/) and Python 3.11–3.13 with SQLite FTS5.
+[Tested](https://github.com/PruvCode/Trace/actions/runs/50010662735) on macOS (Apple silicon and Intel), Linux (x64 and ARM64) and Windows x64.
+
+### 1. Run in a trusted project
 
 ```sh
 uvx --from trace-recall trace bootstrap
 ```
 
-Bootstrap creates a persistent runtime in your home directory, initializes local memory and configures detected Claude Code, Codex, OpenCode and Antigravity clients. No model download or API key is required. Use `--preview` to inspect changes, `--interactive` for confirmation or `--agent codex` to select one host. Review host permissions and open a fresh session. For other MCP clients use `trace mcp`.
+Bootstrap installs TRACE and configures detected **Codex, Claude Code, OpenCode and Antigravity** clients.
+No API key or model download required.
 
-Use the **printed executable path** in place of `trace` below. Bootstrap leaves PATH unchanged. Keep the base Python installed.
+- Append `--preview` to see changes first or `--agent codex` to select a client.
+- Review permissions in your client and start a fresh session.
+- **Use the printed path for `trace` below.** Bootstrap leaves PATH unchanged.
 
-### Install just the CLI
-
-Pick one method for [trace-recall](https://pypi.org/project/trace-recall/). Use pip inside an isolated Python environment. Avoid environments containing the older distribution named `trace`.
-
-```sh
-pip install trace-recall
-pipx install trace-recall
-uv tool install trace-recall
-```
-
-Then run `trace install --all` inside each trusted project, or `trace init` for local CLI use alone. If your shell cannot find `trace`, check the installer's bin directory or use the absolute path.
-
-## Verify and retrieve a decision
+### 2. Check that memory works
 
 ```sh
 trace doctor
@@ -38,44 +32,67 @@ trace record --type decision --message "Use three retry attempts."
 trace context "retry attempts"
 ```
 
-The last command should return your decision. Try `trace lookup SYMBOL` for
-callers or `trace graph --impact PATH` for dependencies. Other MCP clients
-can use the configuration printed by `trace mcp`.
+The last command should return your decision. In a new chat in the same project, ask “How many retries did we choose?”
 
-## How much context gets sent?
+### 3. Explore your code
 
-TRACE checks evidence against current files and can link stack traces to code
-and tests. The default delivery mode is `legacy`. Opt into
-`TRACE_CONTEXT_DELIVERY_MODE=adaptive` to budget context, keep mandatory
-constraints and avoid repeating verified, unchanged information. Savings vary
-by task, model and caching. See the [benchmarks](docs/benchmarks/README.md).
+```sh
+trace index
+trace lookup refresh_token
+trace graph --impact src/auth.py
+```
 
-OpenCode uses `TRACE_OPENCODE_TOOL_CATALOG=core` by default. Set it to
-`minimal` for one expansion tool or `none` for plugin-only operation before setup.
+Use your own symbol and file path.
 
-## Update or remove
+<details>
+<summary>Other installs, upgrades and removal</summary>
 
-Back up first with `trace backup /private/path/before.db`. Run `uvx --refresh --from trace-recall trace bootstrap` in each enrolled project. For a separate CLI use `pip install --upgrade trace-recall`, `pipx upgrade trace-recall` or `uv tool upgrade trace-recall`, then `trace update --all`. Verify with `trace doctor`.
-Keep the old runtime for [host-specific rollback](docs/release-lifecycle.md#reviewed-wheel-lifecycle).
+Choose one CLI installer. Use pip in a dedicated virtual environment.
 
-`trace uninstall --all` removes managed integrations in this project and
-keeps your memory. Restart hosts to unload tools. Keep runtimes until every
-project using them has been updated or detached.
+| Installer | Command |
+| --- | --- |
+| uv | `uv tool install trace-recall` |
+| pipx | `pipx install trace-recall` |
+| pip | `pip install trace-recall` |
 
-After detaching all projects, remove a separately installed CLI with `pip uninstall trace-recall`, `pipx uninstall trace-recall` or `uv tool uninstall trace-recall`. For a bootstrap runtime, remove only its unused version directory under `~/.trace-memory/runtimes`.
+Run `trace init` for local use or `trace install --all` for agents.
+Run `trace mcp` for other clients.
 
-## Develop from source
+**Upgrade**
 
-See [the source setup](docs/universal-agents.md#from-source) for checkout and development instructions.
+[Back up first](docs/release-lifecycle.md).
+Repeat `uvx --refresh --from trace-recall trace bootstrap` in each project.
+For separate CLI installs, [upgrade with your package manager](docs/release-lifecycle.md#cli-packages).
 
-## Privacy and help
+**Remove**
 
-Keep `.agent-memory/`, `.trace-service/`, local agent settings and backups
-out of Git. The database is unencrypted. Hosts may send recalled text to
-their provider. [Security](SECURITY.md) · [Troubleshooting](docs/install-troubleshooting.md)
+`trace uninstall --all` detaches project integrations and keeps memory.
+[Remove the runtime](docs/release-lifecycle.md#cli-packages) after detaching all projects.
 
-[Host compatibility](docs/universal-agents.md) · [Backup and rollback](docs/release-lifecycle.md) ·
-[Optional local search](docs/local-code-search.md) · [Architecture](docs/architecture/retrieval.md) ·
-[Reference](docs/reference.md) · [Walkthrough](examples/auth-debug) ·
-[Contributing](CONTRIBUTING.md) · [Apache 2.0 license](LICENSE) · [Notices](NOTICE) ·
-[Prior MIT license](LICENSE-MIT)
+</details>
+
+[Setup help](docs/install-troubleshooting.md) · [Agent settings](docs/universal-agents.md) · [Build from source](docs/universal-agents.md#from-source)
+
+## How it works
+
+```mermaid
+flowchart TD
+  A["Agent hooks or CLI"] --> B["Decisions and conversations"]
+  C["Project files"] --> D["Symbols, calls and imports"]
+  B --> E[("Project SQLite database")]
+  D --> E
+  E --> F["Search and check evidence"]
+  G["Optional local models"] -.-> F
+  F --> H["CLI, agent context or MCP tools"]
+```
+
+Search by symbol or keyword first. On weak matches, TRACE can try
+[alternate wording or local embeddings](docs/local-code-search.md).
+Check source references and warnings when linked files change.
+
+**Privacy**
+
+The database is unencrypted. Keep `.agent-memory/`, `.trace-service/`,
+agent settings and backups out of Git. Your agent may send recalled text to its provider.
+
+[Architecture](docs/architecture/README.md) · [Commands](docs/reference.md) · [Benchmarks](docs/benchmarks/README.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE) · [Notices](NOTICE)

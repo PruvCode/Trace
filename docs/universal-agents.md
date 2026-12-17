@@ -1,53 +1,34 @@
 # TRACE for coding agents
 
-With TRACE installed, run this once in a project you want to enable:
-
-```text
-trace install --all
-```
-
-`--all` detects Codex, Claude Code, Antigravity, and OpenCode from their
-executables, common Antigravity application locations, or existing TRACE
-integration entries. Use `--agent codex`, `--agent claude`, `--agent antigravity`,
-or `--agent opencode` to select a host explicitly. Repeat `--agent` to select
-several hosts. Add `--project PATH` to work on a different project.
-
 ## Install the package
 
-The distribution is `trace-recall`. The command stays `trace`. Do not install it
-into a venv containing the old `trace` distribution. Use a separate environment
-so rollback can still run the previous executable.
-
-Verify the local wheel against the SHA-256 from its reviewer. Keep the original
-filename. In a trusted project use the following command with the actual path.
+Run this in a trusted project with Git, uv and Python 3.11–3.13 with SQLite FTS5.
 
 ```sh
-uvx --no-config --no-build --from "/path/to/reviewed.whl" trace bootstrap
+uvx --from trace-recall trace bootstrap
 ```
 
-Only the first process runs in the disposable uv cache. Bootstrap uses
-`uv tool install` under your home directory and prints the persistent
-executable. Use that path with `doctor`. Keep the base Python installed.
-`--preview` avoids project changes. The launcher may still populate its cache.
-`--interactive` asks before installation. Automation can pass `--non-interactive
---json` and inspect the exit code, stage, agent states and executable.
-`--agent` can prepare settings before a host is installed. A pending approval
-or restart always needs attention in the host. If no hosts are found,
-the local memory CLI remains usable. Rerun after installing your client.
+Use the printed executable path for `trace doctor`. Keep the base Python installed.
+Approve integrations in the host and restart it. If no client is detected,
+you can still use the CLI. Rerun bootstrap after installing a client.
 
-For a command in your usual user bin directory, choose one of these alternatives
-in a shell where that directory is on PATH.
+| Option | Use |
+| --- | --- |
+| `--preview` | Inspect changes without writing project settings. uv may populate its cache. |
+| `--interactive` | Ask before installation. |
+| `--agent codex` | Choose a client. Repeat for `claude`, `opencode` or `antigravity`. |
+| `--project PATH` | Select a different project. |
+| `--non-interactive --json` | Read the stage, agent states and executable in automation. |
 
-```sh
-uv tool install "/path/to/reviewed.whl"
-trace install --all
-trace doctor
-```
+Already installed with [pip, pipx or uv tool](../README.md#installation)?
+Run `trace install --all` in each project. Avoid registering a temporary
+`pipx run` or `uvx` executable directly. Bootstrap creates a persistent runtime.
+Keep the older `trace` distribution in a separate environment.
 
-Or use `pipx install "/path/to/reviewed.whl"` followed by the same two TRACE
-commands. Avoid `pipx run` or direct `uvx … trace install` for registrations.
-Use a new persistent environment for upgrades that need easy rollback.
-The legacy [Windows bundle](../packaging/windows/START-HERE.txt) is separate.
+For an offline install, verify the wheel against the
+[release checksums](https://github.com/PruvCode/Trace/releases) and prepare
+[local dependencies](install-troubleshooting.md). Use the real wheel path in
+`uvx --no-config --no-build --from "/path/to/reviewed.whl" trace bootstrap`.
 
 ## Host support
 
@@ -179,19 +160,10 @@ as a build artifact for each platform.
 
 ## Compatibility matrix
 
-The [post-merge CI run] at `1a2ad3d` passed the suite and installed-wheel
-checks with native clients on Ubuntu, macOS, and Windows. Ubuntu and macOS
-each passed 762 tests, and Windows passed 763. Each run reported one
-pre-existing expected failure.
-
-The historical OpenCode checks used native Windows binaries and a scripted
-local provider. The [audit candidate CI] exercised installed wheels with
-pinned local clients on three operating systems. The signed-in Antigravity
-check used a separate Windows desktop session. These checks measure
-integration behavior. Coding effectiveness is measured separately.
-
-[audit candidate CI]: https://github.com/PruvCode/Trace/actions/runs/45384510737
-[post-merge CI run]: https://github.com/PruvCode/Trace/actions/runs/47320582450
+[Release tests](https://github.com/PruvCode/Trace/actions/runs/50010662735)
+cover Python 3.11–3.13 on Linux x64 and ARM64, macOS Intel and Apple silicon,
+and Windows x64. Native CI uses a local test provider. Signed-in app tests
+are listed separately.
 
 | Surface | Verification |
 |---|---|
@@ -203,7 +175,7 @@ integration behavior. Coding effectiveness is measured separately.
 | Other OpenCode versions | Unverified |
 | Other MCP clients | Explicit TRACE tools verified over stdio. Individual clients may require configuration |
 | Windows, Linux and macOS, Python 3.11 | Post-merge CI passed the suite, installed wheel and pinned local-client checks on each OS |
-| Structural indexing | Python, JavaScript, TypeScript, Apps Script and Astro script sections |
+| Structural indexing | Python, JavaScript, TypeScript, Apps Script and Astro script sections. Additional extraction for Go, Rust, Java, C, C++, Markdown and SQL varies by language. |
 
 Use managed mode on the tested OpenCode 2.x versions when the agent needs model-facing evidence tools. On 2.x TRACE records user and assistant text and supports opt-in selected pytest outcomes. Run OpenCode once
 before `trace setup`, so setup can see which version's layout your database uses. OpenCode 1.x installs its
