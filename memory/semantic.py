@@ -107,8 +107,32 @@ class LocalModel:
         self.inputs = {entry.name for entry in self.session.get_inputs()}
 
     def encode(self, texts):
+        return self._encode_tokens(self.tokenizer.encode_batch(texts))
+
+    def encode_code(self, texts):
+        """Share identical CodeRank inputs, including truncation, across documents."""
+        # Keep the original MiniLM batches: its quantization depends on batch peers.
+        unique = {}
+        positions = []
+        for text in texts:
+            tokens = self.tokenizer.encode(text)
+            ids = tuple(tokens.ids)
+            positions.append(ids)
+            unique.setdefault(ids, tokens)
+        ordered = sorted(unique, key=len)
+        vectors = {}
+        for start in range(0, len(ordered), 32):
+            batch = ordered[start:start + 32]
+            # Right padding with ID zero matches the pinned tokenizer settings.
+            tokens = [unique.pop(key) for key in batch]
+            for token in tokens:
+                token.pad(len(batch[-1]))
+            encoded = self._encode_tokens(tokens)
+            vectors.update(zip(batch, encoded, strict=True))
+        return (vectors[key] for key in positions)
+
+    def _encode_tokens(self, tokens):
         np = self.np
-        tokens = self.tokenizer.encode_batch(texts)
         arrays = {
             "input_ids": np.array([token.ids for token in tokens], dtype="int64"),
             "attention_mask": np.array([token.attention_mask for token in tokens], dtype="int64"),
@@ -263,6 +287,11 @@ def rebuild(conn, project, *, transcripts=False):
         model = _model(kind)
         # Similar-length sequences waste less padding. Keep event order stable
         # because dynamic quantization can change the ranking of small batches.
+        if kind == "code" and getattr(model, "spec", None) == CODERANK:
+            vectors = model.encode_code(body for _, body in changed)
+            for (metadata, _), vector in zip(changed, vectors, strict=True):
+                rows.append((*metadata, vector.tobytes()))
+            continue
         if kind == "code":
             changed.sort(key=lambda item: len(item[1]))
         for start in range(0, len(changed), 32):

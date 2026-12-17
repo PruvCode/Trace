@@ -61,8 +61,16 @@ def _enclosing(conn, path, line):
     return row[0] if row else ""
 
 
-def documents(conn, project):
-    """Yield (path, kind, stamp, body, line_start, line_end, symbol)."""
+# Bump when the file/span transformation or redaction format changes.
+_SPAN_VERSION = f"span-v1-{_SPAN_CHARS}"
+
+
+def _signature(header):
+    return f"file-v1-{_FILE_SAMPLE_CHARS}-" + hashlib.sha256(header.encode()).hexdigest()
+
+
+def _documents(conn, project, reusable):
+    """Yield document inputs and version, with no body for reusable rows."""
     graph_paths = [r[0] for r in conn.execute("SELECT path FROM graph_nodes WHERE kind='file' ORDER BY path")]
     span_budget = MAX_SPAN_DOCUMENTS
     # Round-robin span budget: first chunk of every file before any second
@@ -78,21 +86,28 @@ def documents(conn, project):
         labels = [r[0] for r in conn.execute(
             "SELECT DISTINCT label FROM graph_edges WHERE path=? AND label IS NOT NULL LIMIT 40", (path,)
         )]
-        sample = redact.redact_text(text)[:_FILE_SAMPLE_CHARS]
-        body = redact.redact_text(
-            f"{path.replace('_', ' ').replace('/', ' ')}. {' '.join(defs)}. {' '.join(labels)}.\n{sample}"
-        )
-        yield path, "file", stamp, body, 1, min(len(text.splitlines()), _FILE_SAMPLE_CHARS), ""
+        # The source hash is checked against the actual bytes above. Include
+        # graph-derived context too, since a dependency can change its labels.
+        header = f"{path.replace('_', ' ').replace('/', ' ')}. {' '.join(defs)}. {' '.join(labels)}."
+        signature = _signature(header)
         lines = text.splitlines()
+        end = min(len(lines), _FILE_SAMPLE_CHARS)
+        body = None
+        if not reusable or (path, "file", stamp, 1, end, "", signature) not in reusable:
+            sample = redact.redact_text(text)[:_FILE_SAMPLE_CHARS]
+            body = redact.redact_text(f"{header}\n{sample}")
+        yield path, "file", stamp, body, 1, end, "", signature
         chunks = []
         for start in range(0, len(lines), _SPAN_STEP):
-            chunk_text = redact.redact_text("\n".join(lines[start:start + _SPAN_LINES]))[:_SPAN_CHARS]
-            if len(chunk_text.strip()) < 20:
-                continue
             symbol = _enclosing(conn, path, start + 1)
-            chunks.append((path, "span", stamp,
-                           redact.redact_text(f"{path} {symbol}.\n{chunk_text}"),
-                           start + 1, min(start + _SPAN_LINES, len(lines)), symbol))
+            end = min(start + _SPAN_LINES, len(lines))
+            body = None
+            if not reusable or (path, "span", stamp, start + 1, end, symbol, _SPAN_VERSION) not in reusable:
+                chunk_text = redact.redact_text("\n".join(lines[start:end]))[:_SPAN_CHARS]
+                if len(chunk_text.strip()) < 20:
+                    continue
+                body = redact.redact_text(f"{path} {symbol}.\n{chunk_text}")
+            chunks.append((path, "span", stamp, body, start + 1, end, symbol, _SPAN_VERSION))
         span_rounds.append(chunks)
     depth = 0
     while span_budget > 0:
@@ -107,41 +122,68 @@ def documents(conn, project):
         depth += 1
 
 
+def documents(conn, project):
+    """Yield full file and span documents in round-robin order."""
+    for row in _documents(conn, project, None):
+        yield row[:-1]
+
+
 def table_ready(conn) -> bool:
     return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE name='file_lookup_fts'").fetchone())
 
 
 def publish(conn, project) -> dict:
-    docs = list(documents(conn, project))
+    version = conn.execute("PRAGMA data_version").fetchone()[0]
+    ddl = conn.execute("SELECT sql FROM sqlite_master WHERE name='file_lookup_fts'").fetchone()
+    incremental = ddl and "contentless_delete=1" in ddl[0]
+    existing = {}
+    if incremental and any(r[1] == "signature" for r in conn.execute("PRAGMA table_info(file_lookup_documents)")):
+        existing = {tuple(row)[1:]: row[0] for row in conn.execute(
+            "SELECT id,path,kind,stamp,line_start,line_end,symbol,signature FROM file_lookup_documents"
+        )}
+        if len(existing) != conn.execute("SELECT count(*) FROM file_lookup_fts").fetchone()[0]:
+            existing.clear()
+    docs = list(_documents(conn, project, existing))
     option = ", contentless_delete=1" if sqlite3.sqlite_version_info >= (3, 43, 0) else ""
     with conn:
         conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("PRAGMA data_version").fetchone()[0] != version:
+            raise ValueError("Project changed during file indexing. Retry indexing.")
         conn.execute(f"""
             CREATE VIRTUAL TABLE IF NOT EXISTS file_lookup_fts
             USING fts5(name, body, content='', tokenize='porter unicode61'{option})
         """)
-        conn.execute("DROP TABLE IF EXISTS file_lookup_documents")
-        conn.execute("""
-            CREATE TABLE file_lookup_documents(
-                id INTEGER PRIMARY KEY, path TEXT NOT NULL, kind TEXT NOT NULL,
-                stamp TEXT NOT NULL, digest TEXT NOT NULL,
-                line_start INTEGER, line_end INTEGER, symbol TEXT)
-        """)
-        conn.execute("DELETE FROM file_lookup_fts" if "contentless_delete=1" in (
-            conn.execute("SELECT sql FROM sqlite_master WHERE name='file_lookup_fts'").fetchone()[0] or "")
-            else "INSERT INTO file_lookup_fts(file_lookup_fts) VALUES ('delete-all')")
+        if not existing:
+            conn.execute("DROP TABLE IF EXISTS file_lookup_documents")
+            conn.execute("""
+                CREATE TABLE file_lookup_documents(
+                    id INTEGER PRIMARY KEY, path TEXT NOT NULL, kind TEXT NOT NULL,
+                    stamp TEXT NOT NULL, digest TEXT NOT NULL,
+                    line_start INTEGER, line_end INTEGER, symbol TEXT, signature TEXT)
+            """)
+            conn.execute("INSERT INTO file_lookup_fts(file_lookup_fts) VALUES ('delete-all')")
         rows = []
         fts_rows = []
-        for index, (path, kind, stamp, body, start, end, symbol) in enumerate(docs, 1):
-            rows.append((index, path, kind, stamp, hashlib.sha256(body.encode()).hexdigest(), start, end, symbol))
+        index = max(existing.values(), default=0)
+        for path, kind, stamp, body, start, end, symbol, signature in docs:
+            if body is None:
+                existing.pop((path, kind, stamp, start, end, symbol, signature))
+                continue
+            index += 1
+            rows.append((index, path, kind, stamp, hashlib.sha256(body.encode()).hexdigest(),
+                         start, end, symbol, signature))
             name = f"{path} {symbol}".strip()
             fts_rows.append((index, name,
                              " ".join(part for word in re.findall(r"\w+", body)
                                       for part in store._identifier_parts(word))))
-        conn.executemany("INSERT INTO file_lookup_documents VALUES (?,?,?,?,?,?,?,?)", rows)
+        if existing:
+            deleted = [(old_id,) for old_id in existing.values()]
+            conn.executemany("DELETE FROM file_lookup_fts WHERE rowid=?", deleted)
+            conn.executemany("DELETE FROM file_lookup_documents WHERE id=?", deleted)
+        conn.executemany("INSERT INTO file_lookup_documents VALUES (?,?,?,?,?,?,?,?,?)", rows)
         conn.executemany("INSERT INTO file_lookup_fts(rowid,name,body) VALUES (?,?,?)", fts_rows)
-    files = sum(1 for row in rows if row[2] == "file")
-    return {"file_documents": files, "span_documents": len(rows) - files,
+    files = sum(1 for row in docs if row[1] == "file")
+    return {"file_documents": files, "span_documents": len(docs) - files,
             "span_limit": MAX_SPAN_DOCUMENTS}
 
 

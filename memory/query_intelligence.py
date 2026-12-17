@@ -205,14 +205,23 @@ _TEST_TASK = re.compile(
     r"\btests?\s+(?:for|covering|that\s+(?:cover|test|verify))\b|"
     r"\btest coverage\b|\bcorresponding tests?\b|\bregression tests?\s+for\b", re.I)
 _REFACTOR_TASK = re.compile(
-    r"^\s*(?:please\s+)?(?:refactor|rename|extract|move|inline|split|reorganize|deprecate|migrate)\b|"
-    r"\b(?:refactor|rename|extract|inline|split out)\b[^.\n]{0,40}\b(?:function|method|class|code|logic)\b", re.I)
+    r"^\s*(?:please\s+)?(?:refactor|rename|move|inline|reorganize|deprecate|migrate)\b|"
+    r"\b(?:refactor|rename|extract|inline|split)\b[^.\n]{0,40}\b(?:function|method|class|code|logic)\b", re.I)
+# "Extract" and "split" also describe ordinary data transformations.
+# A bare caller or an affected data item does not imply a dependency query.
+_STRUCTURAL_OBJECT = re.compile(
+    r"\b(?:modules?|packages?|functions?|methods?|classes|class|interfaces?|helpers?|components?|"
+    r"services?|call sites?|dependencies|files|symbols?|apis?|tests?|codebase)\b", re.I)
+_DIRECT_IMPACT = re.compile(
+    r"\b(?:impact|ripple|downstream|upstream|callers|dependents|dependencies|what (?:is |will be )?affected|"
+    r"what (?:else )?(?:would |will )?breaks?)\b", re.I)
+_DATA_OPERATION = re.compile(r"^\s*(?:please\s+)?(?:extract|split)\b", re.I)
 _CONFIG_TASK = re.compile(
     r"\b(?:find|locate|where|which)\b[^.\n]{0,40}\b(?:config|settings?)\b|"
     r"\b(?:config|settings?) file\b|\.(?:toml|yaml|yml|ini|cfg)\b", re.I)
 
 
-def classify_intent(text: str, trace: stacktrace.ParsedTrace, symbols) -> str:
+def classify_intent(text: str, trace: stacktrace.ParsedTrace, symbols, paths=()) -> str:
     lowered = text or ""
     signals = []
     # Descriptive prose about a function that *handles* errors is not a
@@ -221,11 +230,13 @@ def classify_intent(text: str, trace: stacktrace.ParsedTrace, symbols) -> str:
         signals.append("failure_localization")
     if _TEST_TASK.search(lowered) or (_TEST_SIGNAL.search(lowered) and trace.has_frames):
         signals.append("test_discovery")
-    if _REFACTOR_TASK.search(lowered):
+    structural = bool(symbols or paths or _STRUCTURAL_OBJECT.search(lowered))
+    if _REFACTOR_TASK.search(lowered) or (structural and _DATA_OPERATION.search(lowered)):
         signals.append("refactoring")
     if _REVIEW_SIGNAL.search(lowered):
         signals.append("review")
-    if _IMPACT_SIGNAL.search(lowered) and _CHANGE_SIGNAL.search(lowered):
+    if (_IMPACT_SIGNAL.search(lowered) and _CHANGE_SIGNAL.search(lowered)
+            and (structural or _DIRECT_IMPACT.search(lowered))):
         signals.append("change_impact")
     if _CONFIG_TASK.search(lowered):
         signals.append("config")
@@ -296,7 +307,7 @@ def analyze(raw_text: str, *, explicit_file: str | None = None, edit_task: str |
     scope = _clean_file(explicit_file) if explicit_file else None
     anchors = tuple(p for p in paths if p != scope)
     symbols = _symbols(combined)
-    intent = classify_intent(combined, trace, symbols)
+    intent = classify_intent(combined, trace, symbols, paths)
     if task and intent == "conceptual":
         intent = "change_impact" if _IMPACT_SIGNAL.search(task) else ("refactoring" if _REFACTOR_SIGNAL.search(task) else "change_impact")
     normalized = " ".join(search_routing._MARKUP.sub(" ", combined).replace('"', " ").split())
