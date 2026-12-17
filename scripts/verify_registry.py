@@ -94,7 +94,8 @@ def verify(root, candidate, mode):
     run(exe, "index")
     assert "cobalt_reader" in run(exe, "lookup", "cobalt_reader")
     report = json.loads(run(*cmd, "--json", "--agent", "codex", "--agent", "claude"))
-    assert Path(report["executable"]) == exe
+    # Windows may report a canonical path for a short TEMP alias.
+    assert Path(report["executable"]).samefile(exe), (report["executable"], exe)
     python = report["runtime"]
     assert json.loads(run(exe, "doctor"))["semantic"]["minilm"] == "assets-missing"
     shutil.rmtree(root / "cache")
