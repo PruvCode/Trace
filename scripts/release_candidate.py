@@ -67,6 +67,16 @@ def inspect(source, out, rev):
         prefix = meta.removesuffix("METADATA")
         metadata = BytesParser().parsebytes(z.read(meta))
         config = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf8"))["project"]
+        require(metadata["Name"] == "trace-recall" and metadata["Author"] and metadata["Maintainer"],
+                "Missing distribution identity")
+        require(metadata["Description-Content-Type"].startswith("text/markdown"), "Expected Markdown")
+        require(set(metadata.get_all("Project-URL")) == {f"{k}, {v}" for k, v in config["urls"].items()},
+                "Project URL mismatch")
+        for name in files:
+            content = z.read(name)
+            require(not any(marker in content for marker in (
+                b"/Users/" + b"pruthvigowda/", b"-----BEGIN " + b"PRIVATE KEY-----",
+                b"-----BEGIN " + b"OPENSSH PRIVATE KEY-----")), f"Private content in {name}")
         license_files = {"LICENSE", "LICENSE-MIT", "NOTICE"}
         require(config["license"] == "Apache-2.0" and set(config["license-files"]) == license_files,
                 "Bad project license configuration")

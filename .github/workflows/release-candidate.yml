@@ -1,6 +1,7 @@
 name: Validate TRACE candidate
 on:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -64,6 +65,8 @@ jobs:
           PY
           python scripts/verify_installation.py candidate/*.whl --old previous/*.whl > performance.json
           python scripts/release_candidate.py candidate --sbom-from performance.json
+          python scripts/verify_registry.py candidate sdist
+          python scripts/verify_registry.py candidate local
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: evidence-${{ matrix.os }}-${{ matrix.python }}
