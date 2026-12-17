@@ -6,3 +6,4 @@ prune benchmark/validation
 prune benchmark/tasks
 global-exclude *.py[cod] *.db *.sqlite* *.onnx *.jsonl .env*
 include constraints.txt
+include LICENSE LICENSE-MIT NOTICE

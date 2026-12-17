@@ -69,4 +69,5 @@ their provider. [Security](SECURITY.md) · [Troubleshooting](docs/install-troubl
 [Host compatibility](docs/universal-agents.md) · [Backup and rollback](docs/release-lifecycle.md) ·
 [Optional local search](docs/local-code-search.md) · [Architecture](docs/architecture/retrieval.md) ·
 [Reference](docs/reference.md) · [Walkthrough](examples/auth-debug) ·
-[Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Apache 2.0 license](LICENSE) · [Notices](NOTICE) ·
+[Prior MIT license](LICENSE-MIT)

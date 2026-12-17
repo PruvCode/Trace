@@ -1,6 +1,7 @@
 {
   "name": "trace-code-graph",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
