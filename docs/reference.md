@@ -2,9 +2,7 @@
 
 Detailed commands for memory, evidence, rules, graph browsing, and benchmarks. For setup, see the [README](../README.md#installation).
 
-Visual guides cover the [system overview](architecture/trace-architecture.html),
-[memory flow](architecture/trace-memory-flow.html), and
-[benchmark flow](architecture/trace-benchmark-flow.html).
+[System overview](architecture/README.md) · [Search flow](architecture/retrieval.md) · [Benchmark methods](benchmarks/README.md)
 
 ## Memory Storage
 
@@ -82,7 +80,7 @@ Approved rules live in `.trace/RULES.md`, in Git, next to the code they govern:
   protection are repository controls. Without them, approval means only
   that a rule was found at the selected Git revision. Check for covered
   executable rules where verification is required, since
-  `nothing to check` also exits zero. TRACE's preview CI runs its own tests
+  `nothing to check` also exits zero. TRACE's CI runs its own tests
   and wheel checks. It has no approved-rule enforcement job.
 - **What the agent sees.** When a request names a rule's function (or a
   file-level rule's file), the session-start hook injects the bare approved
@@ -466,7 +464,7 @@ accordingly.
 
 ## Measurement
 
-See [Phase 13 benchmarks & methodology](benchmarks/README.md) for current deterministic retrieval evaluations, local causal/economic comparisons (`ollama/qwen3:8b`), and hosted comparisons (`opencode/muse-ember-1.1-free`). The latest internal engineering rating is **8.9/10**. See the [local search evaluation](../research/search-routing.md#project-query-fallback-evaluation) for earlier routing accuracy, inference usage, and limits.
+See [Phase 13 benchmarks & methodology](benchmarks/README.md) for current deterministic retrieval evaluations, local causal/economic comparisons (`ollama/qwen3:8b`), and hosted comparisons (`opencode/muse-ember-1.1-free`). See the [local search evaluation](../research/search-routing.md#project-query-fallback-evaluation) for earlier routing accuracy, inference usage, and limits.
 
 TRACE measures token usage so you can evaluate whether memory helps your
 workflow. Per-run accounting (input/output/total tokens, turns, tool

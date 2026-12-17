@@ -1,23 +1,16 @@
 # TRACE install, upgrade, and rollback
 
-TRACE 0.1.x is an experimental research preview. Use a reviewed source
-checkout or a wheel built from that checkout. Keep the virtual environment
-in place while any host uses it. Integration commands store the
-environment's Python path. See the [preview changelog](../CHANGELOG.md).
+## Upgrade and rollback
 
-For the cross-platform installer and multi-agent lifecycle, follow
-[TRACE for coding agents](universal-agents.md). The steps below cover
-legacy OpenCode setup. Review the
-[rule approval model](reference.md#project-rules-approved-engineering-notes)
-before making executable checks a CI requirement.
+[Install TRACE](../README.md#installation) in each project. Keep the previous
+runtime and its Python until you have checked the replacement.
 
-## Reviewed wheel lifecycle
-
-Use the [one-command installer](universal-agents.md#install-the-package) in
-each trusted project. Keep the printed path to each version. To upgrade, close
-your hosts, save a private snapshot with `trace backup /private/path/before.db`
-and run bootstrap with the replacement wheel. Select previously registered
-hosts if you use explicit selection. Check the new executable with `doctor`.
+1. Close agent sessions. Use the current executable to run
+   `trace backup /private/path/before.db` with a new, private destination.
+2. For bootstrap, run `uvx --refresh --from trace-recall trace bootstrap` in
+   each project. Repeat any explicit `--agent` selections.
+   For a separate CLI, upgrade through its package manager and run `trace update --all`.
+3. Run the new executable with `doctor`. Restart the host and verify recall.
 
 For Codex, Claude and Antigravity, run the new executable with
 `rollback --agent HOST` to restore the previous registration. Keep the old
@@ -35,7 +28,19 @@ bootstrap only after checking every project for remaining references. Use
 `uv tool uninstall trace-recall` or `pipx uninstall trace-recall` only for a matching tool
 you installed through that manager.
 
-## Install and verify
+## CLI packages
+
+After upgrading, run `trace update --all` in each project and check `trace doctor`.
+Before removing a CLI, detach every project with `trace uninstall --all`.
+For bootstrap, remove only the unused version folder under `~/.trace-memory/runtimes/`.
+
+| Installer | Upgrade | Remove |
+| --- | --- | --- |
+| uv | `uv tool upgrade trace-recall` | `uv tool uninstall trace-recall` |
+| pipx | `pipx upgrade trace-recall` | `pipx uninstall trace-recall` |
+| pip | `pip install --upgrade trace-recall` | `pip uninstall trace-recall` |
+
+## Legacy OpenCode setup
 
 If you have a reviewed Windows x64 bundle, use the [one-command installer](../packaging/windows/START-HERE.txt).
 It installs into a versioned directory under `%LOCALAPPDATA%\TRACE`. After an
@@ -77,7 +82,7 @@ Run `trace teardown opencode` before uninstalling the Python package. Teardown s
 
 Reset waits for the capture locks and leaves memory in place if capture cannot stop. It disables OpenCode injection and its managed MCP server until setup. It pauses enrolled native hosts until an explicit `trace service start --agent HOST`, even after `trace init`. To test a rollback, create an empty project and initialize it with the version you plan to restore. Place a copy of the pre-upgrade snapshot at `.agent-memory/memory.db` in that disposable project while TRACE and OpenCode are closed. Open the copy with the earlier version and verify its memory. Keep the upgraded database and the backup separate. Copying a live SQLite database file by itself can omit committed WAL data.
 
-For CLI and MCP use, follow the supported versions in the [compatibility matrix](universal-agents.md#compatibility-matrix). For benchmark evidence, see the [Phase 5 comparison protocol](../research/phase5/COMPARISON.md).
+For CLI and MCP use, follow the supported versions in the [compatibility matrix](universal-agents.md#compatibility-matrix). For benchmark evidence, see the [benchmark reports](benchmarks/README.md).
 
 ## Reproduce the native compatibility check
 
