@@ -1,9 +1,10 @@
-"""Install a reviewed local wheel outside uvx, then enroll this project."""
+"""Install a registry release or reviewed local wheel outside uvx, then enroll this project."""
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import platform
 import shutil
 import sqlite3
 import subprocess
@@ -25,7 +26,7 @@ from trace_memory.native import receipt_path
 
 
 def register(sub):
-    p = sub.add_parser("bootstrap", help="install a reviewed wheel permanently and configure this project")
+    p = sub.add_parser("bootstrap", help="install TRACE permanently and configure this project")
     p.add_argument("--project", default=".")
     select = p.add_mutually_exclusive_group()
     select.add_argument("--agent", action="append", choices=hosts.HOSTS, help="repeat for multiple hosts")
@@ -48,9 +49,29 @@ def check_environment(version=sys.version_info):
         db.execute("SELECT json_valid('{}')")
 
 
+def _fingerprint(dist):
+    """Hash the installed payload, excluding installer-generated wrappers and caches."""
+    digest = hashlib.sha256()
+    paths = sorted(f.as_posix() for f in dist.files or () if f.parts[0] in {
+        "memory", "trace_memory", "agent", "benchmark", "corpus", "scripts"
+    } and f.suffix != ".pyc")
+    if "trace_memory/cli.py" not in paths or "memory/store.py" not in paths:
+        raise ValueError("Incomplete TRACE distribution. Reinstall the package and retry.")
+    for path in paths:
+        if ".." in Path(path).parts:
+            raise ValueError("Invalid TRACE package path.")
+        digest.update(path.encode() + b"\0" + hashlib.sha256(dist.locate_file(path).read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def _wheel():
     dist = metadata.distribution(DISTRIBUTION)
-    origin = urlsplit(json.loads(dist.read_text("direct_url.json") or "{}").get("url", ""))
+    direct = dist.read_text("direct_url.json")
+    if direct is None:
+        if dist.version != __version__ or "+" in __version__:
+            raise ValueError("Expected the same public TRACE version as the running CLI.")
+        return None, _fingerprint(dist)
+    origin = urlsplit(json.loads(direct).get("url", ""))
     if origin.scheme != "file" or origin.netloc or not origin.path.endswith(".whl"):
         raise ValueError("Use uvx --from /path/to/reviewed.whl trace bootstrap with a local wheel.")
     source = Path(url2pathname(origin.path))
@@ -74,7 +95,7 @@ def _wheel():
     return source, digest
 
 
-def _runtime(source: Path, digest: str):
+def _runtime(source: Path | None, digest: str):
     base = Path.home().resolve()
     root = base / ".trace-memory" / "runtimes" / f"{digest[:20]}-py{sys.version_info.major}{sys.version_info.minor}"
     cache = os.environ.get("UV_CACHE_DIR")
@@ -92,12 +113,15 @@ def _runtime(source: Path, digest: str):
         env = dict(os.environ, UV_TOOL_DIR=str(root / "tools"), UV_TOOL_BIN_DIR=str(root / "bin"))
         if not (binary.is_file() and python.is_file()):
             with tempfile.TemporaryDirectory(dir=root) as folder:
-                copy = Path(folder) / source.name
-                shutil.copyfile(source, copy)
-                if hashlib.sha256(copy.read_bytes()).hexdigest() != digest:
-                    raise ValueError("The wheel changed during setup.")
+                requirement = f"{DISTRIBUTION}=={__version__}"
+                if source is not None:
+                    copy = Path(folder) / source.name
+                    shutil.copyfile(source, copy)
+                    if hashlib.sha256(copy.read_bytes()).hexdigest() != digest:
+                        raise ValueError("The wheel changed during setup.")
+                    requirement = str(copy)
                 cmd = ["uv", "--no-config", "tool", "install", "--no-build", "--link-mode", "copy",
-                       "--python", sys._base_executable, str(copy)]
+                       "--force", "--python", sys._base_executable, requirement]
                 result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, timeout=180)
                 if result.returncode:
                     raise ValueError("uv tool install failed. Check network access, binary dependencies and disk space. "
@@ -105,12 +129,17 @@ def _runtime(source: Path, digest: str):
         if not binary.resolve().is_relative_to(root):
             raise ValueError("The TRACE executable is outside its persistent runtime.")
         # Verify actual installed bytes before running any registration.
-        with zipfile.ZipFile(source) as wheel:
-            site = root / "tools" / DISTRIBUTION
-            site = site / ("Lib" if os.name == "nt" else f"lib/python{sys.version_info.major}.{sys.version_info.minor}") / "site-packages"
-            for name in wheel.namelist():
-                if not name.endswith(".dist-info/RECORD") and wheel.read(name) != (site / name).read_bytes():
-                    raise ValueError("Persistent runtime differs from the reviewed wheel.")
+        site = root / "tools" / DISTRIBUTION
+        site = site / ("Lib" if os.name == "nt" else f"lib/python{sys.version_info.major}.{sys.version_info.minor}") / "site-packages"
+        if source is None:
+            installed = list(metadata.distributions(name=DISTRIBUTION, path=[str(site)]))
+            if len(installed) != 1 or installed[0].version != __version__ or _fingerprint(installed[0]) != digest:
+                raise ValueError("Persistent package differs from the running release. Check the configured package index.")
+        else:
+            with zipfile.ZipFile(source) as wheel:
+                for name in wheel.namelist():
+                    if not name.endswith(".dist-info/RECORD") and wheel.read(name) != (site / name).read_bytes():
+                        raise ValueError("Persistent runtime differs from the reviewed wheel.")
         probe = subprocess.run([str(binary), "--version"], cwd=root, check=True, capture_output=True, timeout=20)
         if probe.stdout.strip() != f"trace {__version__}".encode():
             raise ValueError("Persistent executable version mismatch.")
@@ -222,7 +251,8 @@ def main():
 
 
 def cli(args):
-    report = {"stage": "environment", "version": __version__}
+    report = {"stage": "environment", "version": __version__, "os": platform.system(),
+              "architecture": platform.machine(), "python": platform.python_version()}
     try:
         check_environment()
         project = projects.resolve_project(args.project)
@@ -252,7 +282,7 @@ def cli(args):
         print(json.dumps(report, indent=2))
     elif "error" in report:
         print(f"TRACE failed during {report['stage']}. {report['error']}", file=sys.stderr)
-        print(report.get("recovery", "Check the reviewed wheel and project permissions, then retry."), file=sys.stderr)
+        print(report.get("recovery", "Check the package source and project permissions, then retry."), file=sys.stderr)
     else:
         print(f"TRACE Memory {__version__} · {report['stage']}")
         for host, state in report["agents"].items():
@@ -261,10 +291,11 @@ def cli(args):
             print(f"Pre-upgrade snapshot  {report['backup']}")
         if "executable" in report:
             import shlex
-            print("Verified local memory and persistent runtime.")
+            print(f"Verified local memory and persistent runtime on {report['os']} {report['architecture']}.")
             exe = report["executable"]
             command = "& '" + exe.replace("'", "''") + "'" if os.name == "nt" else shlex.quote(exe)
             print(f"Verify from this project with {command} doctor")
+            print(f"Other MCP hosts: {command} mcp")
             print("Review host permissions and start a fresh session.")
     return int("error" in report)
 

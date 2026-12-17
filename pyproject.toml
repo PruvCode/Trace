@@ -1,8 +1,20 @@
 [project]
 name = "trace-recall"
 dynamic = ["version"]
+authors = [{name = "Pruthvi Gowda S"}]
+maintainers = [{name = "Pruthvi Gowda S"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
 license-files = ["LICENSE", "LICENSE-MIT", "NOTICE"]
-description = "Persistent local memory for coding agents across sessions, with measurement."
+description = "Local project memory and code search for AI coding agents across sessions."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
