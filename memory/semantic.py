@@ -565,7 +565,7 @@ def rank_transcripts(
         required = {t.lower() for t in re.findall(r"\b[A-Z]{4,}\b", query)} if not query.isupper() else set()
         required -= {"http", "https", "json", "html", "code"}
         for i in np.argsort(-scores, kind="stable"):
-            if not np.isfinite(scores[i]) or scores[i] < 0.24:
+            if not np.isfinite(scores[i]) or scores[i] < 0.32:
                 break
             msg = unindexed_msgs[i][0]
             if not required <= search_routing.terms(msg.content):
@@ -573,7 +573,7 @@ def rank_transcripts(
             if msg.content.strip().casefold() == query.strip().casefold() and query.rstrip().endswith("?"):
                 continue
             dense.append(msg)
-            if len(dense) == 64:
+            if len(dense) == 8:
                 break
         if not dense:
             return lexical
@@ -581,8 +581,7 @@ def rank_transcripts(
             return [replace(m, search_tier=0) for m in dense]
         def channel(messages):
             return [{"id": m.id, "message": m} for m in messages]
-        lw, dw = (0.25, 0.75) if lexical_weak else (0.45, 0.55)
-        ranked = lookup.fuse((channel(lexical), lw), (channel(dense), dw))
+        ranked = lookup.fuse((channel(lexical), 0.45), (channel(dense), 0.55))
         return [replace(r["message"], search_tier=0) for r in ranked]
     if not rows:
         return lexical
@@ -619,8 +618,7 @@ def rank_transcripts(
     def channel(messages):
         return [{"id": m.id, "message": m} for m in messages]
 
-    lw, dw = (0.25, 0.75) if lexical_weak else (0.45, 0.55)
-    ranked = lookup.fuse((channel(lexical), lw), (channel(dense), dw))
+    ranked = lookup.fuse((channel(lexical), 0.45), (channel(dense), 0.55))
     return [replace(r["message"], search_tier=0) for r in ranked]
 
 

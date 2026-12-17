@@ -74,8 +74,10 @@ def _documents(conn, project, reusable):
     graph_paths = [r[0] for r in conn.execute("SELECT path FROM graph_nodes WHERE kind='file' ORDER BY path")]
     span_budget = MAX_SPAN_DOCUMENTS
     # Round-robin span budget: first chunk of every file before any second
-    # chunk, so a path-ordered cap cannot starve later files.
-    span_rounds: list[list[tuple]] = []
+    # chunk, so a path-ordered cap cannot starve later files. Spans are
+    # materialized lazily per active file so large repos do not redact/query
+    # chunks past span_budget.
+    active_files: list[tuple[str, str, list[str], object]] = []
     for path in graph_paths:
         stamp, text = _stamp_and_text(conn, project, path)
         if stamp is None or text is None:
@@ -94,32 +96,34 @@ def _documents(conn, project, reusable):
         end = min(len(lines), _FILE_SAMPLE_CHARS)
         body = None
         if not reusable or (path, "file", stamp, 1, end, "", signature) not in reusable:
-            sample = redact.redact_text(text)[:_FILE_SAMPLE_CHARS]
+            sample = redact.redact_text(text[: _FILE_SAMPLE_CHARS * 4])[:_FILE_SAMPLE_CHARS]
             body = redact.redact_text(f"{header}\n{sample}")
         yield path, "file", stamp, body, 1, end, "", signature
-        chunks = []
-        for start in range(0, len(lines), _SPAN_STEP):
-            symbol = _enclosing(conn, path, start + 1)
-            end = min(start + _SPAN_LINES, len(lines))
-            body = None
-            if not reusable or (path, "span", stamp, start + 1, end, symbol, _SPAN_VERSION) not in reusable:
-                chunk_text = redact.redact_text("\n".join(lines[start:end]))[:_SPAN_CHARS]
-                if len(chunk_text.strip()) < 20:
-                    continue
-                body = redact.redact_text(f"{path} {symbol}.\n{chunk_text}")
-            chunks.append((path, "span", stamp, body, start + 1, end, symbol, _SPAN_VERSION))
-        span_rounds.append(chunks)
-    depth = 0
-    while span_budget > 0:
-        progressed = False
-        for chunks in span_rounds:
-            if depth < len(chunks) and span_budget > 0:
-                yield chunks[depth]
+        if lines:
+            active_files.append((path, stamp, lines, iter(range(0, len(lines), _SPAN_STEP))))
+    while span_budget > 0 and active_files:
+        next_active = []
+        for path, stamp, lines, starts_iter in active_files:
+            if span_budget <= 0:
+                break
+            emitted = False
+            for start in starts_iter:
+                symbol = _enclosing(conn, path, start + 1)
+                end = min(start + _SPAN_LINES, len(lines))
+                body = None
+                if not reusable or (path, "span", stamp, start + 1, end, symbol, _SPAN_VERSION) not in reusable:
+                    chunk_text = redact.redact_text("\n".join(lines[start:end]))[:_SPAN_CHARS]
+                    if len(chunk_text.strip()) < 20:
+                        continue
+                    body = redact.redact_text(f"{path} {symbol}.\n{chunk_text}")
+                yield path, "span", stamp, body, start + 1, end, symbol, _SPAN_VERSION
                 span_budget -= 1
-                progressed = True
-        if not progressed:
-            break
-        depth += 1
+                emitted = True
+                next_active.append((path, stamp, lines, starts_iter))
+                break
+            if not emitted:
+                continue
+        active_files = next_active
 
 
 def documents(conn, project):

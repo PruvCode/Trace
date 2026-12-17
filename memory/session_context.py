@@ -252,7 +252,7 @@ def search_context(
             if cues and not (cues <= r_terms):
                 return False
             if len(all_req) >= 3:
-                needed = max(2, (len(all_req) * 2 + 2) // 3)
+                needed = max(2, (len(all_req) + 1) // 2)
                 return tier == 0 and len(all_req & r_terms) >= needed
             return not all_req or len(all_req & r_terms) >= len(all_req)
 
