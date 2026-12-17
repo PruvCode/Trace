@@ -1,5 +1,12 @@
 # TRACE changelog
 
+## Unreleased (main-branch Stage C & external benchmark validation)
+
+- **Temporal & Evidence Sufficiency (`memory/transcript_evidence.py`, `memory/session_context.py`, `memory/semantic.py`)**: Enforce verified chronology, scope parity, and conflict preservation; add bounded read-only unindexed MiniLM fallback (`allow_unindexed=True`) and multi-term query-coverage gating while preserving `(0.45, 0.55)` lexical/dense fusion weights. Keep `TRACE_ORDERED_HISTORY=1` strictly opt-in experimental.
+- **Conceptual Query Routing & Multi-Span Delivery (`memory/query_intelligence.py`, `memory/retrieval_candidates.py`, `memory/lookup.py`)**: Route conceptual engineering queries (`is_unified_task()`) through unified candidate ranking and deliver up to three non-overlapping spans per file.
+- **Strict Serialized Token Budgets & Bounded Indexing (`memory/context_optimizer.py`, `memory/file_index.py`)**: Enforce `estimate_tokens(output) <= token_budget` in `enforce_serialized_budget()` and switch `file_index._documents()` to lazy round-robin chunk evaluation bounded by `MAX_SPAN_DOCUMENTS`.
+- **External Benchmark Registry & Reports (`docs/benchmarks/`)**: Publish canonical sanitized `BENCHMARK_REGISTRY.json`, `BENCHMARK_RESULTS.csv`, and stage verification reports.
+
 ## [v0.1.2](https://github.com/PruvCode/Trace/releases/tag/v0.1.2) · Beta
 
 - Transition TRACE to Apache License 2.0 for new releases and contributions.

@@ -1,0 +1,53 @@
+{
+  "python_version": "3.12.14",
+  "sqlite_version": "3.53.1",
+  "sqlite_fts5_enabled": true,
+  "git_version": "git version 2.50.1 (Apple Git-155)",
+  "ollama_version": "ollama version is 0.40.22",
+  "ollama_show_qwen3_8b": "architecture        qwen3          ;    parameters          8.2B           ;    context length      40960          ;    quantization        Q4_K_M         ;",
+  "ollama_list": "qwen3:8b    500a1f067a9f    5.2 GB    2 days ago",
+  "ollama_smoke_test": {
+    "content": "Paris",
+    "has_thinking": false,
+    "prompt_eval_count": 28,
+    "eval_count": 2,
+    "model": "qwen3:8b"
+  },
+  "inference_config_note": "Deterministic retrieval-only benchmarks (LongMemEval-S retrieval, ARB, RepoQA, ContextBench retrieval) use NO generative LLM; local Qwen3:8b via Ollama is used ONLY for MemoryAgentBench / generated-answer QA.",
+  "packages": {
+    "trace-recall": "0.1.2",
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3",
+    "transformers": "5.27.1",
+    "torch": "2.15.0",
+    "tree-sitter": "0.27.0",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-rust": "0.24.2",
+    "tree-sitter-java": "0.23.5",
+    "tree-sitter-c": "0.24.2",
+    "tree-sitter-cpp": "0.23.4",
+    "tree-sitter-html": "0.23.2",
+    "tree-sitter-markdown": "0.5.4",
+    "tree-sitter-sql": "0.3.13",
+    "pyyaml": "6.0.4",
+    "mcp": "2.3.0",
+    "pytest": "9.2.0",
+    "ruff": "0.17.7",
+    "pyarrow": "26.0.1"
+  },
+  "ollama_qwen3_8b_parameters": {
+    "model": "qwen3:8b",
+    "id": "500a1f067a9f",
+    "quantization": "Q4_K_M",
+    "num_ctx": 16384,
+    "temperature": 0.0,
+    "seed": 42,
+    "think": false,
+    "num_predict": 64,
+    "parallel_inference": 1
+  }
+}

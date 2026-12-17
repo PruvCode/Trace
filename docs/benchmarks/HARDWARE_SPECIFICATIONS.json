@@ -1,0 +1,23 @@
+{
+  "model_name": "MacBook Air",
+  "model_identifier": "Mac17,3",
+  "chip": "Apple M5",
+  "architecture": "arm64",
+  "cpu_cores_total": 10,
+  "cpu_cores_performance": 4,
+  "cpu_cores_efficiency": 6,
+  "gpu_cores": 8,
+  "gpu_metal": "Metal 4",
+  "unified_memory_bytes": 17179869184,
+  "unified_memory_gb": 16.0,
+  "os_name": "macOS",
+  "os_version": "26.6",
+  "os_build": "25G72",
+  "kernel_release": "25.6.0",
+  "swap_usage": "total = 3072.00M  used = 1823.69M  free = 1248.31M  (encrypted)",
+  "disk_root": "/dev/disk3s1s1   460Gi    12Gi   310Gi     4%    459k  3.3G    0%   /",
+  "power_state": "Now drawing from 'Battery Power' |  -InternalBattery-0\t34%; discharging; 0:58 remaining present: true",
+  "memory_free_pct": "System-wide memory free percentage: 60%",
+  "storage_nvme": "Capacity: 500.28 GB (5,00,27,77,92,768 bytes); TRIM Support: Yes; Model: APPLE SSD AP0512Z; Capacity: 576.7 MB (57,67,16,800 bytes)",
+  "thermal_warning_level": "Note: No thermal warning level has been recorded | Note: No performance warning level has been recorded | Note: No CPU power status has been recorded"
+}

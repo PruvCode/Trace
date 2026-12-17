@@ -1,0 +1,556 @@
+{
+  "generated_at_utc": "2026-12-17T17:56:18.790357+00:00",
+  "project": {
+    "name": "TRACE Memory",
+    "pypi_package": "trace-recall",
+    "pypi_version": "0.1.2",
+    "executable": "trace",
+    "license": "Apache-2.0 (with historical MIT notices preserved)",
+    "evaluated_main_sha": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+    "release_tag": "v0.1.2",
+    "install_command": "uvx --from trace-recall trace bootstrap",
+    "repository_url": "https://github.com/PruvCode/Trace"
+  },
+  "hardware": {
+    "model_name": "MacBook Air",
+    "model_identifier": "Mac17,3",
+    "chip": "Apple M5",
+    "architecture": "arm64",
+    "cpu_cores_total": 10,
+    "cpu_cores_performance": 4,
+    "cpu_cores_efficiency": 6,
+    "gpu_cores": 8,
+    "gpu_metal": "Metal 4",
+    "unified_memory_bytes": 17179869184,
+    "unified_memory_gb": 16.0,
+    "os_name": "macOS",
+    "os_version": "26.6",
+    "os_build": "25G72",
+    "kernel_release": "25.6.0",
+    "swap_usage": "total = 3072.00M  used = 1823.69M  free = 1248.31M  (encrypted)",
+    "disk_root": "/dev/disk3s1s1   460Gi    12Gi   310Gi     4%    459k  3.3G    0%   /",
+    "power_state": "Now drawing from 'Battery Power' |  -InternalBattery-0\t34%; discharging; 0:58 remaining present: true",
+    "memory_free_pct": "System-wide memory free percentage: 60%",
+    "storage_nvme": "Capacity: 500.28 GB (5,00,27,77,92,768 bytes); TRIM Support: Yes; Model: APPLE SSD AP0512Z; Capacity: 576.7 MB (57,67,16,800 bytes)",
+    "thermal_warning_level": "Note: No thermal warning level has been recorded | Note: No performance warning level has been recorded | Note: No CPU power status has been recorded"
+  },
+  "software": {
+    "python": "3.12.14",
+    "sqlite": "3.53.1 (FTS5=True)",
+    "git": "git version 2.50.1 (Apple Git-155)",
+    "trace_recall": "0.1.2",
+    "ollama": "ollama version is 0.40.22",
+    "local_llm_for_qa": "qwen3:8b (Q4_K_M, id=500a1f067a9f, think=false, temp=0.0, ctx=16384)",
+    "retrieval_embeddings": "all-MiniLM-L6-v2 INT8 ONNX (sha256=b941bf...)"
+  },
+  "entries": [
+    {
+      "id": "arb_427_current",
+      "suite": "Agent Retrieval Bench (427 Samples)",
+      "category": "repository_intelligence",
+      "external": true,
+      "classification": "CURRENT MAIN VERIFIED",
+      "official_source": "https://github.com/eyuansu62/agent-retrieval-bench",
+      "trace_version": "trace-recall 0.1.2 (remediated)",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "dataset_id": "eyuansu62/agent-retrieval-bench (v2 release)",
+      "dataset_revision": "427-sample v2 snapshot release",
+      "samples_label": "427 tasks (345 positive across 4 tracks + 50 organic no-gold + 32 wrong-repo counterfactual)",
+      "task_definition": "Locate relevant code/test/ripple/trace files across real repositories while abstaining on ungrounded queries.",
+      "evaluation_method": "Self-conducted frozen snapshot retrieval evaluation via TRACE native candidate ranker and evidence confidence gate.",
+      "metric_definition": "Native delivered gold-hit (345 positives), ranked Recall@k, MRR, and false confident support on 32 wrong-repo counterfactuals.",
+      "primary_result_label": "120/345 (34.8%)",
+      "primary_numeric": 34.78,
+      "primary_unit": "% native gold-hit",
+      "ci_95": "[22.9%, 42.9%] (repo-clustered bootstrap)",
+      "token_consumption": "891.5 mean delivered MiniLM reference tokens per positive query",
+      "latency_summary": "1108.5 ms mean query latency",
+      "limitations": "Wrong-repo counterfactuals had 0/32 SUPPORTED and 0/32 PARTIALLY_SUPPORTED (16/32 complete native abstention); zero false support is not equivalent to 100% empty abstention.",
+      "baselines": [
+        {
+          "system": "TRACE (Current Remediated)",
+          "metric": "Native Gold-Hit (345)",
+          "value": "120/345",
+          "notes": "R@20=0.5575, MRR=0.2763"
+        },
+        {
+          "system": "TRACE (07e729f / 38531da Historical)",
+          "metric": "Native Gold-Hit (345)",
+          "value": "119/345",
+          "notes": "R@20=0.5590, MRR=0.2723"
+        },
+        {
+          "system": "Wrong-Repo Counterfactuals (32)",
+          "metric": "SUPPORTED / PARTIAL / Abstain",
+          "value": "0/32 \u00b7 0/32 \u00b7 16/32",
+          "notes": "Zero confident false support"
+        }
+      ],
+      "artifact_link": "/data/BENCHMARK_REGISTRY.json"
+    },
+    {
+      "id": "repoqa_py_go_current",
+      "suite": "RepoQA (Retrieval Adaptation: Python & Go)",
+      "category": "repository_intelligence",
+      "external": true,
+      "classification": "CURRENT MAIN VERIFIED",
+      "official_source": "https://github.com/evalplus/repoqa",
+      "trace_version": "trace-recall 0.1.2 (remediated)",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "dataset_id": "evalplus/repoqa",
+      "dataset_revision": "repoqa-2024-06-23.json.gz (Python 100 + Go 100)",
+      "samples_label": "200 needle queries (100 Python + 100 Go across 20 repositories)",
+      "task_definition": "Retrieve the described target function or method definition inside a repository from a structured functional description.",
+      "evaluation_method": "Self-conducted retrieval Hit@k adaptation without generative LLM synthesis.",
+      "metric_definition": "Function-level Hit@1, Hit@3, Hit@5, File-level@3, and MRR (explicitly NOT official generated-function Pass@1 grading).",
+      "primary_result_label": "Py 69/100 \u00b7 Go 64/100 (Hit@3)",
+      "primary_numeric": 69.0,
+      "primary_unit": "% Python Hit@3",
+      "ci_95": "Py [53.0%, 84.0%] \u00b7 Go [54.0%, 74.0%] (repo-clustered)",
+      "token_consumption": "Bounded discovery cards; lookup_512 strictly <= 512 ref tokens",
+      "latency_summary": "Python 24.2 ms \u00b7 Go 31.5 ms mean discover latency",
+      "limitations": "Measures retrieval Hit@k rather than official LLM code completion; baseline BM25/Dense scripts only extracted Python AST candidates cleanly (Go baseline extractor returned 0).",
+      "baselines": [
+        {
+          "system": "TRACE Auto (Python 100)",
+          "metric": "Hit@1 / Hit@3 / Hit@5 / MRR",
+          "value": "52/100 \u00b7 69/100 \u00b7 73/100 \u00b7 0.6153",
+          "notes": "File@3=81/100"
+        },
+        {
+          "system": "BM25 (Python 100)",
+          "metric": "Hit@3 / File@3",
+          "value": "39/100 \u00b7 55/100",
+          "notes": "Matched lexical baseline"
+        },
+        {
+          "system": "MiniLM Dense (Python 100)",
+          "metric": "Hit@3 / File@3",
+          "value": "67/100 \u00b7 87/100",
+          "notes": "Matched semantic baseline"
+        },
+        {
+          "system": "TRACE Auto (Go 100)",
+          "metric": "Hit@1 / Hit@3 / Hit@5 / MRR",
+          "value": "52/100 \u00b7 64/100 \u00b7 67/100 \u00b7 0.5850",
+          "notes": "Baseline 07e729f was 65/100 (-1 task diff)"
+        }
+      ],
+      "artifact_link": "/data/BENCHMARK_REGISTRY.json"
+    },
+    {
+      "id": "contextbench_current",
+      "suite": "ContextBench Stage A (Retrieval Adaptation, Partial 26/100)",
+      "category": "archive",
+      "external": true,
+      "classification": "INCOMPLETE",
+      "official_source": "https://github.com/EuniAI/ContextBench",
+      "trace_version": "trace-recall 0.1.2 (remediated)",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "dataset_id": "ContextBench-Verified",
+      "dataset_revision": "c2855792b006af41c67202d33883fb9d46362853 (Stage A 100 manifest)",
+      "samples_label": "26/100 Stage A tasks completed cleanly on 2e6f0ca76573 before halting long-tail repo refreshes due to host battery limit (0 errors)",
+      "task_definition": "Retrieve patch-ground-truth files, AST symbols, and changed code spans from repository issue statements under matched serialized token budgets.",
+      "evaluation_method": "Self-conducted retrieval-only adaptation across budgets (256, 512, 1024, 2048, 4096 ref tokens); NOT a full coding-agent trajectory evaluation.",
+      "metric_definition": "Delivered File Recall, File R@20, Symbol F1, Line F1, Mean Reference Tokens, and Over-Budget Count.",
+      "primary_result_label": "46.5% delivered recall (partial 26/100)",
+      "primary_numeric": 46.49,
+      "primary_unit": "% Delivered File Recall",
+      "ci_95": "[20.3%, 58.2%] (paired delta on 23 matched 07e729f tasks: +18.7 pp [+0.0, +31.3])",
+      "token_consumption": "1074.0 mean ref tokens (default); 0/26 overflows at 256/512/1024/2048/4096 budgets",
+      "limitations": "Classified INCOMPLETE because 26/100 Stage A tasks completed before battery depletion prevented finishing remaining large-repo worktree refreshes; strictly excluded from headline current external totals.",
+      "baselines": [
+        {
+          "system": "TRACE Production (Remediated, n=26)",
+          "metric": "Delivered Recall / R@20 / Sym F1 / Tok",
+          "value": "0.4649 / 0.7330 / 0.1145 / 1074.0",
+          "notes": "0/26 overflows @256..4096"
+        },
+        {
+          "system": "TRACE Main Baseline (07e729f, n=64)",
+          "metric": "Delivered Recall / R@20 / Sym F1 / Tok",
+          "value": "0.3142 / 0.4278 / 0.0962 / 578.2",
+          "notes": "61/64 overflows @256"
+        },
+        {
+          "system": "BM25 (Matched Stage A, n=26)",
+          "metric": "Delivered Recall / R@20 / Sym F1 / Tok",
+          "value": "0.2825 / 0.7011 / 0.0856 / 998.7",
+          "notes": "Default budget ~1000 ref tokens"
+        },
+        {
+          "system": "MiniLM (Matched Stage A, n=26)",
+          "metric": "Delivered Recall / R@20 / Sym F1 / Tok",
+          "value": "0.3156 / 0.6775 / 0.0952 / 1009.0",
+          "notes": "Default budget ~1009 ref tokens"
+        }
+      ],
+      "budget_sweep": [
+        {
+          "budget_tokens": 256,
+          "arm": "TRACE_Remediated",
+          "delivered_recall": 0.3697,
+          "mean_ref_tokens": 204.6154,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 256,
+          "arm": "BM25",
+          "delivered_recall": 0.2526,
+          "mean_ref_tokens": 242.6538,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 256,
+          "arm": "MiniLM",
+          "delivered_recall": 0.2599,
+          "mean_ref_tokens": 242.1154,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 256,
+          "arm": "TRACE_Baseline_Main",
+          "delivered_recall": 0.3142,
+          "mean_ref_tokens": 542.7812,
+          "over_budget_count": 61
+        },
+        {
+          "budget_tokens": 512,
+          "arm": "TRACE_Remediated",
+          "delivered_recall": 0.4521,
+          "mean_ref_tokens": 411.3462,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 512,
+          "arm": "BM25",
+          "delivered_recall": 0.2526,
+          "mean_ref_tokens": 497.4231,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 512,
+          "arm": "MiniLM",
+          "delivered_recall": 0.2889,
+          "mean_ref_tokens": 495.4231,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 512,
+          "arm": "TRACE_Baseline_Main",
+          "delivered_recall": 0.3142,
+          "mean_ref_tokens": 574.1562,
+          "over_budget_count": 40
+        },
+        {
+          "budget_tokens": 1024,
+          "arm": "TRACE_Remediated",
+          "delivered_recall": 0.4585,
+          "mean_ref_tokens": 825.4231,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 1024,
+          "arm": "BM25",
+          "delivered_recall": 0.2825,
+          "mean_ref_tokens": 998.7308,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 1024,
+          "arm": "MiniLM",
+          "delivered_recall": 0.3156,
+          "mean_ref_tokens": 1009.0385,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 1024,
+          "arm": "TRACE_Baseline_Main",
+          "delivered_recall": 0.3142,
+          "mean_ref_tokens": 578.2344,
+          "over_budget_count": 1
+        },
+        {
+          "budget_tokens": 2048,
+          "arm": "TRACE_Remediated",
+          "delivered_recall": 0.4919,
+          "mean_ref_tokens": 1657.1154,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 2048,
+          "arm": "BM25",
+          "delivered_recall": 0.4613,
+          "mean_ref_tokens": 2026.3077,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 2048,
+          "arm": "MiniLM",
+          "delivered_recall": 0.4116,
+          "mean_ref_tokens": 2035.5,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 2048,
+          "arm": "TRACE_Baseline_Main",
+          "delivered_recall": 0.3142,
+          "mean_ref_tokens": 578.2344,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 4096,
+          "arm": "TRACE_Remediated",
+          "delivered_recall": 0.5143,
+          "mean_ref_tokens": 2802.5385,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 4096,
+          "arm": "BM25",
+          "delivered_recall": 0.6017,
+          "mean_ref_tokens": 4082.7308,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 4096,
+          "arm": "MiniLM",
+          "delivered_recall": 0.4987,
+          "mean_ref_tokens": 4078.3077,
+          "over_budget_count": 0
+        },
+        {
+          "budget_tokens": 4096,
+          "arm": "TRACE_Baseline_Main",
+          "delivered_recall": 0.3142,
+          "mean_ref_tokens": 578.2344,
+          "over_budget_count": 0
+        }
+      ],
+      "artifact_link": "/data/BENCHMARK_REGISTRY.json"
+    },
+    {
+      "id": "contextbench_historical_7a21708",
+      "suite": "ContextBench Stage A Historical Snapshot (7a21708 / 100 Tasks)",
+      "category": "archive",
+      "external": true,
+      "classification": "HISTORICAL",
+      "official_source": "https://github.com/EuniAI/ContextBench",
+      "trace_commit": "7a21708adf6638f3d0799855c8b1a7caabf276cc",
+      "dataset_id": "ContextBench-Verified",
+      "dataset_revision": "c2855792b006af41c67202d33883fb9d46362853 (100 Stage A tasks, 27 repos, 8 languages)",
+      "samples_label": "100 Stage A tasks (pre-remediation historical commit 7a21708)",
+      "task_definition": "Historical full 100-task retrieval-only ContextBench evaluation on prior commit 7a21708.",
+      "evaluation_method": "Self-conducted retrieval-only ContextBench adaptation (frozen historical snapshot).",
+      "metric_definition": "Delivered File Recall, File R@20, Symbol F1, Line F1, and Mean Reference Tokens.",
+      "primary_result_label": "34.56% delivered recall vs BM25 24.94% (581.0 ref tok)",
+      "token_consumption": "TRACE Production 581.0 mean ref tok (-42.3% vs BM25 1006.3 ref tok); had 95/100 @256 and 56/100 @512 budget overflows prior to Stage C remediation.",
+      "limitations": "Historical commit (18 commits behind pre-remediation main 07e729f); archived for transparency alongside partial current INCOMPLETE verification."
+    },
+    {
+      "id": "contextbench_heldout_50_not_executed",
+      "suite": "ContextBench Frozen Held-Out Generalization Cohort (50 Tasks)",
+      "category": "archive",
+      "external": true,
+      "classification": "NOT EXECUTED",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "samples_label": "50 disjoint tasks frozen across 21 repos (manifest sha256 6b2acd72...)",
+      "task_definition": "Disjoint 50-task generalization cohort selected before Stage C remediation edits.",
+      "evaluation_method": "Manifest frozen prior to edits; execution deferred after Stage A partial halt due to host battery exhaustion.",
+      "metric_definition": "None executed on candidate.",
+      "primary_result_label": "NOT EXECUTED",
+      "limitations": "Deferred due to battery exhaustion; frozen manifest preserved for subsequent full execution."
+    },
+    {
+      "id": "longmemeval_s_current",
+      "suite": "LongMemEval-S (Retrieval Adaptation)",
+      "category": "long_term_memory",
+      "external": true,
+      "classification": "CURRENT MAIN VERIFIED",
+      "official_source": "https://github.com/xiaowu0162/LongMemEval",
+      "trace_version": "trace-recall 0.1.2 (remediated)",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "dataset_id": "xiaowu0162/LongMemEval",
+      "dataset_revision": "longmemeval_s_cleaned.json (500 loaded; 419 scored; 81 excluded)",
+      "samples_label": "419 eligible scored questions (30 _abs abstention + 51 assistant-only-target questions excluded explicitly)",
+      "task_definition": "Recover the gold session(s) containing target evidence across multi-session chat histories.",
+      "evaluation_method": "Self-conducted retrieval-only adaptation using MiniLM vectors (`--vectors`); NO generative LLM answer synthesis or judge.",
+      "metric_definition": "Session-level Recall-any@5 (`auto`) and startup hook@4 (`hook`), plus @1/@3/@10 and MRR.",
+      "primary_result_label": "403/419 (96.18%) Recall-any@5",
+      "primary_numeric": 96.18,
+      "primary_unit": "% Recall-any@5 (retrieval, NOT QA accuracy)",
+      "ci_95": "[93.9%, 97.6%] (Wilson 95%)",
+      "token_consumption": "Deterministic local retrieval (no generative LLM tokens)",
+      "limitations": "Measures session retrieval recall over 419 user-turn-anchored questions, NOT general LongMemEval end-to-end generated answer accuracy.",
+      "baselines": [
+        {
+          "system": "TRACE Auto (Remediated)",
+          "metric": "Recall-any@5 / Hook@4 / MRR",
+          "value": "403/419 (96.18%) \u00b7 392/419 \u00b7 0.8943",
+          "notes": "@1=353, @10=405"
+        },
+        {
+          "system": "TRACE Lexical Only",
+          "metric": "Recall-any@5 / MRR",
+          "value": "368/419 \u00b7 0.8257",
+          "notes": "No dense fallback"
+        },
+        {
+          "system": "TRACE Semantic Only",
+          "metric": "Recall-any@5 / MRR",
+          "value": "393/419 \u00b7 0.8720",
+          "notes": "MiniLM dense vectors"
+        }
+      ],
+      "artifact_link": "/data/BENCHMARK_REGISTRY.json"
+    },
+    {
+      "id": "memoryagentbench_current_default",
+      "suite": "MemoryAgentBench (Conflict Resolution & QA, Default Mode)",
+      "category": "long_term_memory",
+      "external": true,
+      "classification": "CURRENT MAIN VERIFIED",
+      "official_source": "https://github.com/HUST-AI-HYZ/MemoryAgentBench",
+      "trace_version": "trace-recall 0.1.2 (remediated)",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "dataset_id": "ai-hyz/MemoryAgentBench",
+      "dataset_revision": "5380260 / 7ea0669 (Primary 50 + Extended 100 + EventQA 25 + DetectiveQA 14)",
+      "samples_label": "Primary 50 (25 SH + 25 MH) + Extended 100 + EventQA 25 + DetectiveQA 14 (matched qwen3:8b Q4_K_M)",
+      "task_definition": "Resolve conflicting/superseded facts and answer single-hop, multi-hop, event, and detective questions from long histories.",
+      "evaluation_method": "End-to-end RAG + local Ollama qwen3:8b (`think: false`, temp 0.0, num_ctx 16384), official substring grading, default unordered-history mode.",
+      "metric_definition": "Official substring accuracy per split + MiniLM reference memory payload tokens + Ollama prompt_eval/eval tokens.",
+      "primary_result_label": "31/50 (62.0%) Primary",
+      "primary_numeric": 62.0,
+      "primary_unit": "% Primary Conflict Resolution Accuracy",
+      "ci_95": "Wilson [48.2%, 74.1%] \u00b7 Source-clustered [44.0%, 80.0%]",
+      "token_consumption": "TRACE Primary memory payload: 5,711 ref tok (vs BM25 50,234); Ollama prompt_eval=9,662",
+      "limitations": "Experimental numbered-order mode (`TRACE_ORDERED_HISTORY=1`) is opt-in and listed separately in the archive below, not advertised as default.",
+      "baselines": [
+        {
+          "system": "TRACE Default (Remediated)",
+          "metric": "Primary 50 / Extended 100",
+          "value": "31/50 (62.0%) \u00b7 50/100 (50.0%)",
+          "notes": "Payload=5,711 ref tok; Combined CR=81/150"
+        },
+        {
+          "system": "TRACE Always-On Hybrid",
+          "metric": "Primary 50 / Extended 100",
+          "value": "14/50 \u00b7 30/100",
+          "notes": "mode=hybrid"
+        },
+        {
+          "system": "BM25 (Matched qwen3:8b)",
+          "metric": "Primary 50",
+          "value": "10/50 (20.0%)",
+          "notes": "Payload=50,234 ref tok"
+        },
+        {
+          "system": "MiniLM (Matched qwen3:8b)",
+          "metric": "Primary 50",
+          "value": "10/50 (20.0%)",
+          "notes": "Payload=51,061 ref tok"
+        },
+        {
+          "system": "EventQA (25Q, qwen3:8b)",
+          "metric": "TRACE Default / Hybrid",
+          "value": "17/25 (68.0%) \u00b7 17/25",
+          "notes": "Payload=9,069 ref tok"
+        },
+        {
+          "system": "DetectiveQA (14Q, qwen3:8b)",
+          "metric": "TRACE Default / Hybrid",
+          "value": "7/14 (50.0%) \u00b7 7/14",
+          "notes": "Up from historical 5/14"
+        }
+      ],
+      "artifact_link": "/data/BENCHMARK_REGISTRY.json"
+    },
+    {
+      "id": "context_efficiency_verified",
+      "suite": "Matched Reference-Context & Memory Payload Efficiency",
+      "category": "efficiency",
+      "external": true,
+      "classification": "CURRENT MAIN VERIFIED",
+      "trace_version": "trace-recall 0.1.2 (remediated)",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "samples_label": "MemoryAgentBench Primary 50 (matched BM25 comparison; ContextBench 26/100 partial archived separately)",
+      "task_definition": "Measure delivered memory/context payload against matched BM25 baselines under identical tasks and budgets.",
+      "evaluation_method": "Exact MiniLM reference tokenizer counts on delivered payload (`memory_tokens` / `reference_tokens`) + separate Ollama provider counts.",
+      "metric_definition": "Relative payload reduction on the evaluated cohort ONLY (never generalized as universal coding-agent billing savings).",
+      "primary_result_label": "-88.6% MAB payload vs BM25",
+      "primary_numeric": 88.63,
+      "primary_unit": "% memory payload reduction on MAB Primary 50",
+      "token_consumption": "MAB Primary payload: 5,711 vs BM25 50,234 ref tokens.",
+      "limitations": "Measures delivered context payload on this specific benchmark cohort; total LLM billing depends on system prompts, generation, and caching.",
+      "artifact_link": "/data/BENCHMARK_REGISTRY.json"
+    },
+    {
+      "id": "mab_ordered_experimental",
+      "suite": "MemoryAgentBench Experimental Ordered Mode (TRACE_ORDERED_HISTORY=1)",
+      "category": "archive",
+      "external": true,
+      "classification": "EXPERIMENTAL",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "samples_label": "Primary 50 + Extended 100 (opt-in flag only)",
+      "task_definition": "Same Conflict Resolution cohort with opt-in `TRACE_ORDERED_HISTORY=1` sequence inference.",
+      "evaluation_method": "Opt-in flag evaluation (`TRACE_ORDERED_HISTORY=1`); disabled by default because chronological safety rejects unverified physical/numbered ordering.",
+      "metric_definition": "Official substring accuracy under opt-in flag.",
+      "primary_result_label": "38/50 Primary \u00b7 66/100 Extended",
+      "limitations": "Opt-in experimental behavior ONLY; not default TRACE production performance."
+    },
+    {
+      "id": "swebench_not_executed",
+      "suite": "SWE-bench / SWE-bench Verified (End-to-End Patch Evaluation)",
+      "category": "archive",
+      "external": true,
+      "classification": "NOT EXECUTED",
+      "samples_label": "0 evaluated patches",
+      "task_definition": "End-to-end issue resolution evaluated through official Docker SWE-bench harness.",
+      "evaluation_method": "Only parquet dataset files and 5 partial clone checkouts existed on disk; no patch generation or official harness evaluation ran.",
+      "metric_definition": "None executed.",
+      "primary_result_label": "NOT EXECUTED",
+      "limitations": "No SWE-bench task-resolution claim is made."
+    },
+    {
+      "id": "locomo_not_executed",
+      "suite": "LoCoMo",
+      "category": "archive",
+      "external": true,
+      "classification": "NOT EXECUTED",
+      "samples_label": "0 evaluated conversations",
+      "task_definition": "Long-context conversational QA & event memory.",
+      "evaluation_method": "Not executed on TRACE.",
+      "metric_definition": "None executed.",
+      "primary_result_label": "NOT EXECUTED",
+      "limitations": "No LoCoMo score claimed."
+    },
+    {
+      "id": "dev_28q_independent_cohort",
+      "suite": "Independent 28Q Historical-Memory Scenarios",
+      "category": "archive",
+      "external": false,
+      "classification": "DEVELOPMENT-EXPOSED",
+      "trace_commit": "2e6f0ca765734b2785746f952a705b16f1d513b6",
+      "samples_label": "28 TRACE-authored historical memory questions",
+      "task_definition": "Development diagnostic cohort testing semantic fallback, authority preservation, and multi-hop memory recovery.",
+      "evaluation_method": "Self-authored scenarios run locally with qwen3:8b (`think: false`); previously informed Defect 1 analysis.",
+      "metric_definition": "Exact substring pass count.",
+      "primary_result_label": "24/28 (was 20/28)",
+      "limitations": "Internally authored development-exposed fixture; excluded from external benchmark headlines."
+    },
+    {
+      "id": "dec12_internal_study_archive",
+      "suite": "Dec 12 Internal 86-Query & 16-Run OpenCode Study (0.1.1 / 56a1905b)",
+      "category": "archive",
+      "external": false,
+      "classification": "HISTORICAL",
+      "trace_commit": "56a1905b",
+      "samples_label": "86 internal queries + 16 internal OpenCode agent runs + 20 memory probes",
+      "task_definition": "Earlier internal comparison against Graphify 0.9.129 and Scubiee 0.3.174.",
+      "evaluation_method": "Historical TRACE 0.1.1 internal evaluation; archived because internal probes/runs are not externally established benchmarks.",
+      "metric_definition": "Top-3 hit (75/86) and check pass (25/25).",
+      "primary_result_label": "75/86 queries \u00b7 4/4 tasks (HISTORICAL)",
+      "limitations": "Historical internal snapshot (`56a1905b`); not current production release or external certification."
+    }
+  ]
+}

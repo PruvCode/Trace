@@ -88,7 +88,7 @@ flowchart TD
 
 Search by symbol or keyword first. On weak matches, TRACE can try
 [alternate wording or local embeddings](docs/local-code-search.md).
-Check source references and warnings when linked files change.
+Check source references and warnings when linked files change. See [external benchmark results](docs/benchmarks/README.md) (`https://trace-memory.vercel.app/benchmarks`) for current main-branch verification (`trace-recall==0.1.2` + Stage C retrieval & budget fixes).
 
 **Privacy**
 
