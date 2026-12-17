@@ -40,6 +40,18 @@ def verify_index(index, artifacts, version):
     print("Verified remote file set and digests", url)
 
 
+def production_bootstrap(run, cmd):
+    # PyPI's release JSON can appear before the installer index catches up.
+    for attempt in range(7):
+        try:
+            return run(*cmd)
+        except RuntimeError as exc:
+            if attempt == 6 or "trace-recall was not found in the package registry" not in str(exc):
+                raise
+            print("Waiting for trace-recall to appear in the installer index", flush=True)
+            time.sleep(10)
+
+
 def verify(root, candidate, mode):
     manifest = json.loads((candidate / "PACKAGE_MANIFEST.json").read_bytes())
     version = manifest["version"]
@@ -86,7 +98,7 @@ def verify(root, candidate, mode):
         # Only TRACE is supplied locally. Dependencies come from production.
         env["UV_FIND_LINKS"] = str(candidate if mode == "local" else root)
     cmd = ["uvx", "--from", "trace-recall", "trace", "bootstrap"]
-    print(run(*cmd))
+    print(production_bootstrap(run, cmd) if mode == "pypi.org" else run(*cmd))
     runtime, = (profile / ".trace-memory/runtimes").iterdir()
     exe = binary(runtime / "bin")
     check(exe)

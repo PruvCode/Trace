@@ -4,27 +4,31 @@ TRACE keeps decisions, conversations and code references in a local project
 database. Search for a symbol, check what calls it, or recover a past decision
 from another coding session.
 
+[![PyPI](https://img.shields.io/pypi/v/trace-recall.svg)](https://pypi.org/project/trace-recall/)
+
 ## Install in your project
 
-Use Git, [uv](https://docs.astral.sh/uv/) and a persistent Python 3.11–3.13
-with SQLite FTS5. Verify the SHA-256 of the reviewed wheel first. The
-distribution is `trace-recall`. The PyPI project named `trace-memory` belongs to someone else.
-
-For a [source install](docs/universal-agents.md#from-source), use a dedicated virtual environment.
-For the wheel, from the project directory, replace the quoted path with the wheel's actual path.
+Start in a trusted project with Git, [uv](https://docs.astral.sh/uv/) and a persistent Python 3.11–3.13 with SQLite FTS5. Tested on macOS (Apple Silicon and Intel), Linux (x86-64 and ARM64) and Windows x64.
 
 ```sh
-uvx --no-config --no-build --from "/path/to/reviewed.whl" trace bootstrap
+uvx --from trace-recall trace bootstrap
 ```
 
-TRACE creates a persistent runtime and configures detected Codex, Claude Code,
-Antigravity and OpenCode installations. Add `--preview` to inspect the plan,
-`--interactive` for confirmation or `--agent codex` to select a host.
-Review any permissions in the host and open a new session.
+Bootstrap creates a persistent runtime in your home directory, initializes local memory and configures detected Claude Code, Codex, OpenCode and Antigravity clients. No model download or API key is required. Use `--preview` to inspect changes, `--interactive` for confirmation or `--agent codex` to select one host. Review host permissions and open a fresh session. For other MCP clients use `trace mcp`.
 
-Use the **executable path printed by bootstrap** wherever this guide says
-`trace`. Bootstrap leaves your shell PATH alone. To put `trace` on your usual
-tool path instead, see [uv tool or pipx setup](docs/universal-agents.md).
+Use the **printed executable path** in place of `trace` below. Bootstrap leaves PATH unchanged. Keep the base Python installed.
+
+### Install just the CLI
+
+Pick one method for [trace-recall](https://pypi.org/project/trace-recall/). Use pip inside an isolated Python environment. Avoid environments containing the older distribution named `trace`.
+
+```sh
+pip install trace-recall
+pipx install trace-recall
+uv tool install trace-recall
+```
+
+Then run `trace install --all` inside each trusted project, or `trace init` for local CLI use alone. If your shell cannot find `trace`, check the installer's bin directory or use the absolute path.
 
 ## Verify and retrieve a decision
 
@@ -51,14 +55,18 @@ OpenCode uses `TRACE_OPENCODE_TOOL_CATALOG=core` by default. Set it to
 
 ## Update or remove
 
-Back up first with `trace backup /private/path/before.db`. Repeat bootstrap
-with the new reviewed wheel in each project. For a separately installed
-runtime, run its `trace update --all`. Verify with `trace doctor`.
+Back up first with `trace backup /private/path/before.db`. Run `uvx --refresh --from trace-recall trace bootstrap` in each enrolled project. For a separate CLI use `pip install --upgrade trace-recall`, `pipx upgrade trace-recall` or `uv tool upgrade trace-recall`, then `trace update --all`. Verify with `trace doctor`.
 Keep the old runtime for [host-specific rollback](docs/release-lifecycle.md#reviewed-wheel-lifecycle).
 
 `trace uninstall --all` removes managed integrations in this project and
 keeps your memory. Restart hosts to unload tools. Keep runtimes until every
 project using them has been updated or detached.
+
+After detaching all projects, remove a separately installed CLI with `pip uninstall trace-recall`, `pipx uninstall trace-recall` or `uv tool uninstall trace-recall`. For a bootstrap runtime, remove only its unused version directory under `~/.trace-memory/runtimes`.
+
+## Develop from source
+
+See [the source setup](docs/universal-agents.md#from-source) for checkout and development instructions.
 
 ## Privacy and help
 
