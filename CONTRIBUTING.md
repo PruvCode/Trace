@@ -48,12 +48,14 @@ and tested.
 
 ## Licensing of Contributions
 
-Contributions are accepted under the repository's license ([MIT](LICENSE)).
-No contributor license agreement (CLA) is required at this stage; the
-standard MIT flow (your contribution is MIT-licensed like the rest of
-the tree) is sufficient for now.
+TRACE is licensed under the [Apache License, Version 2.0](LICENSE).
+New contributions submitted for inclusion in TRACE are accepted under that
+license, including its contribution and patent terms, unless expressly agreed
+otherwise. Submit only work you have the right to contribute, and retain any
+applicable third-party copyright and license notices.
 
-A Developer Certificate of Origin (DCO, `Signed-off-by`) may be adopted
-later if contribution volume warrants it. A CLA would only be introduced
-for a concrete reason (e.g. planned relicensing or institutional
-requirements) — there is none currently.
+Earlier TRACE releases and previously MIT-licensed material remain available
+under their original terms; see [LICENSE-MIT](LICENSE-MIT) and [NOTICE](NOTICE).
+No separate contributor license agreement (CLA) is currently required.
+A Developer Certificate of Origin (DCO) or CLA may be considered if the
+project needs additional contribution-rights assurances.

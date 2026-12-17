@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Transition TRACE to Apache License 2.0 for new releases and contributions.
+  Preserve the original MIT license and copyright notice in `LICENSE-MIT`,
+  retain third-party licensing, and include `LICENSE`, `LICENSE-MIT` and `NOTICE`
+  in distribution artifacts. Earlier MIT releases retain their original terms.
+
 - Use trace-recall as the distribution name. Keep the trace CLI, Python imports
   and host registration keys stable.
 - Add reviewed-wheel bootstrap with persistent per-user runtimes, project previews,

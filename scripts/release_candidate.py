@@ -67,14 +67,22 @@ def inspect(source, out, rev):
         prefix = meta.removesuffix("METADATA")
         metadata = BytesParser().parsebytes(z.read(meta))
         config = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf8"))["project"]
-        require(metadata["Name"] == config["name"] and metadata["License-Expression"] == "MIT", "Bad metadata")
+        license_files = {"LICENSE", "LICENSE-MIT", "NOTICE"}
+        require(config["license"] == "Apache-2.0" and set(config["license-files"]) == license_files,
+                "Bad project license configuration")
+        require(metadata["Name"] == config["name"] and metadata["License-Expression"] == config["license"],
+                "Bad metadata")
+        require(set(metadata.get_all("License-File", [])) == license_files, "License-File metadata mismatch")
         require(metadata["Requires-Python"] == ">=3.11", "Python floor mismatch")
-        require(z.read(prefix + "licenses/LICENSE") == (source / "LICENSE").read_bytes(), "License mismatch")
+        for name in license_files:
+            require(files.get(prefix + "licenses/" + name) == sha((source / name).read_bytes()),
+                    f"Wheel license mismatch: {name}")
         entry = configparser.ConfigParser()
         entry.read_string(z.read(prefix + "entry_points.txt").decode())
         require(entry["console_scripts"]["trace"] == "trace_memory.cli:main", "Wrong CLI")
-        allowed = {prefix + f for f in ("entry_points.txt", "licenses/LICENSE", "WHEEL", "METADATA",
+        allowed = {prefix + f for f in ("entry_points.txt", "WHEEL", "METADATA",
                                         "top_level.txt", "RECORD")}
+        allowed |= {prefix + "licenses/" + name for name in license_files}
         require(len(files) == len(z.namelist()) and set(files) == set(expected) | allowed,
                 f"Wheel inventory mismatch {set(files) ^ (set(expected) | allowed)}")
         require(all(files[p] == h for p, h in expected.items()), "Built files differ from Git")
@@ -86,13 +94,22 @@ def inspect(source, out, rev):
             name = member.name.split("/", 1)[1]
             require(member.isfile() and name not in sources, f"Unsafe source entry {name}")
             sources[name] = sha(src.extractfile(member).read())
-            allowed = {"pyproject.toml", "README.md", "LICENSE", "MANIFEST.in", "PKG-INFO",
-                       "constraints.txt", "setup.cfg"}
+            allowed = {"pyproject.toml", "README.md", "MANIFEST.in", "PKG-INFO",
+                       "constraints.txt", "setup.cfg"} | license_files
             require(name in expected or name in allowed or name in {
                 metadata["Name"].replace("-", "_") + ".egg-info/" + leaf for leaf in
                 ("PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt", "requires.txt", "top_level.txt")
             }, f"Unexpected sdist file {name}")
         require(all(sources.get(n) == h for n, h in expected.items()), "Source inventory mismatch")
+        for name in license_files:
+            require(sources.get(name) == sha((source / name).read_bytes()), f"Source license mismatch: {name}")
+        with tarfile.open(sdist) as archive:
+            pkg_info, = [m for m in archive.getmembers() if m.isfile() and m.name.count("/") == 1
+                         and m.name.endswith("/PKG-INFO")]
+            source_metadata = BytesParser().parsebytes(archive.extractfile(pkg_info).read())
+            require(source_metadata["License-Expression"] == config["license"], "Source license expression mismatch")
+            require(set(source_metadata.get_all("License-File", [])) == license_files,
+                    "Source License-File metadata mismatch")
     write(out / "PACKAGE_MANIFEST.json", dict(revision=rev, name=metadata["Name"], version=metadata["Version"],
           dependencies=metadata.get_all("Requires-Dist"), wheel=files, sdist=sources,
           artifacts={p.name: dict(bytes=p.stat().st_size, sha256=sha(p.read_bytes())) for p in (wheel, sdist)}))

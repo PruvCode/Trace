@@ -1,6 +1,7 @@
 """Build the Windows x64 preview from a reviewed wheel and pinned upstream assets."""
 
 import argparse
+from email.parser import BytesParser
 import hashlib
 import os
 import shutil
@@ -26,6 +27,23 @@ def sha256(path):
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 
+def copy_trace_notices(wheel, notices):
+    """Use the reviewed wheel's notices and reject a mismatched legacy wheel."""
+    names = ("LICENSE", "LICENSE-MIT", "NOTICE")
+    with zipfile.ZipFile(wheel) as archive:
+        metadata, = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+        info = BytesParser().parsebytes(archive.read(metadata))
+        if info["License-Expression"] != "Apache-2.0" or set(info.get_all("License-File", [])) != set(names):
+            raise ValueError("TRACE wheel license metadata does not match this Apache-2.0 release")
+        prefix = metadata.removesuffix("METADATA") + "licenses/"
+        documents = {name: archive.read(prefix + name) for name in names}
+    for name, data in documents.items():
+        if data != (ROOT / name).read_bytes():
+            raise ValueError(f"TRACE wheel license mismatch for {name}")
+    for name, data in documents.items():
+        (notices / ("TRACE-" + name)).write_bytes(data)
+
+
 def build(args, stage):
     for name, digest in CHECKSUMS.items():
         if sha256(args.assets / name) != digest:
@@ -39,7 +57,7 @@ def build(args, stage):
 
     notices = bundle / "licenses"
     notices.mkdir()
-    shutil.copyfile(ROOT / "LICENSE", notices / "TRACE-LICENSE")
+    copy_trace_notices(args.wheel, notices)
     shutil.copyfile(args.assets / "OpenCode-LICENSE", notices / "OpenCode-LICENSE")
     (notices / "Sources.txt").write_text(
         "TRACE runtime dependencies retain their wheel metadata and license files.\n"
