@@ -1,0 +1,38 @@
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from trace_memory import bootstrap
+
+
+def registry(tmp_path, monkeypatch):
+    paths = [Path("trace_memory/cli.py"), Path("memory/store.py")]
+    for path in paths:
+        (tmp_path / path).parent.mkdir()
+        (tmp_path / path).write_text("original")
+    dist = SimpleNamespace(files=paths, version=bootstrap.__version__,
+                           read_text=lambda _: None, locate_file=lambda p: tmp_path / p)
+    monkeypatch.setattr(bootstrap.metadata, "distribution", lambda _: dist)
+    return dist
+
+
+def test_registry_release_requires_matching_payload(tmp_path, monkeypatch):
+    dist = registry(tmp_path, monkeypatch)
+    path, digest = bootstrap._wheel()
+    assert path is None
+    (tmp_path / dist.files[0]).write_text("modified")
+    assert bootstrap._fingerprint(dist) != digest
+    dist.files.clear()
+    with pytest.raises(ValueError, match="Incomplete"):
+        bootstrap._wheel()
+
+
+def test_registry_rejects_mismatched_version_and_editable(tmp_path, monkeypatch):
+    dist = registry(tmp_path, monkeypatch)
+    dist.version = "0.0.0"
+    with pytest.raises(ValueError, match="same public"):
+        bootstrap._wheel()
+    dist.read_text = lambda _: '{"url":"file:///source","dir_info":{"editable":true}}'
+    with pytest.raises(ValueError, match="local wheel"):
+        bootstrap._wheel()
