@@ -51,6 +51,7 @@ jobs:
         shell: bash
         run: |
           python - <<'PY'
+          import errno
           import json
           import os
           import sqlite3
@@ -58,11 +59,14 @@ jobs:
           import subprocess
           import sys
           import tempfile
+          import time
           from contextlib import closing
           from pathlib import Path
 
           source = Path.cwd()
-          with tempfile.TemporaryDirectory(prefix="trace-wheel-") as path:
+          scratch = tempfile.TemporaryDirectory(prefix="trace-wheel-")
+          try:
+              path = scratch.name
               root = Path(path)
               subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", "--wheel-dir", path, "."],
                              cwd=source, check=True)
@@ -118,6 +122,16 @@ jobs:
               artifacts = Path(os.environ["RUNNER_TEMP"]) / "trace-wheel-artifact"
               artifacts.mkdir(exist_ok=True)
               shutil.copy2(wheel, artifacts / wheel.name)
+          finally:
+              # Native clients can finish writing plugin caches during teardown.
+              for attempt in range(5):
+                  try:
+                      scratch.cleanup()
+                      break
+                  except OSError as exc:
+                      if exc.errno != errno.ENOTEMPTY or attempt == 4:
+                          raise
+                      time.sleep(0.25 * (attempt + 1))
           PY
       - name: Upload the tested wheel
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
