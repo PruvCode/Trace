@@ -1,7 +1,13 @@
-# TRACE Memory
+<p align="center">
+  <img src="docs/assets/tracelogo.png" alt="TRACE Memory logo" width="180">
+</p>
 
-[![PyPI](https://img.shields.io/pypi/v/trace-recall.svg)](https://pypi.org/project/trace-recall/)
-[![CI](https://github.com/PruvCode/Trace/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/PruvCode/Trace/actions/workflows/ci.yml)
+<h1 align="center">TRACE Memory</h1>
+
+<p align="center">
+  <a href="https://pypi.org/project/trace-recall/"><img src="https://img.shields.io/pypi/v/trace-recall.svg" alt="PyPI"></a>
+  <a href="https://github.com/PruvCode/Trace/actions/workflows/ci.yml"><img src="https://github.com/PruvCode/Trace/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+</p>
 
 Save project decisions, find code and pick up where another coding agent left off.
 TRACE keeps each project's memory in a local SQLite database.
