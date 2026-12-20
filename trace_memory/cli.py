@@ -160,8 +160,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--project", default=".", help="project directory (default: current directory)")
     obsidian_mode = p.add_mutually_exclusive_group()
     obsidian_mode.add_argument("--map", action="store_true", help="export the folder tree and native TRACE relationship map")
-    obsidian_mode.add_argument("--graph", action="store_true", help="export the expandable TRACE Code Graph")
-    p.add_argument("--install-view", action="store_true", help="copy the TRACE Code Graph plugin files to this vault")
+    obsidian_mode.add_argument("--graph", action="store_true", help="export the expandable TRACE Memory Explorer")
+    p.add_argument("--install-view", action="store_true", help="copy the TRACE Memory Explorer plugin files to this vault")
     p.add_argument("--include-history", action="store_true", help="include engineering event and evidence references in the graph")
     p.add_argument("--focus", metavar="PATH", help="project-relative code file for the relationship Canvas")
     p.set_defaults(func=cmd_obsidian)
@@ -523,13 +523,15 @@ def cmd_obsidian(args) -> int:
         if args.include_history and not args.graph:
             raise ValueError("--include-history requires --graph")
         if args.graph:
-            from trace_memory import obsidian_graph
+            from trace_memory import explorer_projection, obsidian_graph
 
             entry = obsidian_graph.export(project, vault, include_history=args.include_history)
             print(f"TRACE code graph written to {entry}")
+            if args.include_history:
+                print(f"Privacy note: {explorer_projection.PRIVACY_WARNING}")
             if args.install_view:
                 obsidian_graph.install(vault)
-                print("Enable TRACE Code Graph under Obsidian Community plugins, then run Open TRACE Code Graph.")
+                print("Enable TRACE Memory Explorer under Obsidian Community plugins, then run Open TRACE Memory Explorer.")
             return EXIT_OK
         if args.map:
             from trace_memory import code_map

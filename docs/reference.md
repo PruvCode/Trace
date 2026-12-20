@@ -365,8 +365,8 @@ Run this from your initialized project with the updated TRACE build.
 trace obsidian --vault "C:\path\to\my-vault" --graph --install-view
 ```
 
-Enable **TRACE Code Graph** in Obsidian's Community plugins, then run
-**Open TRACE Code Graph** from the command palette. Use the **+** control
+Enable **TRACE Memory Explorer** in Obsidian's Community plugins, then run
+**Open TRACE Memory Explorer** from the command palette. For more space between nodes, increase **Display → Node spacing**. Switch to **Tree View** and use the **+** control
 to expand a node, its label to select it, and the breadcrumbs to return
 to a parent. Drag the graph background to pan. Search accepts a symbol
 name or path. Use **Cross-links** to show relationships for the selected

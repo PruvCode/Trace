@@ -1,9 +1,9 @@
 {
   "id": "trace-code-graph",
-  "name": "TRACE Code Graph",
-  "version": "0.1.0",
+  "name": "TRACE Memory Explorer",
+  "version": "0.3.0",
   "minAppVersion": "1.7.2",
-  "description": "Explore TRACE's structural code graph and follow source-backed relationships.",
+  "description": "Interactive multilayer engineering memory graph and source-backed code explorer for TRACE.",
   "author": "TRACE",
   "isDesktopOnly": true
 }

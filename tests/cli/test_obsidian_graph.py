@@ -27,7 +27,7 @@ def test_export_and_refresh_graph_preserve_notes_settings_and_old_generation(tmp
 
     args = ["obsidian", "--project", str(repo), "--vault", str(vault), "--graph", "--install-view"]
     assert cli.main(args) == 0
-    assert "Enable TRACE Code Graph" in capsys.readouterr().out
+    assert "Enable TRACE Memory Explorer" in capsys.readouterr().out
     entry, = vault.glob(".trace-graphs/*/current.json")
     current = manifest(entry)
     generation = entry.parent / current["generation"]

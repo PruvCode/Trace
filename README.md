@@ -53,6 +53,17 @@ trace graph --impact src/auth.py
 
 Use your own symbol and file path.
 
+### 4. Visualize project memory in Obsidian (optional)
+
+```sh
+trace obsidian --vault "/path/to/vault" --graph --include-history --install-view
+```
+
+Open **TRACE Memory Explorer** in Obsidian to inspect structural, episodic,
+transcript metadata, Git commit, and historical-reference layers with an
+interactive force-directed graph and evidence inspector. The existing Tree View
+is preserved. Keep the vault outside the indexed project. History can include file paths, commit subjects and decision summaries. Review it before syncing. See [USER_GUIDE.md](docs/memory-explorer/USER_GUIDE.md).
+
 <details>
 <summary>Other installs, upgrades and removal</summary>
 

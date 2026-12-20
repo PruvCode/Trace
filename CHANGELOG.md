@@ -1,5 +1,24 @@
 # TRACE changelog
 
+## Unreleased — TRACE Memory Explorer
+
+- Add optional **TRACE Memory Explorer** (`trace_memory/explorer_integrity.py`,
+  `trace_memory/explorer_projection.py`) exporting an additive, sharded v2 graph
+  projection alongside the existing v1 Obsidian graph snapshot (`current.json`
+  retains `version: 1` and adds `explorerVersion: 2`).
+- Add read-only 4-dimension historical integrity resolution (`identityStatus`,
+  `freshness`, `lifecycle`, `verification`) verified across 15 deterministic
+  rename/relocation/staleness scenarios (`R01`–`R15`) in
+  `tests/memory/test_historical_integrity.py`.
+- Upgrade the bundled Obsidian plugin (`trace-code-graph` v0.3.0) to a dual-mode
+  interface with adjustable node spacing, colours and a force-directed graph
+  (dark/light themes, L1–L5 progressive expansion, layer/relationship/status/time
+  filters, timeline drawer, unassigned memories, evidence inspector) while
+  preserving the original hierarchical Tree View.
+- Add safe, hash-verified atomic plugin upgrades preserving `data.json` and
+  refusing to overwrite user-modified or foreign files, plus a cloud-sync
+  privacy notice on `trace obsidian --graph --include-history`.
+
 ## [v0.1.2](https://github.com/PruvCode/Trace/releases/tag/v0.1.2) · Beta
 
 - Transition TRACE to Apache License 2.0 for new releases and contributions.
