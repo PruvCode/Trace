@@ -118,7 +118,13 @@ def install(config):
         edits = []
         for host in config["hosts"]:
             key, default, filename = HOSTS[host]
-            path = Path(os.environ.get(key) or HOME / default) / filename
+            folder = Path(os.environ.get(key) or HOME / default)
+            if not folder.is_absolute() or not folder.is_relative_to(HOME) or ".." in folder.parts:
+                raise ValueError(f"{key} must point inside the user home directory")
+            directory = local_directory(folder)
+            if directory != folder or directory == HOME:
+                raise ValueError(f"Refusing redirected or unscoped {key}")
+            path = directory / filename
             raw = integrations._read(HOME, path)
             doc = integrations._object(raw or "{}")
             command = hook_command(sys.executable, host)

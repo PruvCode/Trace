@@ -323,12 +323,15 @@ def handle(host, payload):
 
 def main():
     os.umask(0o077)
-    if sys.argv[1] == "worker":
+    worker = sys.argv[1] == "worker"
+    client = sys.argv[2] if worker else sys.argv[1]
+    host = next((name for name in en.HOSTS if name == client), None)
+    if host is None:
+        print("{}")
+        return
+    if worker:
         signal.alarm(300)
-        _, _, client, key = sys.argv
-        host = next((name for name in en.HOSTS if name == client), None)
-        if host is None:
-            return
+        key = sys.argv[3]
         cwd = Path.cwd()
         selected = scope(str(cwd), host)
         if selected and selected[0] == cwd and identity(cwd) == key:
@@ -337,7 +340,7 @@ def main():
         return
     try:
         raw = sys.stdin.buffer.read(native.MAX_PAYLOAD_BYTES + 1)
-        result = handle(sys.argv[1], json.loads(raw)) if len(raw) <= native.MAX_PAYLOAD_BYTES else {}
+        result = handle(host, json.loads(raw)) if len(raw) <= native.MAX_PAYLOAD_BYTES else {}
     except Exception as exc:
         print("TRACE unavailable:", type(exc).__name__, file=sys.stderr)
         result = {}

@@ -256,3 +256,17 @@ def test_worker_bound_to_approved_working_directory(setup, monkeypatch):
     auto.main()
     assert called == [repo]
     assert not (other / ".agent-memory").exists()
+
+
+def test_reject_redirected_host_settings_before_write(setup, monkeypatch):
+    root, cfg = setup
+    monkeypatch.setenv("CODEX_HOME", str(root / ".." / "other"))
+    with pytest.raises(ValueError, match="CODEX_HOME"):
+        en.install(cfg)
+    assert not (root.parent / "other").exists()
+
+
+def test_unknown_hook_client_cannot_select_receipt_path(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["trace", "../other"])
+    auto.main()
+    assert json.loads(capsys.readouterr().out) == {}
