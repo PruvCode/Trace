@@ -111,13 +111,20 @@ def _project_root() -> Path | None:
 def _ensure_structural_fresh() -> None:
     """Ensure structural memory is fresh before structural queries."""
     root = _project_root()
+    from trace_memory.project import db_path
     if (root is not None and root.exists() and _DB_PATH is not None
-            and _DB_PATH.resolve() == (root / ".agent-memory" / "memory.db").resolve()):
+            and _DB_PATH.resolve() == db_path(root)):
         from memory import structural as structural_mod
         structural_mod.ensure_structural_memory(root)
 
 
 def _check_integration() -> None:
+    if _DB_PATH is not None:
+        root = _project_root()
+        if root and os.path.lexists(root / ".agent-memory" / "initial-scope"):
+            from trace_memory.project import db_path
+            if _DB_PATH.absolute() != db_path(root):
+                raise ToolError("TRACE workspace changed. Reconnect the server in the active branch.")
     if _INTEGRATION_MARKER is not None and os.path.lexists(_INTEGRATION_MARKER):
         raise ToolError("TRACE integration is disabled for this project")
     if _CHECK_INTEGRATION is not None:

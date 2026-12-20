@@ -30,10 +30,10 @@ def register(sub):
     p.add_argument("--project", default=".")
     select = p.add_mutually_exclusive_group()
     select.add_argument("--agent", action="append", choices=hosts.HOSTS, help="repeat for multiple hosts")
-    select.add_argument("--all", action="store_true", help="detect supported agents (default)")
+    select.add_argument("--all", action="store_true", help="detect supported project agents")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--interactive", action="store_true", help="confirm the proposed changes")
-    mode.add_argument("--non-interactive", action="store_true", help="run without questions (default)")
+    mode.add_argument("--non-interactive", action="store_true", help="run project setup without questions")
     p.add_argument("--preview", action="store_true", help="inspect only, without installing or configuring")
     p.add_argument("--json", action="store_true", help="return machine-readable status")
     p.set_defaults(func=cli)
@@ -95,9 +95,10 @@ def _wheel():
     return source, digest
 
 
-def _runtime(source: Path | None, digest: str):
+def _runtime(source: Path | None, digest: str, *, semantic=False):
+    prefix = "semantic-" if semantic else ""
     base = Path.home().resolve()
-    root = base / ".trace-memory" / "runtimes" / f"{digest[:20]}-py{sys.version_info.major}{sys.version_info.minor}"
+    root = base / ".trace-memory" / "runtimes" / f"{prefix}{digest[:20]}-py{sys.version_info.major}{sys.version_info.minor}"
     cache = os.environ.get("UV_CACHE_DIR")
     if cache and any(p.resolve().is_relative_to(local_directory(cache)) for p in (root, Path(sys._base_executable))):
         raise ValueError("Use a durable home and Python outside the uv cache.")
@@ -120,6 +121,8 @@ def _runtime(source: Path | None, digest: str):
                     if hashlib.sha256(copy.read_bytes()).hexdigest() != digest:
                         raise ValueError("The wheel changed during setup.")
                     requirement = str(copy)
+                if semantic:
+                    requirement = (requirement + "[semantic]" if source else f"{DISTRIBUTION}[semantic]=={__version__}")
                 cmd = ["uv", "--no-config", "tool", "install", "--no-build", "--link-mode", "copy",
                        "--force", "--python", sys._base_executable, requirement]
                 result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, timeout=180)
@@ -241,7 +244,11 @@ def main():
     data = json.load(sys.stdin)
     report = {"stage": "preflight", "version": __version__, "runtime": sys.executable}
     try:
-        _configure(projects.resolve_project(None), data["agents"], report)
+        if data.get("automatic"):
+            from trace_memory import enrollment
+            enrollment.install(data["automatic"])
+        else:
+            _configure(projects.resolve_project(None), data["agents"], report)
         report["stage"] = "complete"
     except (Exception, KeyboardInterrupt) as exc:
         report["error"] = str(exc) or "Installation interrupted"
@@ -256,22 +263,29 @@ def cli(args):
     try:
         check_environment()
         project = projects.resolve_project(args.project)
+        automatic = None
+        if not (args.preview or args.non_interactive or args.agent or args.all or args.json):
+            from trace_memory import enrollment
+            automatic = enrollment.configure(project)
+            if automatic and automatic.get("off"):
+                print("Automatic hooks disabled.")
+                return 0
         projects.require_local_db(project)
         report["stage"] = "preflight"
-        report["agents"] = _plan(project, args.agent)
+        report["agents"] = {} if automatic else _plan(project, args.agent)
         if args.preview:
             report["stage"] = "preview"
         else:
-            if args.interactive:
+            if args.interactive and not automatic:
                 names = ", ".join(h for h, info in report["agents"].items() if info["status"] == "would-configure")
                 print(f"Create local memory in {project} and configure {names or 'no hosts'}? [y/N]", file=sys.stderr)
                 if input().strip().lower() not in ("y", "yes"):
                     raise ValueError("Cancelled. No changes made.")
             report["stage"] = "runtime"
-            binary, python = _runtime(*_wheel())
+            binary, python = _runtime(*_wheel(), semantic=bool(automatic and automatic["semantic"]))
             report["executable"] = str(binary)
             result = subprocess.run([str(python), "-I", "-m", "trace_memory.bootstrap"],
-                                    cwd=project, input=json.dumps({"agents": args.agent}).encode(),
+                                    cwd=project, input=json.dumps({"agents": args.agent, "automatic": automatic}).encode(),
                                     stdout=subprocess.PIPE, check=True)
             report.update(json.loads(result.stdout))
     except (Exception, KeyboardInterrupt) as exc:
@@ -289,6 +303,23 @@ def cli(args):
             print(f"  {host:14} {state['status']} {state.get('activation', '')}".rstrip())
         if "backup" in report:
             print(f"Pre-upgrade snapshot  {report['backup']}")
+        if automatic:
+            print("Configured", ", ".join(automatic["hosts"]), "for", ", ".join(automatic["roots"]))
+            print("Start a fresh session. To revoke, send Disable TRACE automatic memory in an enrolled chat.")
+            if "codex" in automatic["hosts"]:
+                print("Codex requires its own approval before capture or recall can run, including in codex exec.")
+                print("In Codex choose Review hooks. Approve only these UserPromptSubmit and Stop commands:")
+                print(enrollment.hook_command(str(python), "codex"))
+                if sys.stdin.isatty() and sys.stdout.isatty() and shutil.which("codex"):
+                    answer = input("Open Codex now for its normal hook review? [Y/n] ").strip().lower()
+                    if answer in ("", "y", "yes"):
+                        # Keep first-run review independent of any shared app-server session.
+                        help_text = subprocess.run(
+                            ["codex", "--help"], capture_output=True, timeout=10, check=True,
+                        ).stdout
+                        flags = ["--no-daemon"] if b"--no-daemon" in help_text else []
+                        return subprocess.call(["codex", *flags], cwd=project)
+            return 0
         if "executable" in report:
             import shlex
             print(f"Verified local memory and persistent runtime on {report['os']} {report['architecture']}.")

@@ -50,13 +50,13 @@ def test_publication_waits_only_for_missing_package(monkeypatch):
     cmd = ["uvx", "--from", "trace-recall", "trace", "bootstrap"]
     assert verify_registry.production_bootstrap(run, cmd) == "installed"
     assert run.call_count == 2
-    run.assert_called_with(*cmd)
+    run.assert_called_with(*cmd, stdin="project\n")
     sleep.assert_called_once_with(10)
 
     run = Mock(side_effect=RuntimeError("invalid wheel"))
     with pytest.raises(RuntimeError, match="invalid wheel"):
         verify_registry.production_bootstrap(run, cmd)
-    run.assert_called_once_with(*cmd)
+    run.assert_called_once_with(*cmd, stdin="project\n")
 
     run = Mock(side_effect=missing)
     with pytest.raises(RuntimeError, match="not found"):

@@ -10,6 +10,6 @@ It never imports the benchmark engine; the benchmark remains standalone
 research infrastructure (``python -m benchmark.runner``).
 """
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 DISTRIBUTION = "trace-recall"
