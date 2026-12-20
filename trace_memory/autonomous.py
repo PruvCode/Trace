@@ -12,6 +12,7 @@ import sys
 import time
 
 from memory import context_engine, context_manager, dialogue, store, source_files
+from memory.local_directory import local_directory
 from memory.opencode_files import atomic_write_text, require_local_paths
 from memory.opencode_service import LockHandle
 from memory.task_library import local_git
@@ -24,7 +25,10 @@ def scope(cwd, host):
     config = en.integrations._object(en.integrations._read(en.HOME, en.POLICY) or "{}")
     if host not in config.get("hosts", []) or config["python"] != sys.executable:
         return
-    path = Path(cwd).resolve(strict=True)
+    try:
+        path = local_directory(cwd)
+    except (ValueError, OSError):
+        return
     if any(part in source_files.SKIP_DIRS for part in path.parts):
         return
     if not path.is_dir() or path.is_relative_to(en.BASE) or any(path.is_relative_to(p) for p in config["excluded"]):
@@ -74,7 +78,7 @@ def active_path(root):
         exclusions = tuple(map(Path, policy["excluded"]))
         if any(root.is_relative_to(path) for path in exclusions):
             raise ValueError("TRACE project is excluded")
-        source_files.auto_exclusions = exclusions
+        source_files.set_auto_scope(root, exclusions)
     initial = en.integrations._read(root, marker)
     key = identity(root)
     return folder / ("memory.db" if initial == key else key + ".db")
@@ -128,7 +132,7 @@ def refresh(root, db, config, key, host=None):
         except json.JSONDecodeError:
             previous = {}
         atomic_write_text(state, json.dumps({"status": "indexing", "pid": os.getpid()}))
-        source_files.auto_exclusions = tuple(map(Path, config["excluded"]))
+        source_files.set_auto_scope(root, tuple(map(Path, config["excluded"])))
         for attempt in range(3):
             if not allowed():
                 return
@@ -237,7 +241,7 @@ def handle(host, payload):
         en.POLICY.unlink(missing_ok=True)
         return {}
     key = identity(root)
-    source_files.auto_exclusions = tuple(map(Path, config["excluded"]))
+    source_files.set_auto_scope(root, tuple(map(Path, config["excluded"])))
     if config["semantic"]:
         os.environ["TRACE_SEMANTIC_MODEL_DIR"] = str(en.MODEL)
     else:
@@ -270,7 +274,7 @@ def handle(host, payload):
     finally:
         lock.release()
     subprocess.Popen(
-        [sys.executable, "-I", "-m", "trace_memory.autonomous", "worker", host, str(root), key],
+        [sys.executable, "-I", "-m", "trace_memory.autonomous", "worker", host, key],
         stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -321,9 +325,13 @@ def main():
     os.umask(0o077)
     if sys.argv[1] == "worker":
         signal.alarm(300)
-        _, _, host, cwd, key = sys.argv
-        selected = scope(cwd, host)
-        if selected and selected[0] == Path(cwd) and identity(selected[0]) == key:
+        _, _, client, key = sys.argv
+        host = next((name for name in en.HOSTS if name == client), None)
+        if host is None:
+            return
+        cwd = Path.cwd()
+        selected = scope(str(cwd), host)
+        if selected and selected[0] == cwd and identity(cwd) == key:
             root, config = selected
             refresh(root, database(root, key), config, key, host)
         return

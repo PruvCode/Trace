@@ -9,6 +9,7 @@ import sys
 import tempfile
 from urllib.request import urlopen
 
+from memory.local_directory import local_directory
 from memory.opencode_files import atomic_write_text, require_local_paths
 from memory.opencode_service import LockHandle
 from trace_memory import integrations
@@ -52,7 +53,7 @@ def configure(project):
         raise ValueError("Invalid scope choice")
 
     def paths(raw):
-        return [str(Path(p.strip()).expanduser().resolve()) for p in raw.split(",") if p.strip()]
+        return [str(local_directory(p.strip())) for p in raw.split(",") if p.strip()]
 
     roots = paths(roots)
     if not roots or any(

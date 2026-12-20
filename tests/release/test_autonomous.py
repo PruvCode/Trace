@@ -20,6 +20,7 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(en, "HOME", home)
     monkeypatch.setattr(en, "BASE", base)
     monkeypatch.setattr(en, "POLICY", base / "automation.json")
+    monkeypatch.setattr(source_files, "_auto_root", None)
     monkeypatch.setattr(source_files, "auto_exclusions", None)
     monkeypatch.setenv("CODEX_HOME", str(home / ".codex"))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home / ".claude"))
@@ -233,3 +234,25 @@ def test_codex_review_uses_normal_host_trust(setup, monkeypatch, help_text, flag
     monkeypatch.setattr(subprocess, "call", lambda cmd, cwd: calls.append((cmd, cwd)) or 0)
     assert bootstrap.cli(args) == 0
     assert calls == [(["codex", *flags], root)]
+
+
+def test_worker_bound_to_approved_working_directory(setup, monkeypatch):
+    root, cfg = setup
+    repo = root / "repo"
+    repo.mkdir()
+    monkeypatch.chdir(repo)
+    assert auto.scope(str(repo / ".." / "repo"), "claude") is None
+    if not hasattr(auto.signal, "alarm"):
+        return
+    monkeypatch.setattr(auto.signal, "alarm", lambda seconds: None)
+    called = []
+    monkeypatch.setattr(auto, "refresh", lambda *args: called.append(args[0]))
+    monkeypatch.setattr(sys, "argv", ["trace", "worker", "claude", auto.identity(repo)])
+    auto.main()
+    assert called == [repo]
+    other = root / "another"
+    other.mkdir()
+    monkeypatch.chdir(other)
+    auto.main()
+    assert called == [repo]
+    assert not (other / ".agent-memory").exists()
