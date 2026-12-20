@@ -522,11 +522,7 @@ def resolve_all(
                         recorded_blob = git_objs[(row["commit_sha"], orig_path)][0]
                         tdata = _safe_read_file(project, target)
                         if recorded_blob is not None and tdata is not None:
-                            algo = "sha1" if len(recorded_blob[0]) == 40 else "sha256"
-                            blob_oid = hashlib.new(
-                                algo, f"blob {len(tdata)}\0".encode("ascii") + tdata
-                            ).hexdigest()
-                            freshness_status = "current" if blob_oid == recorded_blob[0] else "changed"
+                            freshness_status = "current" if evidence.matches_git_blob(tdata, recorded_blob[0]) else "changed"
                         elif last_step[3] == 100:
                             freshness_status = "current"
                         elif last_step[3] < 100:

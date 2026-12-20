@@ -37,6 +37,8 @@ def test_secret_and_raw_transcript_redaction_and_malicious_names(tmp_path):
     repo.mkdir()
     # Malicious-looking filename (HTML/XSS payload as filename if OS allows)
     xss_name = "module_<img src=x onerror=alert(1)>.py"
+    if os.name == "nt":  # Windows forbids angle brackets in filenames.
+        xss_name = "module_&lt;img src=x onerror=alert(1)&gt;.py"
     (repo / xss_name).write_text("def safe_fn():\n    return 1\n", encoding="utf-8")
     (repo / ".env").write_text("API_KEY=ENV_FILE_SECRET_CANARY\n", encoding="utf-8")
     secret = "ghp_" + "Ab9Z" * 9

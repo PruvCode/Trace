@@ -367,3 +367,20 @@ def test_r15_substantial_architectural_rewrite(tmp_path):
     # Even after a rewrite, the visualization never claims semantic invalidation without an explicit superseder.
     assert res.lifecycle == "active"
     assert res.verification == "verified"
+
+
+def test_renamed_git_file_with_windows_line_endings(tmp_path):
+    repo, db, _ = _init_repo(tmp_path)
+    _git(repo, "config", "core.autocrlf", "true")
+    src = repo / "auth.py"
+    src.write_bytes(src.read_text(encoding="utf-8").replace("\n", "\r\n").encode())
+    _git(repo, "add", "--renormalize", "auth.py")
+    _git(repo, "-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", "Normalize")
+    sha = _git(repo, "rev-parse", "HEAD")
+    eid = _record_decision(db, repo, file="auth.py", decision="Keep token checks pure", commit=sha)
+    _git(repo, "mv", "auth.py", "renamed.py")
+    _git(repo, "-c", "commit.gpgsign=false", "commit", "-m", "Rename")
+    assert _resolve(db, repo)[eid].freshness == "current"
+    dest = repo / "renamed.py"
+    dest.write_bytes(dest.read_bytes().replace(b"return bool(token)", b"return False"))
+    assert _resolve(db, repo)[eid].freshness == "changed"
