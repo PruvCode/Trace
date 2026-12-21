@@ -1,6 +1,13 @@
 # TRACE changelog
 
-## Unreleased — TRACE Memory Explorer
+## [v0.1.3](https://github.com/PruvCode/Trace/releases/tag/v0.1.3) · Beta
+
+- Add opt-in automatic memory for Claude Code and Codex on macOS and Linux.
+  Choose trusted folders, exclusions and optional local MiniLM search during setup.
+  Codex requires native hook approval.
+- Refresh indexes in the background and isolate conversations by project and branch.
+  Reconnect an existing MCP session after switching branches.
+- Handle Windows line endings when checking renamed files against Git history.
 
 - Add optional **TRACE Memory Explorer** (`trace_memory/explorer_integrity.py`,
   `trace_memory/explorer_projection.py`) exporting an additive, sharded v2 graph
