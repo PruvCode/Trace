@@ -105,6 +105,18 @@ def verify(root, candidate, mode):
     (project / "sample.py").write_text("def cobalt_reader():\n    return 42\n")
     run(exe, "index")
     assert "cobalt_reader" in run(exe, "lookup", "cobalt_reader")
+    vault = root / "vault"
+    vault.mkdir()
+    run(exe, "obsidian", "--vault", vault, "--graph", "--include-history", "--install-view")
+    plugin = vault / ".obsidian/plugins/trace-code-graph"
+    for name in ("main.js", "manifest.json", "styles.css"):
+        expected = manifest["wheel"]["trace_memory/obsidian_graph_plugin/" + name]
+        assert hashlib.sha256((plugin / name).read_bytes()).hexdigest() == expected, name
+    entry, = vault.glob(".trace-graphs/*/current.json")
+    graph = json.loads(entry.read_text(encoding="utf-8").split("\n", 1)[1])
+    assert graph["explorerVersion"] == 2
+    assert (entry.parent / graph["generation"] / "explorer-meta.json").is_file()
+    print("Verified Explorer graph and installed plugin", json.loads((plugin / "manifest.json").read_bytes())["version"])
     report = json.loads(run(*cmd, "--json", "--agent", "codex", "--agent", "claude"))
     # Windows may report a canonical path for a short TEMP alias.
     assert Path(report["executable"]).samefile(exe), (report["executable"], exe)

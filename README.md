@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/tracelogo.png" alt="TRACE Memory logo" width="180">
+  <img src="https://raw.githubusercontent.com/PruvCode/Trace/main/docs/assets/tracelogo.png" alt="TRACE Memory logo" width="180">
 </p>
 
 <h1 align="center">TRACE Memory</h1>
@@ -23,7 +23,7 @@ TRACE keeps each project's memory in a local SQLite database.
 uvx --from trace-recall trace bootstrap
 ```
 
-**Local 0.1.3 candidate.** The public command installs the published version. For a local test, select the candidate wheel as the package source first.
+Upgrading an existing installation? Run `uvx --refresh --from trace-recall trace bootstrap` to get the latest version.
 
 Choose **auto** on macOS or Linux. Select Claude Code or Codex, trusted folders and exclusions. Approve MiniLM for local semantic search if you want it. Each immediate child of a folder becomes a workspace unless Git or a `.trace-root` marker defines a closer boundary. Choose single-folder mode for one plain project.
 
@@ -56,13 +56,12 @@ Use your own symbol and file path.
 ### 4. Visualize project memory in Obsidian (optional)
 
 ```sh
-trace obsidian --vault "/path/to/vault" --graph --include-history --install-view
+uvx --from trace-recall trace obsidian --vault "/path/to/vault" --graph --include-history --install-view
 ```
 
-Open **TRACE Memory Explorer** in Obsidian to inspect structural, episodic,
-transcript metadata, Git commit, and historical-reference layers with an
-interactive force-directed graph and evidence inspector. The existing Tree View
-is preserved. Keep the vault outside the indexed project. History can include file paths, commit subjects and decision summaries. Review it before syncing. See [USER_GUIDE.md](docs/memory-explorer/USER_GUIDE.md).
+Run this from an indexed project. Choose a vault outside the project. In Obsidian Desktop, enable **TRACE Memory Explorer** in Community plugins and run **Open TRACE Memory Explorer**. The package includes the plugin. Rerun the export after upgrading to update the copy in your vault.
+
+Omit `--include-history` for a code-only graph. History can include file paths, commit subjects and decision summaries. Review it before syncing. [Explorer guide](https://github.com/PruvCode/Trace/blob/main/docs/memory-explorer/USER_GUIDE.md)
 
 <details>
 <summary>Other installs, upgrades and removal</summary>
@@ -80,18 +79,18 @@ Run `trace mcp` for other clients.
 
 **Upgrade**
 
-[Back up first](docs/release-lifecycle.md).
+[Back up first](https://github.com/PruvCode/Trace/blob/main/docs/release-lifecycle.md).
 Repeat `uvx --refresh --from trace-recall trace bootstrap` once for automatic setup or in each project for project mode.
-For separate CLI installs, [upgrade with your package manager](docs/release-lifecycle.md#cli-packages).
+For separate CLI installs, [upgrade with your package manager](https://github.com/PruvCode/Trace/blob/main/docs/release-lifecycle.md#cli-packages).
 
 **Remove**
 
 `trace uninstall --all` detaches project integrations and keeps memory.
-[Remove the runtime](docs/release-lifecycle.md#cli-packages) after detaching all projects.
+[Remove the runtime](https://github.com/PruvCode/Trace/blob/main/docs/release-lifecycle.md#cli-packages) after detaching all projects.
 
 </details>
 
-[Setup help](docs/install-troubleshooting.md) · [Agent settings](docs/universal-agents.md) · [Build from source](docs/universal-agents.md#from-source)
+[Setup help](https://github.com/PruvCode/Trace/blob/main/docs/install-troubleshooting.md) · [Agent settings](https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md) · [Build from source](https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md#from-source)
 
 ## How it works
 
@@ -107,7 +106,7 @@ flowchart TD
 ```
 
 Search by symbol or keyword first. On weak matches, TRACE can try
-[alternate wording or local embeddings](docs/local-code-search.md).
+[alternate wording or local embeddings](https://github.com/PruvCode/Trace/blob/main/docs/local-code-search.md).
 Check source references and warnings when linked files change.
 
 **Privacy**
@@ -115,4 +114,4 @@ Check source references and warnings when linked files change.
 The database is unencrypted. Keep `.agent-memory/`, `.trace-service/`,
 agent settings and backups out of Git. Your agent may send recalled text to its provider.
 
-[Architecture](docs/architecture/README.md) · [Commands](docs/reference.md) · [Benchmarks](docs/benchmarks/README.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Apache 2.0](LICENSE) · [Notices](NOTICE)
+[Architecture](https://github.com/PruvCode/Trace/blob/main/docs/architecture/README.md) · [Commands](https://github.com/PruvCode/Trace/blob/main/docs/reference.md) · [Benchmarks](https://github.com/PruvCode/Trace/blob/main/docs/benchmarks/README.md) · [Security](https://github.com/PruvCode/Trace/blob/main/SECURITY.md) · [Contributing](https://github.com/PruvCode/Trace/blob/main/CONTRIBUTING.md) · [Apache 2.0](https://github.com/PruvCode/Trace/blob/main/LICENSE) · [Notices](https://github.com/PruvCode/Trace/blob/main/NOTICE)
