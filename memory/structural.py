@@ -326,7 +326,8 @@ def get_current_fingerprint(project_root: Path) -> dict:
 def is_structural_fresh(project_root: Path) -> bool:
     """Check if structural memory is up to date."""
     project_root = project_root.resolve()
-    db = project_root / ".agent-memory" / "memory.db"
+    from trace_memory.project import db_path
+    db = db_path(project_root)
     store_mod.require_local_storage(project_root, db)
     if not db.exists():
         return False
@@ -343,7 +344,8 @@ def is_structural_fresh(project_root: Path) -> bool:
 def ensure_structural_memory(project_root: Path) -> dict:
     """Ensure structural memory exists and is fresh. Auto-create or refresh as needed."""
     project_root = project_root.resolve()
-    db = project_root / ".agent-memory" / "memory.db"
+    from trace_memory.project import db_path
+    db = db_path(project_root)
 
     if not db.exists():
         # Fresh project - create and index

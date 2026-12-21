@@ -81,16 +81,21 @@ def freshness(project: Path | None, path: str, objects) -> str:
     if len(data) > MAX_SOURCE_BYTES:
         return "unknown"
 
+    return "current" if matches_git_blob(data, recorded[0]) else "stale"
+
+
+def matches_git_blob(data: bytes, oid: str) -> bool:
+    """Compare a working copy with a recorded blob, allowing Git's text checkout conversion."""
     def digest(content: bytes) -> str:
-        algorithm = "sha1" if len(recorded[0]) == 40 else "sha256"
+        algorithm = "sha1" if len(oid) == 40 else "sha256"
         return hashlib.new(algorithm, f"blob {len(content)}\0".encode("ascii") + content).hexdigest()
 
-    if digest(data) == recorded[0]:
-        return "current"
+    if digest(data) == oid:
+        return True
     # Git may check out text with CRLF on Windows while storing LF in the blob.
-    if b"\0" not in data and b"\r\n" in data and digest(data.replace(b"\r\n", b"\n")) == recorded[0]:
-        return "current"
-    return "stale"
+    if b"\0" not in data and b"\r\n" in data and digest(data.replace(b"\r\n", b"\n")) == oid:
+        return True
+    return False
 
 
 def expand(

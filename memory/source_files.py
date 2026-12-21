@@ -24,6 +24,33 @@ def _redirected(info: os.stat_result) -> bool:
     )
 
 
+# Only apply automatic boundaries in the workspace that supplied them.
+_auto_root: Path | None = None
+auto_exclusions: tuple[Path, ...] | None = None
+
+
+def set_auto_scope(root: Path, exclusions: tuple[Path, ...]) -> None:
+    global _auto_root, auto_exclusions
+    _auto_root, auto_exclusions = root, exclusions
+
+
+def _excluded(root, path):
+    if _auto_root is None or root != _auto_root or auto_exclusions is None:
+        return False
+    if not path.is_relative_to(_auto_root) or any(path.is_relative_to(folder) for folder in auto_exclusions):
+        return True
+    directory = _auto_root
+    for part in path.relative_to(_auto_root).parts:
+        if part in {"..", "build", "vendor", "target", "coverage", ".cache"} or Path(part).name != part:
+            return True
+        directory = directory / Path(part).name
+        if directory.is_symlink() or any(
+            (directory / flag).exists() for flag in (".git", ".trace-off", ".trace-root")
+        ):
+            return True
+    return False
+
+
 def regular_file(root: Path, name: str, *, raise_missing=False) -> os.stat_result | None:
     parts = name.split("/")
     if (
@@ -36,6 +63,8 @@ def regular_file(root: Path, name: str, *, raise_missing=False) -> os.stat_resul
     ):
         return None
     path = root.joinpath(*parts)
+    if root == _auto_root and auto_exclusions is not None and (path in auto_exclusions or _excluded(root, path.parent)):
+        return None
     try:
         info = path.lstat()
         if stat.S_ISREG(info.st_mode) and not _redirected(info) and path.resolve() == path:
@@ -65,7 +94,7 @@ def inventory(root: Path, source_suffixes: tuple[str, ...] | None = None) -> dic
                 if child.casefold() in SKIP_DIRS or child.casefold().startswith(".env"):
                     continue
                 try:
-                    if not _redirected((base / child).lstat()):
+                    if not _redirected((base / child).lstat()) and not _excluded(root, base / child):
                         safe.append(child)
                 except OSError:
                     continue

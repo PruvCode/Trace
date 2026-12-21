@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from contextlib import closing
+import hashlib
 from importlib.resources import files
 import json
 from pathlib import Path
@@ -12,14 +13,39 @@ import tempfile
 
 from memory import entity_graph, entity_history, redact, store, structural
 from memory.opencode_files import require_local_paths
-from trace_memory import code_map, obsidian, project as project_mod
+from trace_memory import code_map, explorer_projection, obsidian, project as project_mod
 
 DATA_DIR = ".trace-graphs"
 PLUGIN_ID = "trace-code-graph"
+INSTALL_STAMP = ".trace-install.json"
 MAX_NODES = 50_000
 MAX_EDGES = 200_000
 MAX_FILE_BYTES = 8 * 1024 * 1024
 ASSETS = ("manifest.json", "main.js", "styles.css")
+
+# Exact SHA-256 hashes of previously released TRACE-owned plugin assets
+# so safe upgrades can replace unmodified v0.1.0 / v0.2.0 / v0.2.1 installations automatically.
+KNOWN_TRACE_ASSET_HASHES: dict[str, set[str]] = {
+    "manifest.json": {
+        "f5d6d318d7cdbf35ac8acde16f8c6feffc7539cc0a54afcf6d59e3faf3ddace3",  # v0.1.0
+        "3cfd4c8f2a1607884958b7e45267c53a588cf55dd9da22d80071c458bfcf1633",  # v0.2.0
+        "424f22fac742ed17c9fc5b13c46b3b6a1b08e06d9102bec61ab9627f9a12d7f6",  # v0.2.1
+    },
+    "main.js": {
+        "b7d47324292ad2ee4aa666ed33c35f5c142cb35b6ba443c0e15281a9af8f1d22",  # v0.1.0
+        "4433b679d1fc07d5dfcf4a78fa7a3a48676fcffd72e5e0374e56f6b599a04de3",  # v0.2.0
+        "ad95b21d00cf7fca1938bd63602e6cc9793d12aa57c0648f0ec84e4b178a7bb6",  # v0.2.1
+    },
+    "styles.css": {
+        "76a970b6647c856970eede0bf78b65a91eb47e29c61a13835d19557a9c8eb29c",  # v0.1.0
+        "bc92f5c2f826961cb6d8fad29e5a3fff13c6902fedb4611f0cb5422b5efd93ae",  # v0.2.0
+        "48a589871df561e130d4b4f870ea5b4f71cb843e6256761aee897ab28ed94f59",  # v0.2.1
+    },
+}
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def _json(value) -> str:
@@ -89,15 +115,23 @@ def export(project: Path, vault: Path, *, include_history: bool = False) -> Path
         raise ValueError("choose an Obsidian vault outside the indexed project")
     database = project_mod.require_db(project)
     structural.ensure_structural_memory(project)
+    slug, key = obsidian.project_identity(project)
+    project_name = redact.redact_text(project.name)[:100]
     with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=5)) as conn:
         conn.row_factory = sqlite3.Row
         conn.execute("BEGIN")
-        metadata, output = _snapshot(conn, redact.redact_text(project.name)[:100])
+        metadata, output = _snapshot(conn, project_name)
         if include_history:
             attached, records = entity_history.export(conn, project)
             output["history.json"] = _json(redact.redact_value({"attached": attached, "records": records}))
         metadata["history"] = include_history
-    slug, key = obsidian.project_identity(project)
+        # Unified v2 explorer projection (additive, backward-compatible with v1).
+        explorer_files = explorer_projection.build_projection(
+            conn, project, project_name, key, include_history=include_history,
+        )
+        output.update(explorer_files)
+        metadata["explorerVersion"] = explorer_projection.SCHEMA_VERSION
+        metadata["explorerMeta"] = "explorer-meta.json"
     base = f"{DATA_DIR}/{slug}-{key}"
     generation = code_map._publish_bundle(vault, base, output, max_file_bytes=MAX_FILE_BYTES).rsplit("/", 1)[1]
     entry = vault / base / "current.json"
@@ -105,29 +139,130 @@ def export(project: Path, vault: Path, *, include_history: bool = False) -> Path
     return entry
 
 
+def _read_install_stamp(target: Path) -> dict[str, str]:
+    stamp_path = target / INSTALL_STAMP
+    if not stamp_path.is_file():
+        return {}
+    try:
+        raw = json.loads(stamp_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+    hashes = raw.get("hashes") if isinstance(raw, dict) else None
+    if not isinstance(hashes, dict):
+        return {}
+    return {k: v for k, v in hashes.items() if isinstance(k, str) and isinstance(v, str)}
+
+
+def _write_stamp_bytes(version: str, hashes: dict[str, str]) -> bytes:
+    return (json.dumps({"pluginId": PLUGIN_ID, "version": version, "hashes": hashes}, sort_keys=True) + "\n").encode("utf-8")
+
+
+def _asset_is_trace_owned(name: str, existing_hash: str, new_hash: str, stamp: dict[str, str]) -> bool:
+    if existing_hash == new_hash:
+        return True
+    if stamp.get(name) == existing_hash:
+        return True
+    return existing_hash in KNOWN_TRACE_ASSET_HASHES.get(name, set())
+
+
 def install(vault: Path) -> Path:
-    """Install the packaged files while preserving the vault's plugin settings."""
+    """Install or safely upgrade packaged plugin files while preserving vault settings.
+
+    Refuses to overwrite any foreign or user-modified asset. Upgrades cleanly
+    when existing files match the packaged bytes, `.trace-install.json`, or
+    known prior TRACE release asset hashes.
+    """
     parent = vault / ".obsidian" / "plugins"
     target = parent / PLUGIN_ID
     require_local_paths(vault, parent, target)
     parent.mkdir(parents=True, exist_ok=True)
     assets = files("trace_memory").joinpath("obsidian_graph_plugin")
     content = {name: assets.joinpath(name).read_bytes() for name in ASSETS}
+    new_hashes = {name: _sha256(data) for name, data in content.items()}
+    try:
+        manifest_version = str(json.loads(content["manifest.json"].decode("utf-8")).get("version", "0.2.0"))
+    except (ValueError, UnicodeDecodeError):
+        manifest_version = "0.2.0"
+    stamp_bytes = _write_stamp_bytes(manifest_version, new_hashes)
+
     if not target.exists():
         with tempfile.TemporaryDirectory(dir=parent, prefix=".trace-plugin-") as temp:
             stage = Path(temp) / PLUGIN_ID
             stage.mkdir()
             for name, data in content.items():
                 (stage / name).write_bytes(data)
+            (stage / INSTALL_STAMP).write_bytes(stamp_bytes)
             require_local_paths(vault, target)
             try:
                 stage.rename(target)
             except OSError:
                 if not target.is_dir():
                     raise
+        return target
+
+    # Validate ALL existing assets before touching any file (preserves user edits & foreign files).
+    if not target.is_dir():
+        raise FileExistsError(f"existing plugin path is not a directory: {target.name}")
+    stamp = _read_install_stamp(target)
+    all_match = True
     for name, data in content.items():
         path = target / name
         require_local_paths(vault, path)
-        if not path.is_file() or path.stat().st_size != len(data) or path.read_bytes() != data:
+        if not path.exists():
+            all_match = False
+            continue
+        if not path.is_file():
             raise FileExistsError(f"existing plugin files were kept: {target.name}/{name}")
+        existing_bytes = path.read_bytes()
+        existing_hash = _sha256(existing_bytes)
+        if existing_hash != new_hashes[name]:
+            all_match = False
+        if not _asset_is_trace_owned(name, existing_hash, new_hashes[name], stamp):
+            raise FileExistsError(f"existing plugin files were kept: {target.name}/{name}")
+
+    if all_match:
+        # Ensure install stamp exists on already-current TRACE-owned directories.
+        stamp_path = target / INSTALL_STAMP
+        if not stamp_path.exists():
+            require_local_paths(vault, stamp_path)
+            with tempfile.NamedTemporaryFile(dir=target, prefix=".trace-stamp-", delete=False) as handle:
+                tmp_stamp = Path(handle.name)
+                handle.write(stamp_bytes)
+            try:
+                tmp_stamp.replace(stamp_path)
+            finally:
+                tmp_stamp.unlink(missing_ok=True)
+        return target
+
+    # Safe atomic upgrade with backup/rollback on failure. Preserves data.json and unrelated files.
+    backups: dict[str, bytes | None] = {}
+    staged: dict[str, Path] = {}
+    stamp_path = target / INSTALL_STAMP
+    require_local_paths(vault, stamp_path)
+    try:
+        for name in (*ASSETS, INSTALL_STAMP):
+            dest = target / name
+            require_local_paths(vault, dest)
+            backups[name] = dest.read_bytes() if dest.is_file() else None
+            payload = stamp_bytes if name == INSTALL_STAMP else content[name]
+            with tempfile.NamedTemporaryFile(dir=target, prefix=f".trace-upd-{name}-", delete=False) as handle:
+                tmp = Path(handle.name)
+                handle.write(payload)
+            staged[name] = tmp
+        for name, tmp in staged.items():
+            tmp.replace(target / name)
+    except Exception:
+        for name, old_data in backups.items():
+            dest = target / name
+            try:
+                if old_data is None:
+                    dest.unlink(missing_ok=True)
+                else:
+                    dest.write_bytes(old_data)
+            except OSError:
+                pass
+        raise
+    finally:
+        for tmp in staged.values():
+            tmp.unlink(missing_ok=True)
     return target

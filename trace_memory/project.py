@@ -87,7 +87,11 @@ def resolve_project(path: str | Path | None) -> Path:
 
 
 def db_path(project: Path) -> Path:
-    return project.resolve() / MEMORY_DIRNAME / DB_FILENAME
+    root = project.resolve()
+    if os.path.lexists(root / MEMORY_DIRNAME / "initial-scope"):
+        from trace_memory.autonomous import active_path
+        return active_path(root)
+    return root / MEMORY_DIRNAME / DB_FILENAME
 
 
 def memory_dir(project: Path) -> Path:

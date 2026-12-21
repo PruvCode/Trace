@@ -23,14 +23,17 @@ TRACE keeps each project's memory in a local SQLite database.
 uvx --from trace-recall trace bootstrap
 ```
 
-Bootstrap installs TRACE and configures detected **Codex, Claude Code, OpenCode and Antigravity** clients.
-No API key or model download required.
+**Local 0.1.3 candidate.** The public command installs the published version. For a local test, select the candidate wheel as the package source first.
 
-- Append `--preview` to see changes first or `--agent codex` to select a client.
-- Review permissions in your client and start a fresh session.
-- **Use the printed path for `trace` below.** Bootstrap leaves PATH unchanged.
+Choose **auto** on macOS or Linux. Select Claude Code or Codex, trusted folders and exclusions. Approve MiniLM for local semantic search if you want it. Each immediate child of a folder becomes a workspace unless Git or a `.trace-root` marker defines a closer boundary. Choose single-folder mode for one plain project.
 
-### 2. Check that memory works
+In Codex, select **Review hooks** and approve only the printed TRACE command for `UserPromptSubmit` and `Stop`. Complete this once before using `codex exec`. A changed command can require another review.
+
+Start a fresh chat. TRACE saves prompts and replies locally, indexes changed files in the background and supplies relevant context automatically. Stored memory is unencrypted. Your agent can send recalled text to its provider. Add `.trace-off` to exclude a folder. To revoke global automation, send **Disable TRACE automatic memory** in an enrolled chat. Existing data and separate project integrations remain.
+
+Choose **project** for the earlier per-project setup, including OpenCode, Antigravity and Windows. Use the printed executable path for optional CLI commands.
+
+### 2. Optional CLI checks
 
 ```sh
 trace doctor
@@ -40,7 +43,7 @@ trace context "retry attempts"
 
 The last command should return your decision. In a new chat in the same project, ask “How many retries did we choose?”
 
-### 3. Explore your code
+### 3. Optional code lookup
 
 ```sh
 trace index
@@ -49,6 +52,17 @@ trace graph --impact src/auth.py
 ```
 
 Use your own symbol and file path.
+
+### 4. Visualize project memory in Obsidian (optional)
+
+```sh
+trace obsidian --vault "/path/to/vault" --graph --include-history --install-view
+```
+
+Open **TRACE Memory Explorer** in Obsidian to inspect structural, episodic,
+transcript metadata, Git commit, and historical-reference layers with an
+interactive force-directed graph and evidence inspector. The existing Tree View
+is preserved. Keep the vault outside the indexed project. History can include file paths, commit subjects and decision summaries. Review it before syncing. See [USER_GUIDE.md](docs/memory-explorer/USER_GUIDE.md).
 
 <details>
 <summary>Other installs, upgrades and removal</summary>
@@ -67,7 +81,7 @@ Run `trace mcp` for other clients.
 **Upgrade**
 
 [Back up first](docs/release-lifecycle.md).
-Repeat `uvx --refresh --from trace-recall trace bootstrap` in each project.
+Repeat `uvx --refresh --from trace-recall trace bootstrap` once for automatic setup or in each project for project mode.
 For separate CLI installs, [upgrade with your package manager](docs/release-lifecycle.md#cli-packages).
 
 **Remove**

@@ -44,7 +44,7 @@ def production_bootstrap(run, cmd):
     # PyPI's release JSON can appear before the installer index catches up.
     for attempt in range(7):
         try:
-            return run(*cmd)
+            return run(*cmd, stdin="project\n")
         except RuntimeError as exc:
             if attempt == 6 or "trace-recall was not found in the package registry" not in str(exc):
                 raise
@@ -98,7 +98,7 @@ def verify(root, candidate, mode):
         # Only TRACE is supplied locally. Dependencies come from production.
         env["UV_FIND_LINKS"] = str(candidate if mode == "local" else root)
     cmd = ["uvx", "--from", "trace-recall", "trace", "bootstrap"]
-    print(production_bootstrap(run, cmd) if mode == "pypi.org" else run(*cmd))
+    print(production_bootstrap(run, cmd) if mode == "pypi.org" else run(*cmd, stdin="project\n"))
     runtime, = (profile / ".trace-memory/runtimes").iterdir()
     exe = binary(runtime / "bin")
     check(exe)
