@@ -90,6 +90,22 @@ def test_sharing_only_filler_words_does_not_retire_a_decision(db):
     assert "Postgres" in turns[0].messages[-1].content and turns[0].replaced_by is None
 
 
+def test_a_recorded_finding_outranks_a_turn_that_only_sounds_similar(db, monkeypatch):
+    from memory import semantic, session_context
+
+    noise(db)
+    say(db, "a", "Emails land in spam.", "Added a DMARC policy.")
+    monkeypatch.setattr(semantic, "message_scores", lambda conn, query, rows: {
+        key: 0.9 if "spam" in text else 0.0 for key, text in rows})
+    with store.connect(db) as conn:
+        event = episodic.record_event(conn, type="decision", source="agent", repo="r",
+                                      payload={"message": "Junk mail is filtered by the gateway."})
+        rows = session_context.search_context(conn, "Why is junk mail filtered for partners?")
+        assert (rows[0]["kind"], rows[0]["id"]) == ("event", event) and "spam" in rows[1]["content"]
+        # Words settle this one, so the similar-sounding turn stays out.
+        assert not any(t.by_meaning for t in transcript.search_turns(conn, "typo page wording"))
+
+
 def test_replacement_is_found_through_the_decision_it_replaces(db):
     noise(db)
     say(db, "a", "Which storage backs the response cache?", "The response cache uses hishel with SQLite storage.")
@@ -97,3 +113,13 @@ def test_replacement_is_found_through_the_decision_it_replaces(db):
     with store.connect(db) as conn:
         turns = transcript.search_turns(conn, "Which storage backs the response cache?")
     assert "Redis" in turns[0].messages[-1].content and turns[-1].replaced_by
+
+
+@pytest.mark.parametrize("history", [3, 40])
+def test_reworded_question_matches_by_meaning_with_packaged_vectors(db, history):
+    pytest.importorskip("wordllama")
+    noise(db, history)
+    say(db, "a", "Emails to Outlook users land in spam. What did you change?", "Added a DMARC policy.")
+    say(db, "b", "Write down the schedule.", "Staff salaries go out on the 25th of every month.")
+    assert "25th" in dialogue.recall(db, "now", "When do employees get paid?")
+    assert dialogue.recall(db, "now", "Who maintains the Android application?") == ""

@@ -34,6 +34,8 @@ def test_transcript_vectors_are_opt_in_scoped_and_invalidated(tmp_path, monkeypa
 
     encoder = Encoder()
     encoder.np = np
+    # Unsetting the model folder below must mean "no model", even where the static extra is installed.
+    monkeypatch.setattr(semantic, "_packaged_folder", lambda: None)
     monkeypatch.setenv("TRACE_SEMANTIC_MODEL_DIR", "/test/model")
     monkeypatch.setattr(semantic, "_model", lambda kind: encoder)
     project.init_project(tmp_path)

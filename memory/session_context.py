@@ -318,10 +318,10 @@ def search_context(
             candidates = [row for row in candidates if row[3]["kind"] == "event"]
             for order, turn in enumerate(turns):
                 replaced = {"replaced_by": turn.replaced_by} if turn.replaced_by else {}
-                # The same question asked before is an echo; a recorded finding outranks it.
+                # A recorded finding outranks an echo of this question and a turn that only sounds similar.
                 echo = " ".join(turn.messages[0].content.casefold().split()) == " ".join(parsed.text.casefold().split())
                 candidates.extend(
-                    (store_mod.MAX_LIMIT if replaced or echo else 1, False, order, {**msg.as_record(), "kind": "transcript", **replaced})
+                    (store_mod.MAX_LIMIT if replaced or echo or turn.by_meaning else 1, False, order, {**msg.as_record(), "kind": "transcript", **replaced})
                     for msg in turn.messages)
     results = []
     seen = set()

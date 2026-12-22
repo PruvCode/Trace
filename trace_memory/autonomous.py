@@ -147,7 +147,8 @@ def refresh(root, db, config, key, host=None):
                 if not allowed():
                     return
             with closing(store.connect(db)) as conn:
-                if config["semantic"] and (
+                embed = config["semantic"] or semantic.packaged()
+                if embed and (
                     previous.get("event_id") != event_id
                     or previous.get("latest") != latest
                     or previous.get("stamp") != stamp
@@ -163,7 +164,7 @@ def refresh(root, db, config, key, host=None):
                 elif previous.get("stamp") != stamp:
                     lookup.rebuild_terms(conn, root)
                 after = conn.execute("SELECT max(id) FROM transcript_messages").fetchone()[0]
-            previous = dict(status="ready", stamp=stamp, latest=latest, event_id=event_id, semantic=config["semantic"])
+            previous = dict(status="ready", stamp=stamp, latest=latest, event_id=event_id, semantic=embed)
             if latest == after and allowed() and structural.get_current_fingerprint(root) == stamp:
                 previous["peak_rss"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
                 previous["elapsed_ms"] = round(1000 * (time.monotonic() - started))

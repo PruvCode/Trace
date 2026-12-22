@@ -203,7 +203,8 @@ def test_long_decisions_are_shortened_and_redacted_in_lookups(repo):
     assert secret not in result
 
 
-def test_indexed_code_discovery_is_available_without_an_embedding_model(repo, capsys):
+def test_indexed_code_discovery_is_available_without_an_embedding_model(repo, capsys, monkeypatch):
+    monkeypatch.setattr(semantic, "_packaged_folder", lambda: None)
     (repo / "search.ts").write_text(
         "export function adjust() { /* Restore omitted padding before decoding. */ return true; }\n",
         encoding="utf-8",

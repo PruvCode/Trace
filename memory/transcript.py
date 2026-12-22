@@ -247,10 +247,13 @@ class Turn(NamedTuple):
     """A request and the reply it got."""
     messages: list[TranscriptMessage]
     replaced_by: int | None
+    by_meaning: bool = False  # Found by similarity alone, so weaker evidence than shared words.
 
 
 # Share of the query's informative weight a turn must match. Below it, say nothing.
 _MIN_COVERAGE = 0.34
+# A turn sharing this much of the query settles it; similar-sounding turns would only add noise.
+_CLEAR_COVERAGE = 0.75
 _TURN_STOP = store_mod._QUERY_STOP | store_mod._QUESTION_OPENERS | {
     "any", "all", "been", "but", "come", "get", "got", "its", "long", "made", "make", "many", "may", "much",
     "need", "new", "still", "them", "they", "use", "used", "before", "stay", "whether",
@@ -267,12 +270,16 @@ _REPLACES = re.compile(r"\b(replac(?:es|ed|ing)|supersed(?:es|ed|ing)|no longer|
                        r"(?:moved|switched|migrated) (?:\w+ ){0,3}(?:from|off))\b", re.I)
 
 
+def informative_words(text: str) -> list[str]:
+    """The words that carry a text's topic, without question words and fillers."""
+    return [word for word in re.findall(r"\w+(?:[./-]\w+)*", text.casefold())
+            if len(word) > 1 and word not in _TURN_STOP]
+
+
 def _turn_terms(text: str) -> dict[str, str]:
     """Map each informative word to an FTS expression covering its regular endings."""
     terms = {}
-    for word in re.findall(r"\w+(?:[./-]\w+)*", text.casefold()):
-        if len(word) < 2 or word in _TURN_STOP:
-            continue
+    for word in informative_words(text):
         forms = {word}
         if word.isalpha() and len(word) > 3:
             forms = {word, *store_mod._word_forms(word), *store_mod._verb_forms(word)}
@@ -304,6 +311,23 @@ def _replacements(conn, clauses, params) -> Iterator[list[TranscriptMessage]]:
             yield _turn_messages(conn, clauses, params, session, head)
 
 
+def _similar_turns(conn, query, clauses, params) -> dict[tuple[str, int], float]:
+    """Best similarity of each recent turn's request or reply to the query, when a local model is installed."""
+    from memory import semantic
+
+    # shortcut: compares the newest 4,000 messages; store vectors per turn if older ones must match by meaning.
+    rows = conn.execute(f"SELECT tm.id, tm.session_id, tm.role, tm.content FROM transcript_messages tm"
+                        f" WHERE {' AND '.join(clauses)} ORDER BY tm.id DESC LIMIT 4000", params).fetchall()[::-1]
+    scores = semantic.message_scores(conn, query, [(row[0], row[3]) for row in rows])
+    heads, best = {}, {}
+    for message_id, session, role, _ in rows:
+        if role == "user" or session not in heads:
+            heads[session] = message_id
+        head = (session, heads[session])
+        best[head] = max(best.get(head, 0.0), scores.get(message_id, 0.0))
+    return best if scores else {}
+
+
 def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) -> list[Turn]:
     """Prior turns that cover enough of the query, best first; replaced ones last.
 
@@ -315,6 +339,8 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
     if filters is None or not terms:
         return []
     clauses, params = filters
+    from memory import semantic
+
     where = " AND ".join([*clauses, "transcript_messages_fts MATCH ?"])
     # Counting turns would read the whole table; half the newest id is close enough to weigh words.
     total = (conn.execute("SELECT max(id) FROM transcript_messages").fetchone()[0] or 0) // 2
@@ -329,10 +355,14 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
         weights[term] = math.log(1 + (max(total, len(heads)) - len(heads) + 0.5) / (len(heads) + 0.5))
         for head in heads:
             matched[head].add(term)
-    floor = _MIN_COVERAGE * sum(weights.values())
-    scores = {head: sum(weights[term] for term in found) for head, found in matched.items()}
-    ranked = sorted((head for head in scores if scores[head] >= floor),
-                    key=lambda head: (scores[head], head[1]), reverse=True)
+    total_weight = sum(weights.values())
+    coverage = {head: sum(weights[term] for term in found) / total_weight for head, found in matched.items()}
+    similar = _similar_turns(conn, query, clauses, params)
+    by_meaning = set() if max(coverage.values(), default=0) >= _CLEAR_COVERAGE else {
+        head for head, score in similar.items()
+        if score >= semantic.MIN_TURN_SIMILARITY and coverage.get(head, 0) < _MIN_COVERAGE}
+    ranked = sorted(by_meaning.union(head for head, share in coverage.items() if share >= _MIN_COVERAGE),
+                    key=lambda head: (coverage.get(head, 0) + similar.get(head, 0), head[1]), reverse=True)
     turns = []
     for session, head in ranked:
         messages = _turn_messages(conn, clauses, params, session, head)
@@ -359,7 +389,8 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
     for i, messages in enumerate(turns):
         newer = [other[0].id for j, other in enumerate(turns) if other[0].id > messages[0].id
                  and _REPLACES.search(texts[j]) and len(subjects[i] & subjects[j]) >= 3]
-        result.append(Turn(messages, min(newer, default=None)))
+        result.append(Turn(messages, min(newer, default=None),
+                           (messages[0].session_id, messages[0].id) in by_meaning))
     return sorted(result, key=lambda turn: turn.replaced_by is not None)[:limit]
 
 

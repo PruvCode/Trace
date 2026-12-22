@@ -1,6 +1,7 @@
 """Optional offline MiniLM retrieval over derived vectors in the project database."""
 
 from functools import lru_cache
+from importlib.util import find_spec
 from dataclasses import dataclass, replace
 import hashlib
 import json
@@ -39,8 +40,11 @@ CODERANK = ModelSpec(
     "91f1def9b9391fdabe028cd3f3fcc4efd34e5d1f08c3bf2de513ebb5911a1854",
     "Represent this query for searching relevant code: ",
 )
+# Word vectors that ship inside the wordllama wheel, so no model download is needed.
+STATIC = ModelSpec("wordllama-l2-256-format-1", 256, "weights/l2_supercat_256.safetensors", "", "")
 MAX_DOCUMENTS = 10_000
 MIN_SIMILARITY = {"code": 0.23, "event": 0.34}
+MIN_TURN_SIMILARITY = 0.36
 _EVENT_ROWS = (
     "SELECT e.* FROM events e WHERE e.task_id IS NULL AND e.source <> 'capture' "
     "AND e.type IN ('decision','investigation','observation','attempt') "
@@ -150,15 +154,55 @@ class LocalModel:
         return pooled / norms
 
 
+class StaticModel:
+    """Average the packaged word vectors: no inference, thousands of texts per second."""
+
+    def __init__(self, folder: Path, spec: ModelSpec):
+        try:
+            import numpy as np
+            from safetensors.numpy import load_file
+            from tokenizers import Tokenizer
+        except ImportError as exc:
+            raise ValueError("Install TRACE with the static extra to use packaged word vectors.") from exc
+        self.np = np
+        self.spec = spec
+        self.table = load_file(folder / spec.model_path)["embedding.weight"].astype("<f4")
+        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizers/l2_supercat_tokenizer_config.json"))
+        self.tokenizer.no_padding()
+        self.tokenizer.enable_truncation(max_length=256)
+
+    def encode(self, texts):
+        np = self.np
+        vectors = np.zeros((len(texts), self.spec.dimension), dtype="<f4")
+        for vector, tokens in zip(vectors, self.tokenizer.encode_batch(texts, add_special_tokens=False), strict=True):
+            if tokens.ids:
+                vector[:] = self.table[tokens.ids].mean(axis=0)
+        return vectors / np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9)
+
+
 @lru_cache(maxsize=2)
 def _open_model(folder, spec):
-    return LocalModel(folder, spec)
+    return (StaticModel if spec is STATIC else LocalModel)(folder, spec)
+
+
+@lru_cache(maxsize=1)
+def _packaged_folder():
+    found = find_spec("wordllama")
+    return str(Path(found.origin).parent) if found and found.origin else None
+
+
+def packaged():
+    """True when the active model needs no download or setup, so indexes can include it by default."""
+    return _spec("transcript")[0] is STATIC
 
 
 def _spec(kind):
     if kind == "code" and (code_folder := os.environ.get("TRACE_CODE_MODEL_DIR")):
         return CODERANK, code_folder
-    return MINILM, os.environ.get("TRACE_SEMANTIC_MODEL_DIR")
+    folder = os.environ.get("TRACE_SEMANTIC_MODEL_DIR")
+    if not folder and (packaged := _packaged_folder()):
+        return STATIC, packaged
+    return MINILM, folder
 
 
 def _model(kind):
@@ -217,7 +261,7 @@ def _conversation_rows(conn, *, indexed=False, exclude_session=None):
         extra = ", v.vector, v.digest"
         join = (" JOIN semantic_vectors v ON v.kind='transcript' AND v.key=CAST(tm.id AS TEXT)"
                 " AND v.stamp=tm.timestamp AND v.model=?")
-        args.insert(0, MINILM.version)
+        args.insert(0, _spec("transcript")[0].version)
     return conn.execute(
         f"SELECT tm.*{extra} FROM transcript_messages tm{join} WHERE " + " AND ".join(clauses)
         + " ORDER BY tm.id DESC LIMIT ?", (*args, MAX_DOCUMENTS),
@@ -479,7 +523,44 @@ def _rank(conn, query, kind, scope="all", *, file=None):
     return [row for _, row in ranked[:64]], "hybrid" if ranked else "lexical (no close semantic matches)"
 
 
-def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=False):
+def _topic(text):
+    """Averaged word vectors weigh every word alike, so shared fillers would make any two questions look close."""
+    return " ".join(transcript.informative_words(text))
+
+
+def message_scores(conn, query, messages):
+    """Similarity of each (id, text) to the query; empty when no local model is ready."""
+    spec, folder = _spec("transcript")
+    if not folder or not messages:
+        return {}
+    digests = {}
+    try:
+        model = _model("transcript")
+        if spec is STATIC:
+            ids = [key for key, _ in messages]
+            matrix = model.encode([_topic(text) for _, text in messages])
+        elif _table_exists(conn):
+            rows = conn.execute(
+                "SELECT key, vector, digest FROM semantic_vectors WHERE kind='transcript' AND model=? AND length(vector)=?"
+                " AND key IN (SELECT CAST(value AS TEXT) FROM json_each(?))",
+                (spec.version, spec.dimension * 4, json.dumps([key for key, _ in messages]))).fetchall()
+            digests = {int(row[0]): row[2] for row in rows}
+            ids = list(digests)
+            matrix = model.np.frombuffer(b"".join(row[1] for row in rows), dtype="<f4").reshape(len(rows), -1)
+        else:
+            return {}
+        query = redact.redact_text(query)[:512]
+        wanted = model.encode([_topic(query) if spec is STATIC else query])[0]
+        scores = dict(zip(ids, map(float, matrix @ wanted)))
+    except Exception:
+        return {}  # Recall must keep working when the optional model does not.
+    # A message edited since indexing must not match through its old vector. Hashing is slow, so check only matches.
+    texts = dict(messages)
+    return {key: score for key, score in scores.items() if key not in digests or score < MIN_TURN_SIMILARITY
+            or hashlib.sha256(redact.redact_text(texts[key]).encode()).hexdigest() == digests[key]}
+
+
+def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=False, floor=0.24):
     """Fuse current conversation turns, preserving transcript IDs and lexical fallback."""
     from memory.session_context import _usable_message
 
