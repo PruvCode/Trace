@@ -59,3 +59,15 @@ def test_a_local_variable_is_not_reported_as_the_caller(tmp_path):
         "export function run() { return 1; }\nexport function live() { const x = run(); return x; }\n", encoding="utf-8")
     project.init_project(tmp_path)
     assert [row["caller"] for row in project.callers_page(tmp_path, "run")["callers"]] == ["live"]
+
+
+def test_production_callers_come_before_tests(tmp_path):
+    (tmp_path / "a.test.ts").write_text(
+        "import { run } from './run';\n" + "".join(f"export function t{i}() {{ return run(); }}\n" for i in range(12)),
+        encoding="utf-8")
+    (tmp_path / "run.ts").write_text("export async function run<T>() { return 1; }\n", encoding="utf-8")
+    (tmp_path / "use.ts").write_text(
+        "import { run } from './run';\nexport async function live() { const x = await run<string>(); return x; }\n",
+        encoding="utf-8")
+    project.init_project(tmp_path)
+    assert project.callers_page(tmp_path, "run")["callers"][0] == {"caller": "live", "file": "use.ts", "line": 2}

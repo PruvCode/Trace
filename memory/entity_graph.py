@@ -9,7 +9,7 @@ import json
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
-from memory import polyglot, store
+from memory import polyglot, source_files, store
 from memory.code_graph import Resolution
 from memory.graph_model import Fragment
 from memory.web_structure import TS_SUFFIXES
@@ -328,7 +328,8 @@ def callers(conn, selector: str, limit: int = 10, offset: int = 0, *, include_un
     sites = conn.execute(
         "SELECT n.name AS caller, e.path AS file, e.line FROM graph_edges e "
         "JOIN graph_nodes n ON n.id=e.source_id WHERE e.target_id=? AND e.kind='CALLS' "
-        "ORDER BY e.path, e.line, e.byte_column, e.id LIMIT ? OFFSET ?", (target["id"], limit, offset),
+        f"ORDER BY {source_files.test_path_sql('e.path')}, e.path, e.line, e.byte_column, e.id LIMIT ? OFFSET ?",
+        (target["id"], limit, offset),
     )
     page.update(target=target, callers=[dict(row) for row in sites], total=total,
                 next_offset=offset + limit if offset + limit < total else None)
