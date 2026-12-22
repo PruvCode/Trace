@@ -197,3 +197,25 @@ python -m pip install -c constraints.txt .
 In Windows PowerShell use `python -m venv .venv` and
 `.\.venv\Scripts\Activate.ps1` for creation and activation. Change to the
 project you want to manage, then run `trace install --all` and `trace doctor`.
+
+## Agents in parallel worktrees
+
+Each Git worktree has its own TRACE database. To let agents in different worktrees recall each
+other's conversations, set up TRACE in the main checkout and run:
+
+```bash
+trace worktrees on
+```
+
+Then run `trace bootstrap --project <worktree>` in each worktree. New conversations there are
+also saved in the main checkout, and every worktree recalls from it. Recalled messages name the
+worktree they came from. They stay available after a worktree is removed.
+
+- Code indexes and recorded events stay in each worktree. MCP memory tools also search only the
+  local worktree, so sharing covers automatic recall.
+- Sessions assigned to a task are not shared, and earlier copies of them are removed.
+- `trace reset` in a worktree also deletes its shared copies. In the main checkout it deletes the
+  shared memory and turns sharing off.
+- Pausing a host in the main checkout stops sharing for that host. `trace worktrees off` stops
+  sharing and keeps what was already saved.
+- Automatic setup keeps every branch separate and cannot share.

@@ -905,6 +905,15 @@ class OpenCodeCaptureService:
             "updated_at": time.time(),
         }
 
+    def _share(self) -> Path | None:
+        from memory import worktrees
+
+        try:
+            return worktrees.share(self.project_path, self.trace_db_path, "opencode")
+        except Exception as exc:  # noqa: BLE001 - sharing must not end capture; the next pause retries
+            self._log(f"could not share memory with the main checkout: {type(exc).__name__}")
+            return None
+
     def _handle_signal(self, signum, frame):
         self._running = False
 
@@ -949,7 +958,7 @@ class OpenCodeCaptureService:
                     # The conversation paused: a good moment to embed what was captured.
                     from memory import semantic
 
-                    indexer = semantic.index_conversations_later(self.trace_db_path)
+                    indexer = semantic.index_conversations_later(self._share() or self.trace_db_path)
                     unindexed = False
                 delay = min(POLL_SECONDS * (2 ** min(failures, 5)), 30.0)
                 deadline = time.monotonic() + delay

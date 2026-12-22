@@ -289,10 +289,14 @@ def get_message_start_context(
 
     # RES-01 + Section 07 Economic Activation Policy: single production gate
     # governing BYPASS vs MEMORY vs deeper fallback in host automatic hooks.
-    from memory import context_manager, query_intelligence
+    from memory import context_manager, query_intelligence, worktrees
 
+    try:
+        shared = worktrees.recall_db(project, db, current_sid) if db.is_file() else None
+    except (OSError, sqlite3.Error):
+        shared = None
     is_redundant_cont = has_redundant_continuation(
-        db, current_sid, explicit_continuation=continuation, opencode_db_path=opencode_db_path
+        shared or db, current_sid, explicit_continuation=continuation, opencode_db_path=opencode_db_path
     )
     eng = query_intelligence.analyze(query or "")
     if is_redundant_cont:
@@ -349,8 +353,9 @@ def get_message_start_context(
             stats["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
             return {"items": [], "text": "", "truncated": False, "stats": stats}
 
-    result = session_context_mod.get_session_start_context(
+    result = worktrees.start_context(
         db,
+        shared,
         exclude_session_id=current_sid,
         max_items=max_items,
         max_chars=max_chars,

@@ -366,6 +366,7 @@ def _relevant_messages(conn: sqlite3.Connection, query: str, exclude_session_id:
         if turns:
             return [{"kind": "message", "role": msg.role, "session": msg.session_id, "when": msg.timestamp,
                      "text": _truncate(redact_mod.redact_text(msg.content.strip()), MAX_ITEM_CHARS)[0],
+                     "worktree": msg.metadata.get("worktree"),
                      **({"replaced": True} if turn.replaced_by else {})}
                     for turn in turns for msg in turn.messages][:limit]
         match = " OR ".join(prefixes) if symbols else query
@@ -409,7 +410,8 @@ def _relevant_messages(conn: sqlite3.Connection, query: str, exclude_session_id:
             continue
         cap = MAX_ASSISTANT_ITEM_CHARS if msg.role == "assistant" and task_id is None else MAX_ITEM_CHARS
         out.append({"kind": "message", "role": msg.role, "text": _truncate(redact_mod.redact_text(content), cap)[0],
-                    "session": msg.session_id, "when": msg.timestamp})
+                    "session": msg.session_id, "when": msg.timestamp,
+                    "worktree": msg.metadata.get("worktree")})
         if len(out) >= limit:
             break
     return out

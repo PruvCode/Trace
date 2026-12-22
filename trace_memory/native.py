@@ -207,10 +207,15 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
         _diagnostic(project, host, "failed", reason)
         print(f"TRACE native capture unavailable ({reason})", file=sys.stderr)
         return {}
-    if stopped or host == "antigravity":  # Antigravity has no hook for finished replies.
-        from memory import semantic
+    from memory import semantic, worktrees
 
-        semantic.index_conversations_later(db)
+    try:
+        shared = worktrees.share(project, db, host, session)
+    except (OSError, ValueError, sqlite3.Error, TraceUserError) as exc:
+        shared = None  # The next message in this session shares this one too.
+        print(f"TRACE could not share memory with the main checkout ({type(exc).__name__})", file=sys.stderr)
+    if stopped or host == "antigravity":  # Antigravity has no hook for finished replies.
+        semantic.index_conversations_later(shared or db)
     if stopped:
         return {}
     context = dialogue.recall(db, session, prompt)
