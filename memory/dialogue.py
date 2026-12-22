@@ -61,10 +61,13 @@ def recall(db: Path, session: str, query: str) -> str:
         query=clean_query,
         exclude_session_id=session or None,
     )
-    if brief_block:
-        return brief_block
     result = session_context.get_session_start_context(
         db, exclude_session_id=session, query=clean_query,
         max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=project_root, notes_first=True,
     )
-    return result.get("notes") or synthetic.render_user_block(result["items"])
+    history = result.get("notes") or synthetic.render_user_block(result["items"])
+    if not brief_block:
+        return history
+    # The brief carries recorded decisions; add the matching conversation when it fits.
+    combined = f"{brief_block}\n{history}"
+    return combined if result["stats"].get("relevant_items") and len(combined) <= MAX_CONTEXT_CHARS else brief_block

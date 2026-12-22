@@ -7,12 +7,17 @@ FTS5 for search, bounded results, deterministic ordering.
 from __future__ import annotations
 
 import json
+import math
+import re
 import sqlite3
+from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
+from typing import NamedTuple
 
 from memory import redact as redact_mod
 from memory import store as store_mod
+from memory import synthetic
 
 ROLES = frozenset({"user", "assistant", "system", "tool"})
 DECISION_WORDS = ("approved", "agreed", "decided", "decision", "must", "never", "requires")
@@ -144,6 +149,40 @@ def _row_to_message(row: sqlite3.Row) -> TranscriptMessage:
     )
 
 
+def _scope(conn, *, session_id=None, role=None, unassigned_only=False, task_id=None, exclude_session_id=None,
+           exclude_superseded=None, conversation_only=False) -> tuple[list[str], list] | None:
+    """SQL filters shared by every transcript search; None when the scope cannot match."""
+    clauses: list[str] = []
+    params: list = []
+    if conversation_only:
+        clauses.append("tm.role IN ('user', 'assistant')")
+    if exclude_superseded and store_mod.has_evidence_schema(conn):
+        ids = json.dumps(exclude_superseded)
+        clauses.append(_ACTIVE_EVIDENCE)
+        params.extend((ids, ids))
+    if session_id is not None:
+        if not isinstance(session_id, str) or not session_id.strip():
+            raise ValueError("session_id must be a non-empty string or None")
+        clauses.append("tm.session_id = ?")
+        params.append(session_id.strip())
+    if role is not None:
+        clauses.append("tm.role = ?")
+        params.append(role)
+    if task_id is not None:
+        if unassigned_only:
+            raise ValueError("task_id and unassigned_only are mutually exclusive")
+        if not store_mod.has_session_bindings(conn):
+            return None
+        clauses.append(f"tm.session_id IN ({_BOUND_SESSIONS} AND task_sessions.task_id = ?)")
+        params.append(task_id)
+    elif unassigned_only and store_mod.has_session_bindings(conn):
+        clauses.append(_UNASSIGNED_SESSION)
+    if exclude_session_id is not None:
+        clauses.append("tm.session_id <> ?")
+        params.append(exclude_session_id)
+    return clauses, params
+
+
 def search_messages(
     conn: sqlite3.Connection,
     *,
@@ -168,34 +207,14 @@ def search_messages(
     if role is not None and role not in ROLES:
         raise ValueError(f"unknown role filter {role!r}; expected one of {sorted(ROLES)}")
 
-    clauses: list[str] = []
-    params: list = []
-    if conversation_only:
-        clauses.append("tm.role IN ('user', 'assistant')")
-    if exclude_superseded and store_mod.has_evidence_schema(conn):
-        ids = json.dumps(exclude_superseded)
-        clauses.append(_ACTIVE_EVIDENCE)
-        params.extend((ids, ids))
-    if session_id is not None:
-        if not isinstance(session_id, str) or not session_id.strip():
-            raise ValueError("session_id must be a non-empty string or None")
-        clauses.append("tm.session_id = ?")
-        params.append(session_id.strip())
-    if role is not None:
-        clauses.append("tm.role = ?")
-        params.append(role)
-    if task_id is not None:
-        if unassigned_only:
-            raise ValueError("task_id and unassigned_only are mutually exclusive")
-        if not store_mod.has_session_bindings(conn):
-            return []
-        clauses.append(f"tm.session_id IN ({_BOUND_SESSIONS} AND task_sessions.task_id = ?)")
-        params.append(task_id)
-    elif unassigned_only and store_mod.has_session_bindings(conn):
-        clauses.append(_UNASSIGNED_SESSION)
-    if exclude_session_id is not None:
-        clauses.append("tm.session_id <> ?")
-        params.append(exclude_session_id)
+    scope = _scope(
+        conn, session_id=session_id, role=role, unassigned_only=unassigned_only, task_id=task_id,
+        exclude_session_id=exclude_session_id, exclude_superseded=exclude_superseded,
+        conversation_only=conversation_only,
+    )
+    if scope is None:
+        return []
+    clauses, params = scope
     join = ""
     tier, ranking = "0", ()
     order = "tm.id"
@@ -223,6 +242,88 @@ def search_messages(
     return [_row_to_message(row) for row in rows]
 
 
+class Turn(NamedTuple):
+    """A request and the reply it got."""
+    messages: list[TranscriptMessage]
+    replaced_by: int | None
+
+
+# Share of the query's informative weight a turn must match. Below it, say nothing.
+_MIN_COVERAGE = 0.34
+_TURN_STOP = store_mod._QUERY_STOP | store_mod._QUESTION_OPENERS | {
+    "any", "all", "been", "but", "come", "get", "got", "its", "long", "made", "make", "many", "may", "much",
+    "need", "new", "still", "them", "they", "use", "used", "before", "stay", "whether",
+}
+# A new policy announces itself; "added X instead of Y" on its own does not retire anything.
+_REPLACES = re.compile(r"\b(replac(?:es|ed|ing)|supersed(?:es|ed|ing)|no longer|"
+                       r"(?:moved|switched|migrated) (?:\w+ ){0,3}(?:from|off))\b", re.I)
+
+
+def _turn_terms(text: str) -> dict[str, str]:
+    """Map each informative word to an FTS expression covering its regular endings."""
+    terms = {}
+    for word in re.findall(r"\w+(?:[./-]\w+)*", text.casefold()):
+        if len(word) < 2 or word in _TURN_STOP:
+            continue
+        forms = {word}
+        if word.isalpha() and len(word) > 3:
+            forms = {word, *store_mod._word_forms(word), *store_mod._verb_forms(word)}
+        terms[word] = " OR ".join(
+            store_mod._fts_literal(form) + ("*" if form.isalpha() and len(form) > 3 else "") for form in sorted(forms))
+    return terms
+
+
+def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) -> list[Turn]:
+    """Prior turns that cover enough of the query, best first; replaced ones last.
+
+    Matching a request returns its reply too: the reply usually holds the answer
+    and often shares no words with the question. Takes search_messages' scope filters.
+    """
+    filters = _scope(conn, conversation_only=True, **scope)
+    terms = dict(list(_turn_terms(query).items())[:12])
+    if filters is None or not terms:
+        return []
+    clauses, params = filters
+    where = " AND ".join([*clauses, "transcript_messages_fts MATCH ?"])
+    total = conn.execute("SELECT count(*) FROM transcript_messages WHERE role = 'user'").fetchone()[0]
+    weights, matched = {}, defaultdict(set)
+    for term, match in terms.items():
+        # shortcut: a very common word is read from its newest 2,000 hits; persist turn ids if that misses.
+        heads = {tuple(row) for row in conn.execute(
+            "SELECT tm.session_id, coalesce((SELECT max(ask.id) FROM transcript_messages ask WHERE ask.session_id ="
+            " tm.session_id AND ask.role = 'user' AND ask.id <= tm.id), tm.id) FROM transcript_messages tm"
+            " JOIN transcript_messages_fts ON transcript_messages_fts.rowid = tm.id"
+            f" WHERE {where} ORDER BY tm.id DESC LIMIT 2000", (*params, f"content : ({match})"))}
+        weights[term] = math.log(1 + (max(total, len(heads)) - len(heads) + 0.5) / (len(heads) + 0.5))
+        for head in heads:
+            matched[head].add(term)
+    floor = _MIN_COVERAGE * sum(weights.values())
+    scores = {head: sum(weights[term] for term in found) for head, found in matched.items()}
+    ranked = sorted((head for head in scores if scores[head] >= floor),
+                    key=lambda head: (scores[head], head[1]), reverse=True)
+    turns = []
+    for session, head in ranked:
+        rows = conn.execute(
+            f"SELECT tm.* FROM transcript_messages tm WHERE {' AND '.join([*clauses, 'tm.session_id = ?'])}"
+            " AND tm.id >= ? AND tm.id < coalesce((SELECT min(id) FROM transcript_messages WHERE session_id = ?"
+            " AND role = 'user' AND id > ?), 9223372036854775807) ORDER BY tm.id",
+            (*params, session, head, session, head)).fetchall()
+        messages = [m for m in map(_row_to_message, rows) if is_usable(conn, m)]
+        # A question nobody answered is not evidence.
+        if messages and not (messages[-1].role == "user" and messages[-1].content.rstrip().endswith("?")):
+            turns.append(messages)
+        if len(turns) == max(limit, 6):
+            break
+    texts = [" ".join(m.content for m in messages) for messages in turns]
+    subjects = [set(_turn_terms(text).values()) for text in texts]
+    result = []
+    for i, messages in enumerate(turns):
+        newer = [other[0].id for j, other in enumerate(turns) if other[0].id > messages[0].id
+                 and _REPLACES.search(texts[j]) and len(subjects[i] & subjects[j]) >= 3]
+        result.append(Turn(messages, min(newer, default=None)))
+    return sorted(result, key=lambda turn: turn.replaced_by is not None)[:limit]
+
+
 def get_session_messages(
     conn: sqlite3.Connection,
     session_id: str,
@@ -242,6 +343,15 @@ def get_session_messages(
 
 # Captured OpenCode parts that are status markers, not conversation.
 NON_CONVERSATIONAL_PART_TYPES = ("step-finish", "step-start", "tool", "reasoning")
+
+
+def is_usable(conn: sqlite3.Connection, msg: TranscriptMessage) -> bool:
+    """Complete conversation text from a main session, not TRACE's own output."""
+    return bool(msg.content.strip() and msg.role in ("user", "assistant")
+                and not msg.metadata.get("incomplete")
+                and msg.metadata.get("part_type") not in NON_CONVERSATIONAL_PART_TYPES
+                and not synthetic.is_synthetic_memory_text(msg.content)
+                and not session_parent(conn, msg.session_id))
 
 
 def get_recent_conversation(

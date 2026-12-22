@@ -1,0 +1,75 @@
+"""Recall returns a request together with the reply that answered it."""
+
+import pytest
+
+from memory import dialogue, episodic, store, transcript
+
+
+@pytest.fixture
+def db(tmp_path):
+    path = tmp_path / ".agent-memory" / "memory.db"
+    path.parent.mkdir()
+    with store.connect(path) as conn:
+        store.init_schema(conn)
+    return path
+
+
+def say(db, session, ask, reply=None):
+    with store.connect(db) as conn:
+        first = transcript.record_message(conn, session_id=session, role="user", content=ask)
+        if reply:
+            transcript.record_message(conn, session_id=session, role="assistant", content=reply)
+    return first
+
+
+def noise(db, count=20):
+    for i in range(count):
+        say(db, f"noise{i}", f"Fix the typo on page {i}.", f"Corrected the wording on page {i}.")
+
+
+def test_recall_returns_the_answer_not_just_the_question(db):
+    noise(db)
+    say(db, "a", "Why does the connection pool keep exhausting in staging?", "Streamed responses were never closed.")
+    assert "never closed" in dialogue.recall(db, "now", "What exhausted the connection pool in staging?")
+
+
+def test_a_question_is_not_a_requirement(db, monkeypatch):
+    noise(db)
+    say(db, "a", "What retry policy should the wrapper use by default?", "Three attempts.")
+    say(db, "b", "Which colour must the banner use? Always blue.", "Done.")
+    for mode in ("legacy", "adaptive"):
+        monkeypatch.setenv("TRACE_CONTEXT_DELIVERY_MODE", mode)
+        monkeypatch.setenv("TRACE_RENDERER", "r1")
+        assert "should the wrapper" not in dialogue.recall(db, "now", "What is the default sidebar width?")
+    assert "Always blue" in dialogue.recall(db, "now", "Which colour does the banner use?")
+
+
+def test_replaced_decision_comes_last_and_is_labelled(db):
+    noise(db)
+    old = say(db, "a", "What retry policy do we use for requests?", "Retry policy: 3 attempts, fixed backoff.")
+    new = say(db, "b", "Revisit the retry policy for requests.", "Replacing the retry policy: 5 attempts, jitter backoff.")
+    with store.connect(db) as conn:
+        turns = transcript.search_turns(conn, "retry policy backoff")
+    assert [(t.messages[0].id, t.replaced_by) for t in turns] == [(new, None), (old, new)]
+    assert dialogue.recall(db, "now", "What retry policy backoff applies?").count('"replaced_later":true') == 2
+
+
+def test_unrelated_and_unanswered_questions_return_nothing(db):
+    noise(db)
+    say(db, "a", "Which message queue did we choose?")
+    with store.connect(db) as conn:
+        assert transcript.search_turns(conn, "Which message queue did we choose?") == []
+        assert transcript.search_turns(conn, "Who maintains the Android application?") == []
+        assert transcript.search_turns(conn, "?!") == []
+
+
+def test_turns_respect_session_and_evidence_scope(db):
+    noise(db)
+    say(db, "a", "Where do uploads live?", "Uploads live in bucket alpha.")
+    with store.connect(db) as conn:
+        assert transcript.search_turns(conn, "where uploads live", exclude_session_id="a") == []
+        assert transcript.search_turns(conn, "where uploads live", task_id="other") == []
+        ids = [m.id for t in transcript.search_turns(conn, "where uploads live") for m in t.messages]
+        event = episodic.record_event(conn, type="decision", source="agent", repo="r",
+                                      payload={"message": "Uploads live in alpha."}, evidence=[{"type": "transcript", "message_id": i} for i in ids])
+        assert transcript.search_turns(conn, "where uploads live", exclude_superseded=[event]) == []
