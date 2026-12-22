@@ -6,7 +6,7 @@ import ast
 from collections import defaultdict
 from typing import NamedTuple
 
-from memory.graph_model import Observation
+from memory.graph_model import ClassMethod, Observation
 
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 _DEFINITIONS = (*_FUNCTIONS, ast.ClassDef)
@@ -46,11 +46,7 @@ def _arguments(node):
 
 def _receiver(method):
     positional = [*method.args.posonlyargs, *method.args.args]
-    decorators = method.decorator_list
-    if positional and (
-        not decorators
-        or (len(decorators) == 1 and isinstance(decorators[0], ast.Name) and decorators[0].id == "classmethod")
-    ):
+    if positional and not any(isinstance(item, ast.Name) and item.id == "staticmethod" for item in method.decorator_list):
         return positional[0].arg
     return None
 
@@ -79,14 +75,31 @@ def _binding_candidates(name, scope, scopes, bindings, line):
     return []
 
 
-def _own_method(scope, receiver, member, parents, bindings, written_methods):
-    owner = parents.get(scope)
-    if not isinstance(scope, _FUNCTIONS) or not isinstance(owner, ast.ClassDef) or _receiver(scope) != receiver:
-        return None
-    if len(bindings[scope][receiver]) != 1 or (owner, member) in written_methods:
-        return None
-    if "__getattribute__" in bindings[owner]:
-        return None
+def _module_class(name, tree, bindings):
+    """The class a module-level name always refers to, when it is defined in this module."""
+    found = bindings[tree].get(name, ())
+    if len(found) == 1 and found[0] and not found[0].module and not found[0].level:
+        return next((n for n in tree.body if isinstance(n, ast.ClassDef) and n.lineno == found[0].line), None)
+    return None
+
+
+def _lineage(owner, tree, bindings):
+    """A class and its bases. shortcut: single inheritance; resolve the full MRO if multiple bases matter."""
+    seen = []
+    while owner is not None and owner not in seen:
+        seen.append(owner)
+        base = owner.bases[0] if len(owner.bases) == 1 else None
+        owner = _module_class(base.id, tree, bindings) if isinstance(base, ast.Name) else None
+    return seen
+
+
+def _class_method(owner, member, tree, bindings, written_methods):
+    """Line of the method an instance of owner runs, following same-module bases."""
+    for owner in _lineage(owner, tree, bindings):
+        if (owner, member) in written_methods or "__getattribute__" in bindings[owner]:
+            return None
+        if member in bindings[owner]:
+            break
     candidates = bindings[owner].get(member, ())
     if len(candidates) != 1 or candidates[0] is None or candidates[0].module or candidates[0].level:
         return None
@@ -104,6 +117,25 @@ def _own_method(scope, receiver, member, parents, bindings, written_methods):
     ):
         return target.lineno
     return None
+
+
+def _own_method(scope, receiver, member, tree, parents, bindings, written_methods):
+    owner = parents.get(scope)
+    if not isinstance(scope, _FUNCTIONS) or not isinstance(owner, ast.ClassDef) or _receiver(scope) != receiver:
+        return None
+    if len(bindings[scope][receiver]) != 1:
+        return None
+    return _class_method(owner, member, tree, bindings, written_methods)
+
+
+def _annotated_type(scope, name, bindings):
+    """The plain class name annotated on a parameter that is never rebound."""
+    if not isinstance(scope, _FUNCTIONS) or len(bindings[scope].get(name, ())) != 1:
+        return None
+    annotation = next((arg.annotation for arg in _arguments(scope)[:-2] if arg.arg == name), None)
+    if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
+        return annotation.value if annotation.value.isidentifier() else None
+    return annotation.id if isinstance(annotation, ast.Name) else None
 
 
 def facts(tree: ast.Module):
@@ -203,7 +235,15 @@ def facts(tree: ast.Module):
             choices = _binding_candidates(base, scope, scopes, bindings, value.lineno)
             if attributes:
                 if len(attributes) == 1:
-                    line = _own_method(scope, base, label, parents, bindings, written_methods)
+                    function = scope
+                    while isinstance(function, _COMPREHENSIONS) and base not in bindings[function]:
+                        function = scopes[function]
+                    line = _own_method(function, base, label, tree, parents, bindings, written_methods)
+                    declared = None if line else _annotated_type(function, base, bindings)
+                    if declared:
+                        choices = _binding_candidates(declared, scopes[function], scopes, bindings, value.lineno)
+                        owner = _module_class(declared, tree, bindings)
+                        line = _class_method(owner, label, tree, bindings, written_methods) if owner else None
                     if line:
                         observations.append(site._replace(module="", symbol=label, definition_line=line))
                         continue
@@ -228,4 +268,10 @@ def facts(tree: ast.Module):
                     definition_line=item.line if not item.module and not item.level else 0,
                 )
             observations.append(site)
-    return exports, observations, reexports, opaque
+    methods = [
+        ClassMethod(owner.name, owner.lineno, name, line, False)
+        for owner in tree.body if isinstance(owner, ast.ClassDef)
+        for name in {node.name for cls in _lineage(owner, tree, bindings) for node in cls.body if isinstance(node, _FUNCTIONS)}
+        if (line := _class_method(owner, name, tree, bindings, written_methods))
+    ]
+    return exports, observations, reexports, opaque, sorted(methods)

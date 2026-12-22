@@ -325,13 +325,16 @@ def callers(conn, selector: str, limit: int = 10, offset: int = 0, *, include_un
     )
     page.update(target=target, callers=[dict(row) for row in sites], total=total,
                 next_offset=offset + limit if offset + limit < total else None)
-    if include_unresolved:
+    if include_unresolved or not total:
+        # Silence here would read as "safe to change".
         uncertain = conn.execute(
             "SELECT DISTINCT src AS caller, file, line FROM relationships "
             "WHERE rel='calls' AND dst=? AND (file, line) NOT IN ("
             "SELECT path, line FROM graph_edges WHERE kind='CALLS' AND label=? AND line IS NOT NULL) "
-            "ORDER BY file, line, src LIMIT ?", (target["name"], target["name"], limit + 1),
+            "ORDER BY file, line, src", (target["name"], target["name"]),
         ).fetchall()
+        page["unresolved_count"] = len(uncertain)
+    if include_unresolved:
         page["unresolved_name_matches"] = [dict(row) for row in uncertain[:limit]]
         page["unresolved_truncated"] = len(uncertain) > limit
     return page

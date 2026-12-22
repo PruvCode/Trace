@@ -688,7 +688,11 @@ def cmd_callers(args) -> int:
             print(f"  {row['file']}:{row['line']}  {row['caller']}", file=sys.stderr)
         if page["unresolved_truncated"]:
             print("More unresolved matches exist. Increase --limit to see more.", file=sys.stderr)
-    return _print_rows(page["callers"], f"no callers found for {args.name!r}")
+    empty = f"no callers found for {args.name!r}"
+    if not page["callers"] and page.get("unresolved_count"):
+        empty = (f"no confirmed callers for {args.name!r}, but {page['unresolved_count']} call(s) use that name. "
+                 "Add --include-unresolved to list them.")
+    return _print_rows(page["callers"], empty)
 
 
 def _print_impact(result: dict) -> None:
