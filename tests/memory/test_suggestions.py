@@ -103,6 +103,14 @@ def test_a_recorded_decision_is_not_suggested_again(root):
     assert pending(root) == []
 
 
+def test_a_message_that_already_backs_a_decision_is_not_suggested(root):
+    message = say(root, "Never run that sum on a page load.")
+    with store.connect(project.db_path(root)) as conn:
+        episodic.record_event(conn, type="decision", repo="demo", payload={"message": "Sales totals are built each night."},
+                              evidence=[{"type": "transcript", "message_id": message}])
+    assert pending(root) == []
+
+
 @pytest.mark.parametrize("args", [["accept"], ["reject"], ["list", "abc"], ["accept", "a", "b", "--message", "x"], ["accept", "nope"]])
 def test_unclear_commands_change_nothing(root, args, capsys):
     say(root, "Let's use Postgres for the job queue.")

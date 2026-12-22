@@ -62,9 +62,12 @@ def pending(conn: sqlite3.Connection) -> list[dict]:
         "SELECT source_id FROM events WHERE source_id LIKE ?", (_SOURCE + "%",))}
     recorded = [str(row[0]) for row in conn.execute(
         "SELECT json_extract(payload, '$.message') FROM events WHERE type = 'decision' AND json_valid(payload)") if row[0]]
+    backing = {row[0] for row in conn.execute(
+        "SELECT transcript_id FROM event_evidence JOIN events ON events.id = event_id"
+        " WHERE type = 'decision' AND transcript_id IS NOT NULL")} if store.has_evidence_schema(conn) else set()
     found = {}
     for message in transcript.newest_messages(conn, MAX_MESSAGES):
-        if message.role == "user" and len(message.content) > MAX_TYPED:
+        if message.id in backing or message.role == "user" and len(message.content) > MAX_TYPED:
             continue
         for sentence in _sentences(message.content):
             if not _states_decision(message.role, sentence):
