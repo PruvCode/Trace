@@ -153,6 +153,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--project", default=".", help="project directory (default: current directory)")
     p.set_defaults(func=cmd_worktrees)
 
+    p = sub.add_parser("decisions", help="review decisions suggested from saved conversations")
+    p.add_argument("action", nargs="?", choices=("list", "accept", "reject"), default="list")
+    p.add_argument("ids", nargs="*", metavar="ID", help="suggestions to accept or reject")
+    p.add_argument("--message", help="better wording for the one suggestion you accept")
+    p.add_argument("--project", default=".", help="project directory (default: current directory)")
+    _limit_arg(p)
+    p.set_defaults(func=cmd_decisions)
+
     p = sub.add_parser("preview", help="show the memory block TRACE would include in a new request")
     p.add_argument("--project", default=".", help="project directory (default: current directory)")
     p.add_argument("--session", help="current session ID, for task binding and exclusion")
@@ -450,6 +458,32 @@ def cmd_worktrees(args) -> int:
               "Sessions assigned to a task stay private to their worktree.")
     elif args.action == "off":
         print("Conversations already shared stay here.")
+    return EXIT_OK
+
+
+def cmd_decisions(args) -> int:
+    from contextlib import closing
+
+    from memory import store, suggestions
+
+    project = project_mod.resolve_project(args.project)
+    if (args.action == "list") == bool(args.ids) or args.message and (args.action != "accept" or len(args.ids) != 1):
+        raise project_mod.TraceUserError(
+            "nothing to do", "accept and reject need suggestion IDs, and --message rewords one accepted suggestion.",
+            "Run 'trace decisions', then 'trace decisions accept ID' or 'trace decisions reject ID'.")
+    with closing(store.connect(project_mod.require_db(project))) as conn:
+        if args.action == "list":
+            return _print_rows(suggestions.pending(conn)[:args.limit], "no decisions to review")
+        for key in args.ids:
+            try:
+                if args.action == "accept":
+                    print(f"recorded decision {suggestions.accept(conn, project, key, args.message)}")
+                else:
+                    suggestions.reject(conn, key)
+                    print(f"rejected {key}")
+            except ValueError as exc:
+                raise project_mod.TraceUserError(
+                    str(exc), "it may already be recorded or rejected.", "Run 'trace decisions' to list them.") from exc
     return EXIT_OK
 
 

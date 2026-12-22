@@ -41,6 +41,8 @@ trace record --type decision --message "Use three retry attempts."
 trace context "retry attempts"
 ```
 
+Chats are saved automatically, but a decision is only recorded when you or your agent record it. `trace decisions` lists likely ones from your saved chats so you can accept or reject each.
+
 The last command should return your decision. In a new chat in the same project, ask “How many retries did we choose?”
 
 ### 3. Optional code lookup
