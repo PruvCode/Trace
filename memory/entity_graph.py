@@ -336,13 +336,14 @@ def callers(conn, selector: str, limit: int = 10, offset: int = 0, *, include_un
     if include_unresolved or not total:
         # Silence here would read as "safe to change".
         uncertain = conn.execute(
-            "SELECT DISTINCT src AS caller, file, line FROM relationships "
+            f"SELECT DISTINCT src AS caller, file, line, {source_files.test_path_sql('file')} AS test FROM relationships "
             "WHERE rel='calls' AND dst=? AND (file, line) NOT IN ("
             "SELECT path, line FROM graph_edges WHERE kind='CALLS' AND label=? AND line IS NOT NULL) "
-            "ORDER BY file, line, src", (target["name"], target["name"]),
+            "ORDER BY test, file, line, src", (target["name"], target["name"]),
         ).fetchall()
         page["unresolved_count"] = len(uncertain)
     if include_unresolved:
-        page["unresolved_name_matches"] = [dict(row) for row in uncertain[:limit]]
+        page["unresolved_name_matches"] = [
+            {key: row[key] for key in ("caller", "file", "line")} for row in uncertain[:limit]]
         page["unresolved_truncated"] = len(uncertain) > limit
     return page

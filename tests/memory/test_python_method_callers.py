@@ -2,6 +2,7 @@
 
 import pytest
 
+from memory import store
 from trace_memory import cli, project
 
 SOURCES = {
@@ -44,6 +45,16 @@ def test_unconfirmed_calls_are_reported_instead_of_no_callers(repo, capsys):
     cli.main(["callers", "lonely", str(repo)])
     out = capsys.readouterr()
     assert "no confirmed callers" in out.out + out.err and "1 call(s)" in out.out + out.err
+    assert out.err.count("target unconfirmed") == 1
+
+
+def test_mcp_marks_unconfirmed_callers_instead_of_returning_nothing(repo, monkeypatch):
+    from memory import mcp_server
+
+    monkeypatch.setattr(mcp_server, "_connect", lambda: store.connect(project.db_path(repo)))
+    (row,) = mcp_server.find_callers("lonely")
+    assert row["unconfirmed"] is True and row["file"]
+    assert all("unconfirmed" not in row for row in mcp_server.find_callers("ping"))
 
 
 def test_awaited_generic_calls_are_found(tmp_path):
