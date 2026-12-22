@@ -12,7 +12,7 @@ import re
 import sqlite3
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime, timezone
 from typing import NamedTuple
 
@@ -270,22 +270,42 @@ _REPLACES = re.compile(r"\b(replac(?:es|ed|ing)|supersed(?:es|ed|ing)|no longer|
                        r"(?:moved|switched|migrated) (?:\w+ ){0,3}(?:from|off))\b", re.I)
 
 
+_NOT_REPLACED = re.compile(r"(?:n't|n’t|\bcannot|\bnot|\bnever)\s+(?:\w+\s+){0,2}(?:replac|supersed)", re.I)
+
+
 def informative_words(text: str) -> list[str]:
     """The words that carry a text's topic, without question words and fillers."""
     return [word for word in re.findall(r"\w+(?:[./-]\w+)*", text.casefold())
             if len(word) > 1 and word not in _TURN_STOP]
 
 
+def _forms(word: str) -> list[str]:
+    if word.isalpha() and len(word) > 3:
+        return sorted({word, *store_mod._word_forms(word), *store_mod._verb_forms(word)})
+    return [word]
+
+
 def _turn_terms(text: str) -> dict[str, str]:
     """Map each informative word to an FTS expression covering its regular endings."""
-    terms = {}
-    for word in informative_words(text):
-        forms = {word}
-        if word.isalpha() and len(word) > 3:
-            forms = {word, *store_mod._word_forms(word), *store_mod._verb_forms(word)}
-        terms[word] = " OR ".join(
-            store_mod._fts_literal(form) + ("*" if form.isalpha() and len(form) > 3 else "") for form in sorted(forms))
-    return terms
+    return {word: " OR ".join(store_mod._fts_literal(form) + ("*" if form.isalpha() and len(form) > 3 else "")
+                              for form in _forms(word)) for word in informative_words(text)}
+
+
+def query_coverage(query: str, text: str) -> float:
+    """Share of the query's informative words that the text contains, in any regular form."""
+    terms = dict.fromkeys(informative_words(query))
+    words = set(informative_words(text))
+    found = sum(any(word == form or form.isalpha() and len(form) > 3 and word.startswith(form)
+                    for form in _forms(term) for word in words) for term in terms)
+    return found / len(terms) if terms else 0.0
+
+
+def _announced(messages: list[TranscriptMessage]) -> set[str]:
+    """What a turn says it replaces: its request and the sentences announcing it, not everything a long reply covers."""
+    request = messages[0].content[:300] if messages[0].role == "user" else ""
+    sentences = [part for m in messages for part in re.split(r"\n|(?<=[.!?])\s", m.content)
+                 if _REPLACES.search(part) and not _NOT_REPLACED.search(part)]
+    return set(_turn_terms(" ".join([request, *sentences])).values()) if sentences else set()
 
 
 def _turn_messages(conn, clauses, params, session, head) -> list[TranscriptMessage]:
@@ -294,7 +314,9 @@ def _turn_messages(conn, clauses, params, session, head) -> list[TranscriptMessa
         " AND tm.id >= ? AND tm.id < coalesce((SELECT min(id) FROM transcript_messages WHERE session_id = ?"
         " AND role = 'user' AND id > ?), 9223372036854775807) ORDER BY tm.id",
         (*params, session, head, session, head)).fetchall()
-    return [m for m in map(_row_to_message, rows) if is_usable(conn, m)]
+    # Rows saved before notices were removed at capture still carry them.
+    return [replace(m, content=synthetic.without_host_notices(m.content)) if m.role == "user" else m
+            for m in map(_row_to_message, rows) if is_usable(conn, m)]
 
 
 def _replacements(conn, clauses, params) -> Iterator[list[TranscriptMessage]]:
@@ -308,7 +330,9 @@ def _replacements(conn, clauses, params) -> Iterator[list[TranscriptMessage]]:
         (*params, "content : (replac* OR supersed* OR longer OR moved OR switched OR migrated)")).fetchall()
     for session, head, content in rows:
         if _REPLACES.search(content):
-            yield _turn_messages(conn, clauses, params, session, head)
+            messages = _turn_messages(conn, clauses, params, session, head)
+            if messages:
+                yield messages
 
 
 def _similar_turns(conn, query, clauses, params) -> dict[tuple[str, int], float]:
@@ -371,24 +395,23 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
             turns.append(messages)
         if len(turns) == max(limit, 6):
             break
-    texts = [" ".join(m.content for m in messages) for messages in turns]
-    subjects = [set(_turn_terms(text).values()) for text in texts]
+    subjects = [set(_turn_terms(" ".join(m.content for m in messages)).values()) for messages in turns]
     # The turn that replaced a decision may not match the question itself, so follow the decision to it.
     known = {messages[0].id for messages in turns}
+    announced = [_announced(messages) for messages in turns]
     for messages in _replacements(conn, clauses, params):
-        text = " ".join(m.content for m in messages)
-        subject = set(_turn_terms(text).values())
+        subject = _announced(messages)
         if messages[0].id not in known and any(
             messages[0].id > old[0].id and len(subject & topic) >= 3 for old, topic in zip(turns[:limit], subjects[:limit])
         ):
             turns.insert(0, messages)
-            texts.insert(0, text)
-            subjects.insert(0, subject)
+            subjects.insert(0, set(_turn_terms(" ".join(m.content for m in messages)).values()))
+            announced.insert(0, subject)
             break
     result = []
     for i, messages in enumerate(turns):
         newer = [other[0].id for j, other in enumerate(turns) if other[0].id > messages[0].id
-                 and _REPLACES.search(texts[j]) and len(subjects[i] & subjects[j]) >= 3]
+                 and len(subjects[i] & announced[j]) >= 3]
         result.append(Turn(messages, min(newer, default=None),
                            (messages[0].session_id, messages[0].id) in by_meaning))
     return sorted(result, key=lambda turn: turn.replaced_by is not None)[:limit]
