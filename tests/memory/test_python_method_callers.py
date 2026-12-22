@@ -71,3 +71,16 @@ def test_production_callers_come_before_tests(tmp_path):
         encoding="utf-8")
     project.init_project(tmp_path)
     assert project.callers_page(tmp_path, "run")["callers"][0] == {"caller": "live", "file": "use.ts", "line": 2}
+
+
+def test_document_limit_keeps_product_code(tmp_path, monkeypatch):
+    from memory import lookup
+
+    for name in ("benchmarks/a.py", "tests/test_a.py", "zeta.py"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(f"def f_{path.stem}():\n    return 1\n", encoding="utf-8")
+    project.init_project(tmp_path)
+    monkeypatch.setattr(lookup, "MAX_DOCUMENTS", 1)
+    with lookup.store.connect(project.db_path(tmp_path)) as conn:
+        assert "f zeta" in next(iter(lookup.code_documents(conn, tmp_path)))[3]

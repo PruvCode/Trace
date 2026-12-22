@@ -21,6 +21,7 @@ CODE_ROWS = "SELECT n.*, f.source_hash AS stamp FROM graph_nodes n JOIN structur
 _WORD = re.compile(r"\w+")
 _CODE_STOP = {"code", "function", "handle", "here", "place", "please", "should", "use", "using", "want"}
 _TEST_PATH = source_files.test_path_sql("n.path")
+_SECONDARY_PATH = "(" + _TEST_PATH + " OR '/' || lower(n.path) GLOB '*/bench*/*')"
 SCOPE_FILTERS = {"code": "NOT " + _TEST_PATH, "tests": _TEST_PATH, "all": "1"}
 _DECLARATION_QUERY = re.compile(r"\b(type|interface|enum|constant|variable|option|flag|property|duration|expiry|expiration|lifetime|ttl|hour|second|threshold)s?\b", re.I)
 _CALLABLE = "n.kind IN ('function','method')"
@@ -119,7 +120,9 @@ def code_documents(conn, project, *, reusable=None):
     sources = {}
     previous_path = None
     for row in conn.execute(
-        CODE_ROWS + " WHERE n.line IS NOT NULL ORDER BY n.kind='heading',n.path,n.line,n.id LIMIT ?", (MAX_DOCUMENTS,)
+        # Tests and benchmarks go last, so a large repository's limit never drops product code for them.
+        CODE_ROWS + f" WHERE n.line IS NOT NULL ORDER BY n.kind='heading',{_SECONDARY_PATH},n.path,n.line,n.id LIMIT ?",
+        (MAX_DOCUMENTS,)
     ):
         if row["path"] != previous_path:
             sources.clear()
@@ -665,7 +668,7 @@ def _discover_legacy(conn, query: search_routing.Query, scope, mode: search_rout
     name_weight = 1.1 if len(groups) <= 3 else 0.85
     lexical = fuse((body, 0.65), (metadata, 0.35), (related, 0.45), (names, name_weight), (concepts, 1.1))
     if not literal and not query.file and scope == "code":
-        lexical.sort(key=lambda n: bool({"example", "examples", "demo", "demos"} & set(PurePosixPath(n["path"]).parts)))
+        lexical.sort(key=lambda n: bool({"example", "examples", "demo", "demos", "benchmark", "benchmarks"} & set(PurePosixPath(n["path"]).parts)))
         if expanded:
             # Favor direct terminology in a declaration over incidental mentions.
             alternatives = set(expanded)
