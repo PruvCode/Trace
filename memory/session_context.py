@@ -169,12 +169,7 @@ def _query_terms(text: str, limit: int = 16) -> list[str]:
     return [w[:-2] if len(w) >= 6 else w for w in words if w not in _STOP][:limit]
 
 
-def _usable_message(conn: sqlite3.Connection, msg: transcript_mod.TranscriptMessage) -> bool:
-    return bool(msg.content.strip() and msg.role in ("user", "assistant")
-                and not msg.metadata.get("incomplete")
-                and msg.metadata.get("part_type") not in transcript_mod.NON_CONVERSATIONAL_PART_TYPES
-                and not synthetic_mod.is_synthetic_memory_text(msg.content)
-                and not transcript_mod.session_parent(conn, msg.session_id))
+_usable_message = transcript_mod.is_usable
 
 
 def search_context(
@@ -316,6 +311,18 @@ def search_context(
          False, order, {**msg.as_record(), "kind": "transcript"})
         for order, msg in enumerate(messages)
     )
+    if mode == "auto" and natural and parsed.text and not parsed.file:
+        turns = transcript_mod.search_turns(
+            conn, parsed.text, unassigned_only=True, exclude_superseded=list(episodic_mod.superseded_map(conn)))
+        if turns:
+            candidates = [row for row in candidates if row[3]["kind"] == "event"]
+            for order, turn in enumerate(turns):
+                replaced = {"replaced_by": turn.replaced_by} if turn.replaced_by else {}
+                # A recorded finding outranks an echo of this question and a turn that only sounds similar.
+                echo = " ".join(turn.messages[0].content.casefold().split()) == " ".join(parsed.text.casefold().split())
+                candidates.extend(
+                    (store_mod.MAX_LIMIT if replaced or echo or turn.by_meaning else 1, False, order, {**msg.as_record(), "kind": "transcript", **replaced})
+                    for msg in turn.messages)
     results = []
     seen = set()
     remaining = MAX_CHARS
@@ -355,6 +362,12 @@ def _relevant_messages(conn: sqlite3.Connection, query: str, exclude_session_id:
     if retired:
         scope["exclude_superseded"] = retired
     try:
+        turns = [] if symbols else transcript_mod.search_turns(conn, query, limit=max(1, limit // 2), **scope)
+        if turns:
+            return [{"kind": "message", "role": msg.role, "session": msg.session_id, "when": msg.timestamp,
+                     "text": _truncate(redact_mod.redact_text(msg.content.strip()), MAX_ITEM_CHARS)[0],
+                     **({"replaced": True} if turn.replaced_by else {})}
+                    for turn in turns for msg in turn.messages][:limit]
         match = " OR ".join(prefixes) if symbols else query
         hits = transcript_mod.search_messages(conn, query=match, natural=not symbols,
                                               limit=store_mod.MAX_LIMIT, **scope)
@@ -377,12 +390,14 @@ def _relevant_messages(conn: sqlite3.Connection, query: str, exclude_session_id:
     out: list[dict] = []
     hits.sort(key=lambda message: (message.search_tier, -score(message)))
     if not named and task_id is None and (not hits or hits[0].search_tier >= 3):
-        from memory.semantic import rank_transcripts
+        from memory.semantic import MIN_TURN_SIMILARITY, rank_transcripts
 
         try:
             parsed = search_routing.parse(query)
             if not parsed.file and search_routing.should_embed(parsed, lexical_miss=True):
-                hits = rank_transcripts(conn, parsed.text, hits, exclude_session=exclude_session_id)
+                # Nobody asked for this search, so a loose match is worse than silence.
+                hits = rank_transcripts(conn, parsed.text, hits, exclude_session=exclude_session_id,
+                                        floor=MIN_TURN_SIMILARITY)
         except ValueError:
             pass
     for msg in hits:

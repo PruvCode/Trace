@@ -207,6 +207,10 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
         _diagnostic(project, host, "failed", reason)
         print(f"TRACE native capture unavailable ({reason})", file=sys.stderr)
         return {}
+    if stopped or host == "antigravity":  # Antigravity has no hook for finished replies.
+        from memory import semantic
+
+        semantic.index_conversations_later(db)
     if stopped:
         return {}
     context = dialogue.recall(db, session, prompt)

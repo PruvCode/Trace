@@ -485,7 +485,10 @@ def index_semantics(project: Path, *, transcripts: bool = False) -> dict:
 
 
 def index_lookup(project: Path) -> dict:
-    from memory import lookup
+    from memory import lookup, semantic
+
+    if semantic.packaged():
+        return index_semantics(project)
 
     project = project.resolve()
     ensure_structural_memory(project)

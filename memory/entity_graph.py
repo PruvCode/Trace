@@ -9,7 +9,7 @@ import json
 from pathlib import PurePosixPath
 from typing import NamedTuple
 
-from memory import polyglot, store
+from memory import polyglot, source_files, store
 from memory.code_graph import Resolution
 from memory.graph_model import Fragment
 from memory.web_structure import TS_SUFFIXES
@@ -141,6 +141,12 @@ def build(files: list[str], fragments: dict[str, Fragment], packages: dict[str, 
         owner = definitions[row.file][index] if index >= 0 else nodes[modules[row.file]]
         while owner.line is not None and position >= _end(owner):
             owner = nodes[owner.parent_id]
+        # `const x = run()` inside a function: the function makes the call, not its local variable.
+        outer = owner
+        while outer.kind == "variable":
+            outer = nodes[outer.parent_id]
+        if outer.kind in ("function", "method"):
+            owner = outer
         target = None
         if row.target_file is not None:
             if row.target_name:
@@ -204,8 +210,9 @@ def _with_unresolved(conn, focus: dict, resolved: list[dict]) -> list[dict]:
     fragment = Fragment.decode(payload)
     children = conn.execute(
         "SELECT line, byte_column, end_line, end_byte_column FROM graph_nodes "
-        "WHERE parent_id=? AND line IS NOT NULL ORDER BY line, byte_column, end_line DESC, end_byte_column DESC",
-        (focus["id"],),
+        "WHERE parent_id=? AND line IS NOT NULL AND NOT (kind='variable' AND ?) "
+        "ORDER BY line, byte_column, end_line DESC, end_byte_column DESC",
+        (focus["id"], focus["kind"] in ("function", "method")),
     ).fetchall()
     starts = [(row[0], row[1]) for row in children]
     seen = {(item["kind"], item["line"], item["byte_column"], item["label"]) for item in resolved}
@@ -321,17 +328,22 @@ def callers(conn, selector: str, limit: int = 10, offset: int = 0, *, include_un
     sites = conn.execute(
         "SELECT n.name AS caller, e.path AS file, e.line FROM graph_edges e "
         "JOIN graph_nodes n ON n.id=e.source_id WHERE e.target_id=? AND e.kind='CALLS' "
-        "ORDER BY e.path, e.line, e.byte_column, e.id LIMIT ? OFFSET ?", (target["id"], limit, offset),
+        f"ORDER BY {source_files.test_path_sql('e.path')}, e.path, e.line, e.byte_column, e.id LIMIT ? OFFSET ?",
+        (target["id"], limit, offset),
     )
     page.update(target=target, callers=[dict(row) for row in sites], total=total,
                 next_offset=offset + limit if offset + limit < total else None)
-    if include_unresolved:
+    if include_unresolved or not total:
+        # Silence here would read as "safe to change".
         uncertain = conn.execute(
-            "SELECT DISTINCT src AS caller, file, line FROM relationships "
+            f"SELECT DISTINCT src AS caller, file, line, {source_files.test_path_sql('file')} AS test FROM relationships "
             "WHERE rel='calls' AND dst=? AND (file, line) NOT IN ("
             "SELECT path, line FROM graph_edges WHERE kind='CALLS' AND label=? AND line IS NOT NULL) "
-            "ORDER BY file, line, src LIMIT ?", (target["name"], target["name"], limit + 1),
+            "ORDER BY test, file, line, src", (target["name"], target["name"]),
         ).fetchall()
-        page["unresolved_name_matches"] = [dict(row) for row in uncertain[:limit]]
+        page["unresolved_count"] = len(uncertain)
+    if include_unresolved:
+        page["unresolved_name_matches"] = [
+            {key: row[key] for key in ("caller", "file", "line")} for row in uncertain[:limit]]
         page["unresolved_truncated"] = len(uncertain) > limit
     return page

@@ -368,7 +368,8 @@ def compile_memory_items(
     cued_user = [
         (mid, content)
         for mid, _sid, content in raw_user_msgs
-        if eb._CUE.search(content) or eb._REJECTED.search(content) or _PRESERVE_RE.search(content)
+        if (eb._CUE.search(content) or eb._REJECTED.search(content) or _PRESERVE_RE.search(content))
+        and not eb._only_questions(content)
     ]
     if query and not cued_user:
         try:
@@ -388,6 +389,7 @@ def compile_memory_items(
                 (m.id, m.content)
                 for m in sorted(fts_hits, key=lambda x: x.id)
                 if m.content and not synthetic.is_synthetic_memory_text(m.content)
+                and not eb._only_questions(m.content)
             ]
         except Exception:
             cued_user = []

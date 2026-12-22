@@ -162,6 +162,13 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
         lines = web_methods.get((path, owner, owner_line, observation.member, observation.static_member), ())
         return (path, observation.member, lines[0]) if len(lines) == 1 else None
 
+    python_methods = {(path, item.owner_line, item.name): item.line
+                      for path in python_files for item in fragments[path].class_methods}
+
+    def python_method(path, _owner, owner_line, member):
+        line = python_methods.get((path, owner_line, member))
+        return (path, member, line) if line else None
+
     def python_child(path, member):
         file = PurePosixPath(path)
         if file.name == "__init__.py":
@@ -265,8 +272,9 @@ def resolve(fragments: dict[str, Fragment], packages: dict[str, dict],
                 elif target in python_files:
                     definition = python_export(target, symbol)
                     if observation.member:
-                        definition = (python_export(definition[0], observation.member)
-                                      if definition and not definition[1] else None)
+                        definition = (None if not definition
+                                      else python_method(*definition, observation.member) if definition[1]
+                                      else python_export(definition[0], observation.member))
                     if definition and (definition[1] or observation.kind == "references"):
                         result.append(Resolution(path, observation, *definition))
                     else:

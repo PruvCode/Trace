@@ -5,11 +5,13 @@ calls for a known symbol. Repeat `--symbol` up to four times to look up several
 definitions at once. Use `path::name` or a returned graph ID to resolve duplicate
 names. Caller entries contain the calling symbol, path and call line. Callee entries
 contain the target symbol, its definition path and line, and the call line.
-Decision IDs link to active unassigned project decisions recorded against that
-symbol. Open a decision with `trace graph --event ID`.
+`decisions` lists the IDs of active unassigned project decisions recorded against that
+symbol, and `decision_text` gives a short, redacted version of each in the same order.
+Open the full decision with `trace graph --event ID`.
 
 `trace lookup "describe the code here"` returns a short list of locations, with an
-excerpt and relationships for the first result. These commands are available to
+excerpt and relationships for the first result. Its `also` list names further
+candidates that were not shown. These commands are available to
 MCP clients through `lookup_code`, with either `symbols` or `query`.
 Run `trace lookup-index .` for stemmed keyword search over code excerpts. It
 needs no model or extra dependencies. Rerun it after source changes to include
@@ -174,9 +176,30 @@ so the agent can report that it has no TRACE evidence. MiniLM loads only
 when needed by an automatic memory query. The MCP process can reuse the
 loaded model on later misses.
 
+## Packaged word vectors
+
+`python -m pip install 'trace-recall[static]'` adds word vectors that ship inside the
+`wordllama` wheel. There is nothing to download or configure afterwards, and nothing
+leaves the machine. Recall can then match a question to a past conversation that uses
+different words, and the lookup index includes vectors.
+
+Recall compares the newest 4,000 messages by meaning. Older ones are still found by
+their words. If `TRACE_SEMANTIC_MODEL_DIR` is set, MiniLM is used instead. It matches
+rewording better but needs a download, an index and more time per prompt.
+
+`wordllama` 0.4 has no prebuilt wheel for ARM Linux, musl Linux, macOS 13 on Apple
+silicon or Python 3.14. `trace bootstrap` adds this extra where a wheel exists and
+otherwise keeps keyword recall.
+
 ## Optional semantic search
 
-Use a dedicated virtual environment for the CLI and its `semantic` extra. Prepare the two files from
+The simplest way is `trace bootstrap --minilm`. It installs a separate runtime, downloads
+the pinned model once (22 MB) into `~/.trace-memory/models`, and checks its hash. Hooks,
+the CLI and MCP in that runtime use it without environment variables. Each finished reply
+starts a short background run that embeds new conversation messages, so prompts never wait
+for it. Project setup leaves code vectors to `trace semantic-index`.
+
+To manage the files yourself, use a dedicated virtual environment for the CLI and its `semantic` extra. Prepare the two files from
 the [pinned MiniLM revision](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41).
 Place `tokenizer.json` and `onnx/model_quint8_avx2.onnx` together in one local directory.
 Keep the model files inside the configured directory, including when copying

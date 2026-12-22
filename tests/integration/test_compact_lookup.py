@@ -60,6 +60,7 @@ def test_focus_joins_bounded_code_resolved_bindings_and_active_decisions(repo):
     assert execute["callers"] == [["main", "app.ts", 2]]
     assert execute["callees"] == [["abortJob", "lib.ts", 1, 2]]
     assert execute["decisions"] == [active]
+    assert execute["decision_text"] == ["Current policy."]
     assert abort["callers"] == [["execute", "lib.ts", 2]]
     assert len(result) <= lookup.MAX_CHARS
 
@@ -184,7 +185,26 @@ def test_discovery_excludes_test_sources_by_default_with_exact_and_scope_escape_
     assert cards(project.lookup_code(repo, symbols=["quarantineDelivery"]))[0]["symbol"] == "quarantineDelivery"
 
 
-def test_indexed_code_discovery_is_available_without_an_embedding_model(repo, capsys):
+def test_discovery_names_the_candidates_it_does_not_show(repo):
+    (repo / "retry.ts").write_text(
+        "".join(f"export function retryDelivery{i}() {{ return {i}; }}\n" for i in range(12)), encoding="utf-8")
+    first = cards(project.lookup_code(repo, query="where is delivery retry handled"))[0]
+    assert first["also"] and all("retry.ts:" in entry for entry in first["also"])
+
+
+def test_long_decisions_are_shortened_and_redacted_in_lookups(repo):
+    secret = "AKIA" + "IOSFODNN7EXAMPLE"
+    with closing(store.connect(project.db_path(repo))) as conn:
+        record(conn, f"Keep retries at three. Key {secret}. " + "Reason. " * 100, file="lib.ts", symbol="execute")
+        conn.commit()
+    result = project.lookup_code(repo, symbols=["execute"])
+    (text,) = cards(result)[0]["decision_text"]
+    assert text.startswith("Keep retries at three.") and len(text) <= lookup.MAX_DECISION_CHARS
+    assert secret not in result
+
+
+def test_indexed_code_discovery_is_available_without_an_embedding_model(repo, capsys, monkeypatch):
+    monkeypatch.setattr(semantic, "_packaged_folder", lambda: None)
     (repo / "search.ts").write_text(
         "export function adjust() { /* Restore omitted padding before decoding. */ return true; }\n",
         encoding="utf-8",

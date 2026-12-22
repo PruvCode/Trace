@@ -113,7 +113,7 @@ def render_lines(items: list[dict]) -> list[str]:
         label = "previous" if index == len(groups) - 1 else "earlier"
         lines.append(_record(session=label, at=group[0].get("when")))
         for item in group:
-            lines.append(_record(role=item.get("role"), text=item.get("text")))
+            lines.append(_record(role=item.get("role"), text=item.get("text"), replaced_later=item.get("replaced")))
     for item in findings:
         if ((item.get("code") or item.get("acceptance") or item.get("code_targets")) and item.get("evidence")
                 and item["role"].startswith("decision (verified)") and not item.get("uncertain")):

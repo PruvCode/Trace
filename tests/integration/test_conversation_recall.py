@@ -34,6 +34,8 @@ def test_transcript_vectors_are_opt_in_scoped_and_invalidated(tmp_path, monkeypa
 
     encoder = Encoder()
     encoder.np = np
+    # Unsetting the model folder below must mean "no model", even where the static extra is installed.
+    monkeypatch.setattr(semantic, "_packaged_folder", lambda: None)
     monkeypatch.setenv("TRACE_SEMANTIC_MODEL_DIR", "/test/model")
     monkeypatch.setattr(semantic, "_model", lambda kind: encoder)
     project.init_project(tmp_path)
@@ -77,6 +79,33 @@ def test_transcript_vectors_are_opt_in_scoped_and_invalidated(tmp_path, monkeypa
     project.index_semantics(tmp_path)
     with closing(store.connect(db)) as conn:
         assert not conn.execute("SELECT 1 FROM semantic_vectors WHERE kind='transcript'").fetchone()
+
+
+def test_a_loose_match_stays_out_of_automatic_recall_but_not_out_of_search(tmp_path, monkeypatch):
+    import pytest
+    from memory import dialogue, semantic
+    from trace_memory import project
+
+    np = pytest.importorskip("numpy")
+
+    class Encoder:
+        def encode(self, texts):
+            matrix = np.zeros((len(texts), semantic.MINILM.dimension), dtype="<f4")
+            for i, text in enumerate(texts):
+                matrix[i, :2] = (0.3, 0.954) if "invoice" in text else (1, 0)
+            return matrix
+
+    encoder = Encoder()
+    encoder.np = np
+    monkeypatch.setenv("TRACE_SEMANTIC_MODEL_DIR", "/test/model")
+    monkeypatch.setattr(semantic, "_model", lambda kind: encoder)
+    project.init_project(tmp_path)
+    db = project.db_path(tmp_path)
+    dialogue.capture(db, "test", "a", "user", "Corrected the invoice layout.", "one")
+    project.index_semantics(tmp_path, transcripts=True)
+    question = "Which vendor maintains our mobile application?"
+    assert dialogue.recall(db, "next", question) == ""
+    assert project.get_recent_context(tmp_path, question, mode="semantic")
 
 
 def test_conflicting_active_settings_need_revalidation_until_superseded(tmp_path):

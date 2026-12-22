@@ -288,10 +288,12 @@ hashes and one-based line and UTF-8 byte column locations for definitions.
 
 Use `trace callers src/auth/tokens.ts.refreshToken` for resolved call sites.
 If the name is ambiguous, choose a qualified name or graph ID. The CLI reports
-truncation on stderr and supports `--offset` for the next page. Add
-`--include-unresolved` to see unconfirmed name matches separately. With MCP,
+truncation on stderr and supports `--offset` for the next page. Calls that share
+the name but could not be tied to the definition are listed on stderr as
+unconfirmed. Add `--include-unresolved` to repeat them on later pages. With MCP,
 pass `detailed: true` to `find_callers` for totals, `next_offset`, and
 disambiguation candidates. The default MCP result is a list of resolved callers.
+When there are none, it lists the name matches with `unconfirmed: true`.
 Web call resolution follows named and star re-exports, respects lexical
 shadowing, and can map a package's build output back to source when a local
 TypeScript config declares a unique `rootDir` and `outDir` mapping.

@@ -1,5 +1,31 @@
 # TRACE changelog
 
+## Unreleased
+
+- Recall and `trace context` return a request together with the reply that answered it.
+  Turns that cover too little of the query are left out, and turns that a later one
+  replaces come last and are labelled.
+- Stop presenting past questions as user requirements in automatic briefs.
+- Resolve Python method calls through same-module base classes, decorated methods,
+  comprehensions and annotated parameters. Indexes refresh on the next run.
+- `trace callers` lists calls that share a name but could not be tied to the definition,
+  marked as unconfirmed, instead of saying there are no callers. MCP `find_callers` does
+  the same when nothing is confirmed.
+- Resolve awaited generic calls in TypeScript, credit a call to the function around it
+  rather than to a local variable, and list product callers before tests.
+- Match reworded questions to past turns by meaning. The optional `static` extra adds
+  packaged word vectors that need no model download.
+- `trace bootstrap` offers MiniLM in every setup, or takes `--minilm` and `--no-minilm`.
+  Without it, setup adds the packaged word vectors, or keeps keyword recall where those
+  have no wheel. Automation never downloads the model unless told to. Project hooks and
+  OpenCode capture then embed conversations in the background without further settings.
+- Follow an old decision to the turn that replaced it. Decisions that share only common
+  words no longer mark each other as replaced.
+- Keep loosely similar conversations out of automatic recall when MiniLM is configured.
+- Keep recall fast in projects with 100,000 messages.
+- Code lookups show the text of linked decisions and name further candidates. When a
+  repository exceeds the index limit, tests and benchmarks are dropped before product code.
+
 ## [v0.1.3](https://github.com/PruvCode/Trace/releases/tag/v0.1.3) · Beta
 
 - Add opt-in automatic memory for Claude Code and Codex on macOS and Linux.

@@ -61,16 +61,30 @@ def configure(project):
         for p in roots
     ):
         raise ValueError("Select a specific trusted workspace folder.")
-    semantic = input("Download verified MiniLM from Hugging Face and locally embed code and conversations? [Y/n] ")
-    if semantic.lower() not in ("", "y", "yes", "n", "no"):
-        raise ValueError("Invalid model choice")
     return dict(
         roots=roots,
         single=single in ("y", "yes"),
         excluded=paths(excluded),
         hosts=clients,
-        semantic=semantic.lower() not in ("n", "no"),
+        semantic=ask_minilm(),
     )
+
+
+def ask_minilm():
+    answer = input("Download MiniLM once (22 MB, from Hugging Face) so recall also finds reworded questions? "
+                   "It embeds code and conversations on this machine only. [Y/n] ").strip().lower()
+    if answer not in ("", "y", "yes", "n", "no"):
+        raise ValueError("Invalid model choice")
+    return answer not in ("n", "no")
+
+
+def want_minilm(choice, *, ask):
+    """An explicit choice wins, then an earlier download, then a question when someone is there to answer."""
+    from memory.semantic import MINILM
+
+    if choice is not None:
+        return choice
+    return (MODEL / MINILM.model_path).is_file() or (ask and ask_minilm())
 
 
 def provision():

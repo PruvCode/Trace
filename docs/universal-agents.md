@@ -17,6 +17,7 @@ you can still use the CLI. Rerun bootstrap after installing a client.
 | `--preview` | Inspect changes without writing project settings. uv may populate its cache. |
 | `--interactive` | Ask before installation. |
 | `--agent codex` | Choose a client. Repeat for `claude`, `opencode` or `antigravity`. |
+| `--minilm` | Download the 22 MB MiniLM model once for better recall. `--no-minilm` skips the question. |
 | `--project PATH` | Select a different project. |
 | `--non-interactive --json` | Read the stage, agent states and executable in automation. |
 

@@ -200,16 +200,20 @@ def find_callers(name: str, limit: int = 10, offset: int = 0, detailed: bool = F
 
     Set detailed=true for totals, next_offset, and disambiguation candidates.
     In detailed results, include_unresolved=true also lists unconfirmed name matches.
+    Without confirmed callers, calls that only share the name are returned with unconfirmed=true.
     """
     with closing(_connect()) as conn:
         conn.execute("BEGIN")
         page = redact_mod.redact_value(entity_graph.callers(
-            conn, name, limit, offset, include_unresolved=detailed and include_unresolved,
+            conn, name, limit, offset, include_unresolved=include_unresolved or not detailed,
         ))
     if detailed:
         return page
     if page["status"] == "ambiguous":
         raise ToolError("Several definitions match. Retry with detailed=true to choose a graph ID.")
+    if not page["total"]:
+        # An empty list would read as "safe to change".
+        return [{**row, "unconfirmed": True} for row in page.get("unresolved_name_matches", [])]
     return page["callers"]
 
 

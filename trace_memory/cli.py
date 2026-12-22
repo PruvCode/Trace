@@ -194,7 +194,7 @@ def build_parser() -> argparse.ArgumentParser:
     _project_arg(p)
     _limit_arg(p)
     p.add_argument("--offset", type=int, default=0, help="skip this many resolved call sites")
-    p.add_argument("--include-unresolved", action="store_true", help="also show possible name matches on stderr")
+    p.add_argument("--include-unresolved", action="store_true", help="show possible name matches on later pages too")
     p.set_defaults(func=cmd_callers)
 
     p = sub.add_parser("graph", help="browse the canonical code graph")
@@ -667,7 +667,7 @@ def cmd_callers(args) -> int:
     project = _resolve(args)
     try:
         page = project_mod.callers_page(project, args.name, args.limit, args.offset,
-                                        include_unresolved=args.include_unresolved)
+                                        include_unresolved=args.include_unresolved or not args.offset)
     except ValueError as exc:
         raise project_mod.TraceUserError("could not list callers", str(exc), "Use trace callers --help.") from exc
     if page["status"] == "ambiguous":
@@ -688,7 +688,10 @@ def cmd_callers(args) -> int:
             print(f"  {row['file']}:{row['line']}  {row['caller']}", file=sys.stderr)
         if page["unresolved_truncated"]:
             print("More unresolved matches exist. Increase --limit to see more.", file=sys.stderr)
-    return _print_rows(page["callers"], f"no callers found for {args.name!r}")
+    empty = f"no callers found for {args.name!r}"
+    if not page["callers"] and page.get("unresolved_count"):
+        empty = f"no confirmed callers for {args.name!r}, but {page['unresolved_count']} call(s) use that name"
+    return _print_rows(page["callers"], empty)
 
 
 def _print_impact(result: dict) -> None:

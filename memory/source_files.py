@@ -115,3 +115,11 @@ def read_source(root: Path, name: str, *, raise_missing=False) -> bytes | None:
     with (root / name).open("rb") as handle:
         data = handle.read(MAX_FILE_BYTES + 1)
     return data if len(data) <= MAX_FILE_BYTES and b"\0" not in data else None
+
+
+def test_path_sql(column: str) -> str:
+    """SQL that is true for test files."""
+    folders = " OR ".join(f"instr('/' || lower({column}) || '/', '/{name}/') > 0" for name in ("test", "tests", "__tests__"))
+    names = " OR ".join(f"lower({column}) GLOB '{glob}'" for glob in (
+        "*/test_*.py", "test_*.py", "*_test.go", "*_test.py", "*.test.*", "*.spec.*"))
+    return f"({folders} OR {names})"

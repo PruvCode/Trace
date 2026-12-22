@@ -501,6 +501,8 @@ def extract(source: bytes, suffix: str) -> Fragment:
             if node.type not in ("call_expression", "new_expression"):
                 continue
             callee = node.child_by_field_name("function" if node.type == "call_expression" else "constructor")
+            if callee is not None and callee.type == "await_expression" and node.child_by_field_name("type_arguments"):
+                callee = callee.named_children[0]  # The grammar reads `await f<T>()` as `(await f)<T>()`.
             name, binding = _call_target(callee, imports, scoped)
             if not name:
                 continue

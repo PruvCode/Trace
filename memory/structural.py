@@ -171,7 +171,7 @@ def extract_imports(source: bytes, relpath: str, *, tree=None) -> list[ImportEdg
 
 
 INDEX_VERSION = "trace-entity-graph-4"
-PARSER_VERSION = 10
+PARSER_VERSION = 12
 CODE_SUFFIXES = (".py", *web_structure.WEB_SUFFIXES, *polyglot.LANGUAGES)
 
 
@@ -204,7 +204,7 @@ def _parse(path: str, source: bytes, suffix: str) -> Fragment:
     imports = extract_imports(source, path, tree=tree)
     try:
         parsed = ast.parse(source)
-        exports, observations, reexports, opaque = python_structure.facts(parsed)
+        exports, observations, reexports, opaque, methods = python_structure.facts(parsed)
         for statement in parsed.body:
             if isinstance(statement, (ast.Assign, ast.AnnAssign)):
                 targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
@@ -213,13 +213,13 @@ def _parse(path: str, source: bytes, suffix: str) -> Fragment:
                         symbols.append(Symbol(target.id, "constant", path, target.lineno,
                                               statement.end_lineno, "", target.col_offset, statement.end_col_offset))
     except (SyntaxError, ValueError, RecursionError):
-        exports, observations, reexports, opaque = {}, [], {}, []
+        exports, observations, reexports, opaque, methods = {}, [], {}, [], []
     return Fragment(
         [Definition(s.name, s.kind, s.line, s.column, s.end_line, s.end_column) for s in symbols],
         [(s.name, s.kind, s.line, s.signature) for s in symbols],
         [(call.caller, "calls", call.callee, call.line) for call in calls]
         + [(path, "imports", edge.module, edge.line) for edge in imports],
-        exports, observations, reexports, opaque,
+        exports, observations, reexports, opaque, methods,
     )
 
 
