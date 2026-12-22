@@ -141,6 +141,12 @@ def build(files: list[str], fragments: dict[str, Fragment], packages: dict[str, 
         owner = definitions[row.file][index] if index >= 0 else nodes[modules[row.file]]
         while owner.line is not None and position >= _end(owner):
             owner = nodes[owner.parent_id]
+        # `const x = run()` inside a function: the function makes the call, not its local variable.
+        outer = owner
+        while outer.kind == "variable":
+            outer = nodes[outer.parent_id]
+        if outer.kind in ("function", "method"):
+            owner = outer
         target = None
         if row.target_file is not None:
             if row.target_name:
@@ -204,8 +210,9 @@ def _with_unresolved(conn, focus: dict, resolved: list[dict]) -> list[dict]:
     fragment = Fragment.decode(payload)
     children = conn.execute(
         "SELECT line, byte_column, end_line, end_byte_column FROM graph_nodes "
-        "WHERE parent_id=? AND line IS NOT NULL ORDER BY line, byte_column, end_line DESC, end_byte_column DESC",
-        (focus["id"],),
+        "WHERE parent_id=? AND line IS NOT NULL AND NOT (kind='variable' AND ?) "
+        "ORDER BY line, byte_column, end_line DESC, end_byte_column DESC",
+        (focus["id"], focus["kind"] in ("function", "method")),
     ).fetchall()
     starts = [(row[0], row[1]) for row in children]
     seen = {(item["kind"], item["line"], item["byte_column"], item["label"]) for item in resolved}

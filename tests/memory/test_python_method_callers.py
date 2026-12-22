@@ -52,3 +52,10 @@ def test_awaited_generic_calls_are_found(tmp_path):
         encoding="utf-8")
     project.init_project(tmp_path)
     assert [row["caller"] for row in project.callers_page(tmp_path, "run")["callers"]] == ["live"]
+
+
+def test_a_local_variable_is_not_reported_as_the_caller(tmp_path):
+    (tmp_path / "run.ts").write_text(
+        "export function run() { return 1; }\nexport function live() { const x = run(); return x; }\n", encoding="utf-8")
+    project.init_project(tmp_path)
+    assert [row["caller"] for row in project.callers_page(tmp_path, "run")["callers"]] == ["live"]
