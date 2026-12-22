@@ -33,7 +33,7 @@ flowchart TD
     MINI -->|Partial keyword hits| PARTIAL["Return weaker matches"]
     MINI -->|No remaining hits| EMPTY["No relevant memory found"]
     HOST["Host prompt or session event"] --> RECALL["Search prior project context"]
-    RECALL -->|Eligible weak match| TV["Optional transcript vectors"]
+    RECALL -->|Words do not settle it| TV["Optional packaged or MiniLM vectors"]
     TV --> CONTEXT
     RECALL --> CONTEXT["Prior context labeled as data"]
 ```
@@ -54,6 +54,11 @@ flowchart TD
 | Validate and read project query variants | [search_fallback.py](../../memory/search_fallback.py) |
 | Build and query local vectors | [semantic.py](../../memory/semantic.py) |
 | Keep project data, lifecycle, and evidence in scope | [store.py](../../memory/store.py), [episodic.py](../../memory/episodic.py), [task_library.py](../../memory/task_library.py), [evidence.py](../../memory/evidence.py) |
+
+Automatic recall works on turns: a request together with its reply. A turn must cover
+enough of the question's informative words, or be close in meaning when a local model is
+installed. Otherwise recall stays silent. Turns found by meaning alone rank below recorded
+findings, and turns that a later one replaced come last with a label.
 
 Exact and literal searches preserve their scope and skip model inference.
 Evidence support is calibrated separately from candidate relevance (`SUPPORTED`,

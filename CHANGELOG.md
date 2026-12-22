@@ -8,7 +8,19 @@
 - Stop presenting past questions as user requirements in automatic briefs.
 - Resolve Python method calls through same-module base classes, decorated methods,
   comprehensions and annotated parameters. Indexes refresh on the next run.
-- `trace callers` reports unconfirmed calls instead of saying there are no callers.
+- `trace callers` lists calls that share a name but could not be tied to the definition,
+  marked as unconfirmed, instead of saying there are no callers. MCP `find_callers` does
+  the same when nothing is confirmed.
+- Resolve awaited generic calls in TypeScript, credit a call to the function around it
+  rather than to a local variable, and list product callers before tests.
+- Match reworded questions to past turns by meaning. The optional `static` extra adds
+  packaged word vectors that need no model download. It is not part of a normal install.
+- Follow an old decision to the turn that replaced it. Decisions that share only common
+  words no longer mark each other as replaced.
+- Keep loosely similar conversations out of automatic recall when MiniLM is configured.
+- Keep recall fast in projects with 100,000 messages.
+- Code lookups show the text of linked decisions and name further candidates. When a
+  repository exceeds the index limit, tests and benchmarks are dropped before product code.
 
 ## [v0.1.3](https://github.com/PruvCode/Trace/releases/tag/v0.1.3) · Beta
 
