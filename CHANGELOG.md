@@ -1,5 +1,15 @@
 # TRACE changelog
 
+## Unreleased
+
+- Recall and `trace context` return a request together with the reply that answered it.
+  Turns that cover too little of the query are left out, and turns that a later one
+  replaces come last and are labelled.
+- Stop presenting past questions as user requirements in automatic briefs.
+- Resolve Python method calls through same-module base classes, decorated methods,
+  comprehensions and annotated parameters. Indexes refresh on the next run.
+- `trace callers` reports unconfirmed calls instead of saying there are no callers.
+
 ## [v0.1.3](https://github.com/PruvCode/Trace/releases/tag/v0.1.3) · Beta
 
 - Add opt-in automatic memory for Claude Code and Codex on macOS and Linux.
