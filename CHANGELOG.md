@@ -1,6 +1,6 @@
 # TRACE changelog
 
-## Unreleased
+## [v0.1.4](https://github.com/PruvCode/Trace/releases/tag/v0.1.4) · Beta
 
 - Recall and `trace context` return a request together with the reply that answered it.
   Turns that cover too little of the query are left out, and turns that a later one
