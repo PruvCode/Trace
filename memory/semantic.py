@@ -567,7 +567,7 @@ def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=
     if not _spec("transcript")[1] or not _table_exists(conn):
         return lexical
     rows = [row for row in _conversation_rows(conn, indexed=True, exclude_session=exclude_session)
-            if isinstance(row["vector"], bytes) and len(row["vector"]) == MINILM.dimension * 4]
+            if isinstance(row["vector"], bytes) and len(row["vector"]) == _spec("transcript")[0].dimension * 4]
     if not rows:
         return lexical
     try:
@@ -582,7 +582,7 @@ def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=
     required = {t.lower() for t in re.findall(r"\b[A-Z]{4,}\b", query)} if not query.isupper() else set()
     required -= {"http", "https", "json", "html", "code"}
     for i in np.argsort(-scores, kind="stable"):
-        if not np.isfinite(scores[i]) or scores[i] < 0.24:
+        if not np.isfinite(scores[i]) or scores[i] < floor:
             break
         row = rows[i]
         msg = transcript._row_to_message(row)

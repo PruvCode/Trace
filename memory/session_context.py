@@ -390,12 +390,14 @@ def _relevant_messages(conn: sqlite3.Connection, query: str, exclude_session_id:
     out: list[dict] = []
     hits.sort(key=lambda message: (message.search_tier, -score(message)))
     if not named and task_id is None and (not hits or hits[0].search_tier >= 3):
-        from memory.semantic import rank_transcripts
+        from memory.semantic import MIN_TURN_SIMILARITY, rank_transcripts
 
         try:
             parsed = search_routing.parse(query)
             if not parsed.file and search_routing.should_embed(parsed, lexical_miss=True):
-                hits = rank_transcripts(conn, parsed.text, hits, exclude_session=exclude_session_id)
+                # Nobody asked for this search, so a loose match is worse than silence.
+                hits = rank_transcripts(conn, parsed.text, hits, exclude_session=exclude_session_id,
+                                        floor=MIN_TURN_SIMILARITY)
         except ValueError:
             pass
     for msg in hits:
