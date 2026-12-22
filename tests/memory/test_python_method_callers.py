@@ -44,3 +44,11 @@ def test_unconfirmed_calls_are_reported_instead_of_no_callers(repo, capsys):
     cli.main(["callers", "lonely", str(repo)])
     out = capsys.readouterr()
     assert "no confirmed callers" in out.out + out.err and "1 call(s)" in out.out + out.err
+
+
+def test_awaited_generic_calls_are_found(tmp_path):
+    (tmp_path / "run.ts").write_text(
+        "export async function run<T>() { return 1; }\nexport async function live() { return await run<string>(); }\n",
+        encoding="utf-8")
+    project.init_project(tmp_path)
+    assert [row["caller"] for row in project.callers_page(tmp_path, "run")["callers"]] == ["live"]
