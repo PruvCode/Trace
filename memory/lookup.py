@@ -860,7 +860,12 @@ def lookup(conn, project, *, query="", symbols=(), semantic=None, mode=None, sco
                                 selected_alts = ([*selected_alts[:-1], top_test] if selected_alts else [top_test])
                         cards.extend(_location(node) for node in selected_alts)
                     else:
-                        cards.extend(_location(node) for node in (related + alternatives)[:deliver])
+                        shown = (related + alternatives)[:deliver]
+                        cards.extend(_location(node) for node in shown)
+                        rest = [node for node in alternatives if node not in shown and node["path"]][:8]
+                        if rest:
+                            # Names alone are cheap, and often enough to pick the next lookup.
+                            cards[0]["also"] = [f"{node['name']} {node['path']}:{node['line']}" for node in rest]
                 else:
                     cards.append({"status": "not_found"})
     if edit_task is None and len(cards) == 1 and "code" in cards[0]:

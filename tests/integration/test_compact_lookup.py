@@ -184,6 +184,13 @@ def test_discovery_excludes_test_sources_by_default_with_exact_and_scope_escape_
     assert cards(project.lookup_code(repo, symbols=["quarantineDelivery"]))[0]["symbol"] == "quarantineDelivery"
 
 
+def test_discovery_names_the_candidates_it_does_not_show(repo):
+    (repo / "retry.ts").write_text(
+        "".join(f"export function retryDelivery{i}() {{ return {i}; }}\n" for i in range(12)), encoding="utf-8")
+    first = cards(project.lookup_code(repo, query="where is delivery retry handled"))[0]
+    assert first["also"] and all("retry.ts:" in entry for entry in first["also"])
+
+
 def test_indexed_code_discovery_is_available_without_an_embedding_model(repo, capsys):
     (repo / "search.ts").write_text(
         "export function adjust() { /* Restore omitted padding before decoding. */ return true; }\n",
