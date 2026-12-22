@@ -285,7 +285,8 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
         return []
     clauses, params = filters
     where = " AND ".join([*clauses, "transcript_messages_fts MATCH ?"])
-    total = conn.execute("SELECT count(*) FROM transcript_messages WHERE role = 'user'").fetchone()[0]
+    # Counting turns would read the whole table; half the newest id is close enough to weigh words.
+    total = (conn.execute("SELECT max(id) FROM transcript_messages").fetchone()[0] or 0) // 2
     weights, matched = {}, defaultdict(set)
     for term, match in terms.items():
         # shortcut: a very common word is read from its newest 2,000 hits; persist turn ids if that misses.
@@ -293,7 +294,7 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
             "SELECT tm.session_id, coalesce((SELECT max(ask.id) FROM transcript_messages ask WHERE ask.session_id ="
             " tm.session_id AND ask.role = 'user' AND ask.id <= tm.id), tm.id) FROM transcript_messages tm"
             " JOIN transcript_messages_fts ON transcript_messages_fts.rowid = tm.id"
-            f" WHERE {where} ORDER BY tm.id DESC LIMIT 2000", (*params, f"content : ({match})"))}
+            f" WHERE {where} ORDER BY transcript_messages_fts.rowid DESC LIMIT 2000", (*params, f"content : ({match})"))}
         weights[term] = math.log(1 + (max(total, len(heads)) - len(heads) + 0.5) / (len(heads) + 0.5))
         for head in heads:
             matched[head].add(term)
@@ -411,7 +412,8 @@ def session_parent(conn: sqlite3.Connection, session_id: str) -> str | None:
 
 _BOUND_SESSIONS = (
     "SELECT marker.session_id FROM task_sessions"
-    " JOIN transcript_messages AS marker ON marker.id = task_sessions.transcript_id"
+    # CROSS keeps the small table first; the planner otherwise scans every message.
+    " CROSS JOIN transcript_messages AS marker ON marker.id = task_sessions.transcript_id"
     " WHERE marker.source_id = ('session:' || marker.session_id)"
 )
 _UNASSIGNED_SESSION = f"tm.session_id NOT IN ({_BOUND_SESSIONS})"

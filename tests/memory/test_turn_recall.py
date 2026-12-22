@@ -73,3 +73,9 @@ def test_turns_respect_session_and_evidence_scope(db):
         event = episodic.record_event(conn, type="decision", source="agent", repo="r",
                                       payload={"message": "Uploads live in alpha."}, evidence=[{"type": "transcript", "message_id": i} for i in ids])
         assert transcript.search_turns(conn, "where uploads live", exclude_superseded=[event]) == []
+
+
+def test_recall_queries_do_not_scan_every_message(db):
+    with store.connect(db) as conn:
+        plan = " ".join(row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + transcript._BOUND_SESSIONS))
+    assert "SCAN marker" not in plan and "SCAN task_sessions" in plan
