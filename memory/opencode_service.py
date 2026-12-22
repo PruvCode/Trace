@@ -896,6 +896,7 @@ class OpenCodeCaptureService:
         return {
             "status": status,
             "pid": os.getpid(),
+            "python": sys.executable,
             "project": self.project_name,
             "project_path": str(self.project_path),
             "cursors": dict(state.cursors),
@@ -1056,11 +1057,20 @@ class OpenCodeCaptureService:
             # Job objects may forbid breakaway; detach without it.
             return subprocess.Popen(cmd, creationflags=no_window | new_group, **kwargs)
 
+    def _stop_outdated(self) -> None:
+        """After an upgrade, end the monitor of the previous TRACE runtime so the caller starts this one."""
+        status = self._read_status() or {}
+        # A monitor that is still starting has not written its own status yet.
+        if (status.get("python") != sys.executable and status.get("pid") == self._get_pid()
+                and self.is_running(cleanup_stale=False)):
+            self.stop(disable=False)
+
     def start(self, *, enable: bool = True) -> dict:
         """Start the monitor and wait until it reports ready (single instance)."""
         self.check_storage_paths()
         if not enable and self._disabled_file.exists():
             return {"status": "disabled"}
+        self._stop_outdated()
         if self.is_running():
             return {"status": "already_running", "pid": self._get_pid(), "message": "Service already running"}
         try:
@@ -1111,6 +1121,7 @@ class OpenCodeCaptureService:
         try:
             if self._disabled_file.exists():
                 return {"status": "disabled"}
+            self._stop_outdated()
             if self.is_running():
                 return {"status": "running", "pid": self._get_pid()}
             if not Path(self.opencode_db_path).exists():

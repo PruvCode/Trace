@@ -136,6 +136,22 @@ def test_capture_ends_without_recreating_a_deleted_project(env, monkeypatch):
     assert len(passes) == 1 and not project.exists()
 
 
+@pytest.mark.parametrize("entry", ["start", "ensure_running"])
+def test_an_upgrade_replaces_the_running_capture_process(env, entry):
+    project, fake, service, _ = env
+    try:
+        first = service.start()["pid"]
+        deadline = time.time() + 10
+        while (service._read_status() or {}).get("pid") != first and time.time() < deadline:
+            time.sleep(0.05)
+        assert getattr(service, entry)()["pid"] == first  # The same runtime keeps its process.
+        service._write_status({**service._read_status(), "python": "/previous/runtime/python"})
+        assert getattr(service, entry)()["pid"] != first
+        assert service.is_running() and not service_mod.process_is_alive(first)
+    finally:
+        service.stop()
+
+
 def test_v2_captures_terminal_shell_parts_without_copying_output(env):
     from contextlib import closing
     from memory import captured_outcomes, episodic
