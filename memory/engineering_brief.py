@@ -323,6 +323,11 @@ def _recent_user_messages(
     return usable
 
 
+def _only_questions(text: str) -> bool:
+    """A question states no requirement, whatever cue words it contains."""
+    return all(part.endswith("?") for part in re.split(r"(?<=[.!?])\s+", text.strip()))
+
+
 def build_brief(
     conn,
     project_root,
@@ -434,7 +439,7 @@ def build_brief(
     cued_user: list[tuple[int, str]] = [
         (mid, content)
         for mid, _sid, content in raw_user_msgs
-        if _CUE.search(content) or _REJECTED.search(content)
+        if (_CUE.search(content) or _REJECTED.search(content)) and not _only_questions(content)
     ]
     if query and not cued_user:
         try:
@@ -454,6 +459,7 @@ def build_brief(
                 (m.id, m.content)
                 for m in sorted(fts_hits, key=lambda x: x.id)
                 if m.content and not synthetic.is_synthetic_memory_text(m.content)
+                and not _only_questions(m.content)
             ]
         except Exception:
             cued_user = []
