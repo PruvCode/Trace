@@ -79,3 +79,12 @@ def test_recall_queries_do_not_scan_every_message(db):
     with store.connect(db) as conn:
         plan = " ".join(row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + transcript._BOUND_SESSIONS))
     assert "SCAN marker" not in plan and "SCAN task_sessions" in plan
+
+
+def test_sharing_only_filler_words_does_not_retire_a_decision(db):
+    noise(db)
+    say(db, "a", "Try moving search to Elasticsearch.", "It needed more of the heap than we have, so we went back to Postgres.")
+    say(db, "b", "Speed up the import.", "Switched it from inserts to COPY, so more of it is done in batches than we had.")
+    with store.connect(db) as conn:
+        turns = transcript.search_turns(conn, "Can we move search to Elasticsearch?")
+    assert "Postgres" in turns[0].messages[-1].content and turns[0].replaced_by is None

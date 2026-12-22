@@ -253,6 +253,13 @@ _MIN_COVERAGE = 0.34
 _TURN_STOP = store_mod._QUERY_STOP | store_mod._QUESTION_OPENERS | {
     "any", "all", "been", "but", "come", "get", "got", "its", "long", "made", "make", "many", "may", "much",
     "need", "new", "still", "them", "they", "use", "used", "before", "stay", "whether",
+    # Function words. Two decisions that share only these are not about the same thing.
+    "about", "after", "also", "am", "an", "and", "as", "at", "be", "because", "between", "by", "each", "else", "for",
+    "from", "had", "has", "have", "he", "her", "here", "him", "his", "if", "in", "into", "it", "just", "me", "more",
+    "most", "my", "no", "not", "now", "of", "off", "on", "only", "onto", "or", "other", "our", "ours", "out", "over",
+    "she", "so", "some", "such", "than", "that", "the", "their", "then", "there", "these", "this", "those", "through",
+    "to", "too", "under", "until", "up", "us", "very", "via", "was", "we", "were", "while", "with", "within",
+    "without", "yes", "yet", "you", "your",
 }
 # A new policy announces itself; "added X instead of Y" on its own does not retire anything.
 _REPLACES = re.compile(r"\b(replac(?:es|ed|ing)|supersed(?:es|ed|ing)|no longer|"
