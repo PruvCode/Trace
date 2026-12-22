@@ -317,6 +317,8 @@ class OpenCodeCaptureService:
 
     def _trace_connection(self) -> sqlite3.Connection:
         db = self.trace_db_path.absolute()
+        if not self.project_path.is_dir():
+            raise FileNotFoundError("the project folder was removed")  # Connecting would recreate it.
         root = self.project_path if db.is_relative_to(self.project_path) else db.parent.resolve()
         return store_mod.connect(store_mod.require_local_storage(root, db))
 
@@ -349,7 +351,7 @@ class OpenCodeCaptureService:
         """
         text = json.dumps(status, indent=2)
         try:
-            self._service_dir.mkdir(parents=True, exist_ok=True)
+            self._service_dir.mkdir(exist_ok=True)
             for attempt in range(10):
                 try:
                     atomic_write_text(self._status_file, text)
@@ -370,7 +372,7 @@ class OpenCodeCaptureService:
     def _log(self, msg: str) -> None:
         """Append to service.log. Callers never pass message content."""
         try:
-            self._service_dir.mkdir(parents=True, exist_ok=True)
+            self._service_dir.mkdir(exist_ok=True)
             import datetime
             stamp = datetime.datetime.now().isoformat(timespec="seconds")
             with open(self._service_dir / LOG_FILE, "a", encoding="utf-8") as f:
@@ -602,6 +604,8 @@ class OpenCodeCaptureService:
             " WHERE rowid > ? AND type IN ('user', 'assistant') ORDER BY rowid",
             (state.cursors["message"],),
         ).fetchall()
+        separate_parts = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_part'").fetchone() is not None
         now_ms = int(time.time() * 1000)
         holding = False
         for row in rows:
@@ -610,6 +614,13 @@ class OpenCodeCaptureService:
                     state.cursors["message"] = row["rid"]
                 continue
             data = _as_dict(row["data"])
+            if separate_parts and row["type"] == "assistant" and not data.get("content"):
+                # Newer OpenCode versions leave the row empty and store the reply in session_part.
+                data["content"] = [
+                    {"callID": part["call_id"], **_as_dict(part["data"]), "type": part["type"]}
+                    for part in conn.execute("SELECT type, call_id, data FROM session_part"
+                                             " WHERE message_id = ? ORDER BY ordinal", (row["id"],))
+                ]
             when = data.get("time") if isinstance(data.get("time"), dict) else {}
             abandoned = False
             if row["type"] == "assistant" and (
@@ -910,7 +921,7 @@ class OpenCodeCaptureService:
         failures = 0
         unindexed, indexer = True, None
         try:
-            while self._running and not self._stop_file.exists():
+            while self._running and not self._stop_file.exists() and self.project_path.is_dir():
                 try:
                     changed = self.capture_pass(state)
                     failures = 0
@@ -942,7 +953,7 @@ class OpenCodeCaptureService:
                     unindexed = False
                 delay = min(POLL_SECONDS * (2 ** min(failures, 5)), 30.0)
                 deadline = time.monotonic() + delay
-                while self._running and not self._stop_file.exists():
+                while self._running and not self._stop_file.exists() and self.project_path.is_dir():
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         break

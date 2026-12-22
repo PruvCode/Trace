@@ -19,6 +19,8 @@
   Without it, setup adds the packaged word vectors, or keeps keyword recall where those
   have no wheel. Automation never downloads the model unless told to. Project hooks and
   OpenCode capture then embed conversations in the background without further settings.
+- Capture replies from newer OpenCode versions, which store them in a separate table.
+- Stop OpenCode capture when its project folder is deleted, instead of recreating the folder.
 - Follow an old decision to the turn that replaced it. Decisions that share only common
   words no longer mark each other as replaced.
 - Keep loosely similar conversations out of automatic recall when MiniLM is configured.
