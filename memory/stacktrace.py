@@ -35,18 +35,19 @@ class ParsedTrace:
         return bool(self.frames)
 
 
-_PY_FRAME = re.compile(r'^\s*File\s+"([^"]+)",\s*line\s+(\d+)(?:,\s*in\s+(\S+))?', re.M)
-_JAVA_FRAME = re.compile(r"^\s*at\s+([\w.$]+)\.([\w<>\$]+)\(([^():\s]+)(?::(\d+))?\)", re.M)
-_JS_FRAME = re.compile(r"^\s*at\s+(?:([\w.$<>]+(?: [\w.$<>]+)*)[ \t]+)?\(?((?:[A-Za-z]:)?[^\s():]+\.[A-Za-z][\w]*):(\d+)(?::(\d+))?\)?", re.M)
+# Indentation is [^\S\n]*, not \s*: \s* also spans blank lines, so a long run of them is rescanned from each line.
+_PY_FRAME = re.compile(r'^[^\S\n]*File\s+"([^"]+)",\s*line\s+(\d+)(?:,\s*in\s+(\S+))?', re.M)
+_JAVA_FRAME = re.compile(r"^[^\S\n]*at\s+([\w.$]+)\.([\w<>\$]+)\(([^():\s]+)(?::(\d+))?\)", re.M)
+_JS_FRAME = re.compile(r"^[^\S\n]*at\s+(?:([\w.$<>]+(?: [\w.$<>]+)*)[ \t]+)?\(?((?:[A-Za-z]:)?[^\s():]+\.[A-Za-z][\w]*):(\d+)(?::(\d+))?\)?", re.M)
 _GO_FRAME = re.compile(r"^\s*/?((?:[^\s/]+/)*[^\s(/]+\.go):(\d+)(?:\s*\+0x[0-9a-fA-F]+)?\s*$", re.M)
 # Go panic goroutine headers name the function on the line before the file line.
 _GO_FUNC = re.compile(r"^([\w./]+)\.([\w]+)\([^)]*\)\s*$", re.M)
 _RUST_FRAME = re.compile(r"\bat\s+([^\s:\s]+):(\d+):(\d+)")
-_C_FRAME = re.compile(r"^\s*(?:#\d+\s+)?(?:0x[0-9a-fA-F]+\s+in\s+)?([\w:]+)?\s*at\s+([^\s:]+):(\d+)(?::(\d+))?", re.M)
+_C_FRAME = re.compile(r"^[^\S\n]*(?:#\d+\s+)?(?:0x[0-9a-fA-F]+\s+in\s+)?(?:([\w:]+)\s*)?at\s+([^\s:]+):(\d+)(?::(\d+))?", re.M)
 _DIAG = re.compile(r"^([^\s:]+):(\d+):(?:(\d+):)?\s*(?:error|warning|fatal(?: error)?)\b[:\s]*(.*)$", re.M | re.I)
 
 _ERROR_LINE = re.compile(
-    r"(?:^|\n)\s*(?:Caused by:\s*)?([A-Za-z_][\w]*(?:Exception|Error|Panic|Failure|Timeout|Abort|Interrupt)?)\s*:\s*([^\n]{3,300})"
+    r"(?:^|\n)[^\S\n]*(?:Caused by:\s*)?([A-Za-z_][\w]*(?:Exception|Error|Panic|Failure|Timeout|Abort|Interrupt)?)\s*:\s*([^\n]{3,300})"
 )
 _PANIC = re.compile(r"panic:\s*([^\n]{3,300})")
 _ERROR_TYPE = re.compile(

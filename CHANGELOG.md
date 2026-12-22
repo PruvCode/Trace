@@ -29,6 +29,8 @@
   words no longer mark each other as replaced.
 - Keep loosely similar conversations out of automatic recall when MiniLM is configured.
 - Keep recall fast in projects with 100,000 messages.
+- Keep the OpenCode capture log inside the project when a repository ships `.trace-service` as a
+  link, and stop long runs of blank lines from stalling lookup and recall.
 - Code lookups show the text of linked decisions and name further candidates. When a
   repository exceeds the index limit, tests and benchmarks are dropped before product code.
 
