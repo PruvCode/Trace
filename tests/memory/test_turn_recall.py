@@ -88,3 +88,12 @@ def test_sharing_only_filler_words_does_not_retire_a_decision(db):
     with store.connect(db) as conn:
         turns = transcript.search_turns(conn, "Can we move search to Elasticsearch?")
     assert "Postgres" in turns[0].messages[-1].content and turns[0].replaced_by is None
+
+
+def test_replacement_is_found_through_the_decision_it_replaces(db):
+    noise(db)
+    say(db, "a", "Which storage backs the response cache?", "The response cache uses hishel with SQLite storage.")
+    say(db, "b", "Prices look stale.", "We moved hishel from SQLite to Redis for the cache, with a short lifetime.")
+    with store.connect(db) as conn:
+        turns = transcript.search_turns(conn, "Which storage backs the response cache?")
+    assert "Redis" in turns[0].messages[-1].content and turns[-1].replaced_by

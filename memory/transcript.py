@@ -11,6 +11,7 @@ import math
 import re
 import sqlite3
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import NamedTuple
@@ -280,6 +281,29 @@ def _turn_terms(text: str) -> dict[str, str]:
     return terms
 
 
+def _turn_messages(conn, clauses, params, session, head) -> list[TranscriptMessage]:
+    rows = conn.execute(
+        f"SELECT tm.* FROM transcript_messages tm WHERE {' AND '.join([*clauses, 'tm.session_id = ?'])}"
+        " AND tm.id >= ? AND tm.id < coalesce((SELECT min(id) FROM transcript_messages WHERE session_id = ?"
+        " AND role = 'user' AND id > ?), 9223372036854775807) ORDER BY tm.id",
+        (*params, session, head, session, head)).fetchall()
+    return [m for m in map(_row_to_message, rows) if is_usable(conn, m)]
+
+
+def _replacements(conn, clauses, params) -> Iterator[list[TranscriptMessage]]:
+    """Recent turns that announce a replacement, newest first."""
+    rows = conn.execute(
+        "SELECT tm.session_id, coalesce((SELECT max(id) FROM transcript_messages WHERE session_id = tm.session_id"
+        " AND role = 'user' AND id <= tm.id), tm.id), tm.content FROM transcript_messages tm"
+        " JOIN transcript_messages_fts ON transcript_messages_fts.rowid = tm.id"
+        f" WHERE {' AND '.join([*clauses, 'transcript_messages_fts MATCH ?'])}"
+        " ORDER BY transcript_messages_fts.rowid DESC LIMIT 200",
+        (*params, "content : (replac* OR supersed* OR longer OR moved OR switched OR migrated)")).fetchall()
+    for session, head, content in rows:
+        if _REPLACES.search(content):
+            yield _turn_messages(conn, clauses, params, session, head)
+
+
 def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) -> list[Turn]:
     """Prior turns that cover enough of the query, best first; replaced ones last.
 
@@ -311,12 +335,7 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
                     key=lambda head: (scores[head], head[1]), reverse=True)
     turns = []
     for session, head in ranked:
-        rows = conn.execute(
-            f"SELECT tm.* FROM transcript_messages tm WHERE {' AND '.join([*clauses, 'tm.session_id = ?'])}"
-            " AND tm.id >= ? AND tm.id < coalesce((SELECT min(id) FROM transcript_messages WHERE session_id = ?"
-            " AND role = 'user' AND id > ?), 9223372036854775807) ORDER BY tm.id",
-            (*params, session, head, session, head)).fetchall()
-        messages = [m for m in map(_row_to_message, rows) if is_usable(conn, m)]
+        messages = _turn_messages(conn, clauses, params, session, head)
         # A question nobody answered is not evidence.
         if messages and not (messages[-1].role == "user" and messages[-1].content.rstrip().endswith("?")):
             turns.append(messages)
@@ -324,6 +343,18 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
             break
     texts = [" ".join(m.content for m in messages) for messages in turns]
     subjects = [set(_turn_terms(text).values()) for text in texts]
+    # The turn that replaced a decision may not match the question itself, so follow the decision to it.
+    known = {messages[0].id for messages in turns}
+    for messages in _replacements(conn, clauses, params):
+        text = " ".join(m.content for m in messages)
+        subject = set(_turn_terms(text).values())
+        if messages[0].id not in known and any(
+            messages[0].id > old[0].id and len(subject & topic) >= 3 for old, topic in zip(turns[:limit], subjects[:limit])
+        ):
+            turns.insert(0, messages)
+            texts.insert(0, text)
+            subjects.insert(0, subject)
+            break
     result = []
     for i, messages in enumerate(turns):
         newer = [other[0].id for j, other in enumerate(turns) if other[0].id > messages[0].id
