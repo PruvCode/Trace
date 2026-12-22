@@ -16,5 +16,6 @@ a fresh host session.
 | Conflict, drift or pending setup | Close the host. Back up local configuration. Resolve duplicate keys, custom entries, JSONC, symlinks, or a moved project before retry. Do not delete unrelated entries. Use the same release to resume a pending transaction. |
 | Locked or unwritable memory | Close clients and check ownership of the project, SQLite files and parent directories. Keep private storage outside shared or redirected paths. Never run the installer as administrator. |
 | Newer database schema | Stop. Use the newer compatible version or restore a copy of the backup into a separate empty project. |
+| Recall misses reworded questions | Rerun bootstrap with `--minilm`. With `--json`, `recall` shows what was installed and `recall_skipped` why a better option was not. |
 | Semantic assets missing | Default lexical lookup works offline. Install `python -m pip install 'trace-recall[semantic]'` in a dedicated virtual environment. Follow the [verified model guide](local-code-search.md), configure the model folder and run `trace semantic-index`. Only add `--transcripts` for opt-in conversation indexing. File presence alone does not prove model validity. |
 | Hosted benchmark client missing | Install the `[provider]` extra. Corpus ingestion uses `[corpus]`. Neither is needed for ordinary memory. |

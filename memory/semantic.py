@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from threading import Lock
 
@@ -45,6 +47,12 @@ STATIC = ModelSpec("wordllama-l2-256-format-1", 256, "weights/l2_supercat_256.sa
 MAX_DOCUMENTS = 10_000
 MIN_SIMILARITY = {"code": 0.23, "event": 0.34}
 MIN_TURN_SIMILARITY = 0.36
+_VECTOR_TABLE = """
+    CREATE TABLE IF NOT EXISTS semantic_vectors(
+        kind TEXT NOT NULL, key TEXT NOT NULL, stamp TEXT NOT NULL, digest TEXT NOT NULL,
+        model TEXT NOT NULL, vector BLOB NOT NULL, PRIMARY KEY(kind,key)
+    )
+"""
 _EVENT_ROWS = (
     "SELECT e.* FROM events e WHERE e.task_id IS NULL AND e.source <> 'capture' "
     "AND e.type IN ('decision','investigation','observation','attempt') "
@@ -191,6 +199,16 @@ def _packaged_folder():
     return str(Path(found.origin).parent) if found and found.origin else None
 
 
+@lru_cache(maxsize=1)
+def _runtime_folder():
+    """The MiniLM copy that setup downloaded. Only a runtime that setup installed for it uses it."""
+    runtime = Path(sys.prefix).parent.parent
+    if not runtime.name.startswith("semantic-") or runtime.parent.name != "runtimes":
+        return None
+    folder = runtime.parent.parent / "models" / "minilm-1110a24"
+    return str(folder) if (folder / MINILM.model_path).is_file() else None
+
+
 def packaged():
     """True when the active model needs no download or setup, so indexes can include it by default."""
     return _spec("transcript")[0] is STATIC
@@ -199,7 +217,7 @@ def packaged():
 def _spec(kind):
     if kind == "code" and (code_folder := os.environ.get("TRACE_CODE_MODEL_DIR")):
         return CODERANK, code_folder
-    folder = os.environ.get("TRACE_SEMANTIC_MODEL_DIR")
+    folder = os.environ.get("TRACE_SEMANTIC_MODEL_DIR") or _runtime_folder()
     if not folder and (packaged := _packaged_folder()):
         return STATIC, packaged
     return MINILM, folder
@@ -347,12 +365,7 @@ def rebuild(conn, project, *, transcripts=False):
         conn.execute("BEGIN IMMEDIATE")
         if conn.execute("PRAGMA data_version").fetchone()[0] != version:
             raise ValueError("Project memory changed during embedding. Retry semantic indexing.")
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS semantic_vectors(
-                kind TEXT NOT NULL, key TEXT NOT NULL, stamp TEXT NOT NULL, digest TEXT NOT NULL,
-                model TEXT NOT NULL, vector BLOB NOT NULL, PRIMARY KEY(kind,key)
-            )
-        """)
+        conn.execute(_VECTOR_TABLE)
         remaining = {(row[0], row[1]) for row in rows}
         conn.executemany("DELETE FROM semantic_vectors WHERE kind=? AND key=?", existing.keys() - remaining)
         conn.executemany("""
@@ -386,6 +399,71 @@ def rebuild(conn, project, *, transcripts=False):
     except Exception:
         stats["file_documents"] = 0
     return stats
+
+
+def index_conversations(conn):
+    """Embed new conversation messages, newest first, and drop vectors whose message is gone. Leaves code alone."""
+    spec, folder = _spec("transcript")
+    if not folder or spec is STATIC:
+        return 0  # Packaged vectors are computed while searching.
+
+    def write(sql, rows):
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            snapshots = conn.execute("SELECT 1 FROM sqlite_master WHERE name='code_vector_snapshot'").fetchone()
+            token = conn.execute("SELECT token FROM code_vector_snapshot").fetchone() if snapshots else None
+            conn.executemany(sql, rows)
+            if token:  # Only conversations changed, so cached code vectors stay valid.
+                conn.execute("INSERT OR IGNORE INTO code_vector_snapshot VALUES (?)", tuple(token))
+
+    with conn:
+        conn.execute(_VECTOR_TABLE)
+    documents = {key: (stamp, hashlib.sha256(body.encode()).hexdigest(), body)
+                 for _, key, stamp, body in _conversation_documents(conn)}
+    known = {key: tuple(rest) for key, *rest in conn.execute(
+        "SELECT key,stamp,digest,model FROM semantic_vectors WHERE kind='transcript'")}
+    pending = [(key, *document) for key, document in documents.items()
+               if known.get(key) != (*document[:2], spec.version)]
+    for start in range(0, len(pending), 32):
+        batch = pending[start:start + 32]
+        vectors = _model("transcript").encode([body for *_, body in batch])
+        write("INSERT OR REPLACE INTO semantic_vectors VALUES ('transcript',?,?,?,?,?)",
+              [(key, stamp, digest, spec.version, vector.tobytes())
+               for (key, stamp, digest, _), vector in zip(batch, vectors, strict=True)])
+    if gone := known.keys() - documents.keys():
+        write("DELETE FROM semantic_vectors WHERE kind='transcript' AND key=?", [(key,) for key in gone])
+    return len(pending)
+
+
+def index_conversations_later(db):
+    """Embed new messages in a separate process, so capture never waits for the model."""
+    if not _runtime_folder():
+        return None
+    return subprocess.Popen(
+        [sys.executable, "-I", "-m", "memory.semantic", str(db)], cwd=sys.prefix,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def main(db):
+    from contextlib import closing
+
+    from memory.opencode_files import require_local_paths
+    from memory.opencode_service import LockHandle, SERVICE_DIR_NAME
+
+    project = db.parent.parent
+    guard = project / SERVICE_DIR_NAME / "embed.lock"
+    require_local_paths(project, db, guard)
+    lock = LockHandle(guard)
+    # A waiting run picks up messages saved after the current one started.
+    if not db.is_file() or not lock.acquire(wait=60):
+        return
+    try:
+        with closing(store.connect(db)) as conn:
+            index_conversations(conn)
+    finally:
+        lock.release()
 
 
 # One immutable matrix (at most 10,000 x 768 float32), no source, events,
@@ -728,3 +806,9 @@ def rank_events(conn, query, event_ids, *, file=None, vector_only=False):
         return [row["id"] for row in semantic], "semantic"
     ranked = lookup.fuse(([{"id": event_id} for event_id in event_ids], 0.35), (semantic, 0.65)) if semantic else []
     return [row["id"] for row in ranked], mode
+
+
+if __name__ == "__main__":
+    from memory import semantic
+
+    semantic.main(Path(sys.argv[1]))

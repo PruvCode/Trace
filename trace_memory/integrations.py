@@ -498,11 +498,12 @@ def temporary_runtime() -> bool:
 
 def _semantic_status() -> dict:
     from importlib.util import find_spec
+    from memory import semantic
 
     result = {}
     for name, var, filename in (("minilm", "TRACE_SEMANTIC_MODEL_DIR", "model_quint8_avx2.onnx"),
                                 ("coderank", "TRACE_CODE_MODEL_DIR", "onnx/model.onnx")):
-        folder = os.environ.get(var)
+        folder = os.environ.get(var) or (semantic._runtime_folder() if name == "minilm" else None)
         try:
             root = local_directory(folder) if folder else None
         except (ValueError, OSError, RuntimeError):

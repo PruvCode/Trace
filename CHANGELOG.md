@@ -14,7 +14,11 @@
 - Resolve awaited generic calls in TypeScript, credit a call to the function around it
   rather than to a local variable, and list product callers before tests.
 - Match reworded questions to past turns by meaning. The optional `static` extra adds
-  packaged word vectors that need no model download. It is not part of a normal install.
+  packaged word vectors that need no model download.
+- `trace bootstrap` offers MiniLM in every setup, or takes `--minilm` and `--no-minilm`.
+  Without it, setup adds the packaged word vectors, or keeps keyword recall where those
+  have no wheel. Automation never downloads the model unless told to. Project hooks and
+  OpenCode capture then embed conversations in the background without further settings.
 - Follow an old decision to the turn that replaced it. Decisions that share only common
   words no longer mark each other as replaced.
 - Keep loosely similar conversations out of automatic recall when MiniLM is configured.

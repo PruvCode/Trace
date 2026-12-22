@@ -908,6 +908,7 @@ class OpenCodeCaptureService:
         )
         self._write_status(self._status_payload(state))
         failures = 0
+        unindexed, indexer = True, None
         try:
             while self._running and not self._stop_file.exists():
                 try:
@@ -932,6 +933,13 @@ class OpenCodeCaptureService:
                     except Exception as exc:  # noqa: BLE001 - retried next pass
                         self._fail(state, "cursor save", exc)
                     self._write_status(self._status_payload(state))
+                    unindexed = True
+                elif unindexed and (indexer is None or indexer.poll() is not None):
+                    # The conversation paused: a good moment to embed what was captured.
+                    from memory import semantic
+
+                    indexer = semantic.index_conversations_later(self.trace_db_path)
+                    unindexed = False
                 delay = min(POLL_SECONDS * (2 ** min(failures, 5)), 30.0)
                 deadline = time.monotonic() + delay
                 while self._running and not self._stop_file.exists():

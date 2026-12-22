@@ -1,6 +1,7 @@
 """Install a registry release or reviewed local wheel outside uvx, then enroll this project."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import zipfile
 from contextlib import closing
+from http.client import HTTPException
 from importlib import metadata
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -34,6 +36,8 @@ def register(sub):
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--interactive", action="store_true", help="confirm the proposed changes")
     mode.add_argument("--non-interactive", action="store_true", help="run project setup without questions")
+    p.add_argument("--minilm", action=argparse.BooleanOptionalAction, default=None,
+                   help="download MiniLM (22 MB) for better recall, or skip it, without being asked")
     p.add_argument("--preview", action="store_true", help="inspect only, without installing or configuring")
     p.add_argument("--json", action="store_true", help="return machine-readable status")
     p.set_defaults(func=cli)
@@ -95,8 +99,8 @@ def _wheel():
     return source, digest
 
 
-def _runtime(source: Path | None, digest: str, *, semantic=False):
-    prefix = "semantic-" if semantic else ""
+def _runtime(source: Path | None, digest: str, *, extra=None):
+    prefix = f"{extra}-" if extra else ""
     base = Path.home().resolve()
     root = base / ".trace-memory" / "runtimes" / f"{prefix}{digest[:20]}-py{sys.version_info.major}{sys.version_info.minor}"
     cache = os.environ.get("UV_CACHE_DIR")
@@ -121,8 +125,8 @@ def _runtime(source: Path | None, digest: str, *, semantic=False):
                     if hashlib.sha256(copy.read_bytes()).hexdigest() != digest:
                         raise ValueError("The wheel changed during setup.")
                     requirement = str(copy)
-                if semantic:
-                    requirement = (requirement + "[semantic]" if source else f"{DISTRIBUTION}[semantic]=={__version__}")
+                if extra:
+                    requirement = f"{requirement}[{extra}]" if source else f"{DISTRIBUTION}[{extra}]=={__version__}"
                 cmd = ["uv", "--no-config", "tool", "install", "--no-build", "--link-mode", "copy",
                        "--force", "--python", sys._base_executable, requirement]
                 result = subprocess.run(cmd, cwd=root, env=env, capture_output=True, timeout=180)
@@ -149,6 +153,27 @@ def _runtime(source: Path | None, digest: str, *, semantic=False):
         return binary, python
     finally:
         lock.release()
+        if not binary.is_file():
+            shutil.rmtree(root, ignore_errors=True)  # Nothing was installed, so leave no trace of the attempt.
+
+
+def _best_runtime(source, digest, minilm):
+    """Install the best recall this machine supports. A missing wheel or model must not stop setup."""
+    from trace_memory import enrollment
+
+    skipped = {}
+    for recall, extra in (("minilm", "semantic"), ("static", "static"), ("keyword", None)):
+        if recall == "minilm" and not minilm:
+            continue
+        try:
+            binary, python = _runtime(source, digest, extra=extra)
+            if recall == "minilm":
+                enrollment.provision()
+            return binary, python, recall, skipped
+        except (ValueError, OSError, HTTPException, subprocess.SubprocessError) as exc:
+            if extra is None:
+                raise
+            skipped[recall] = str(exc) or type(exc).__name__
 
 
 def _plan(project: Path, selected):
@@ -281,8 +306,19 @@ def cli(args):
                 print(f"Create local memory in {project} and configure {names or 'no hosts'}? [y/N]", file=sys.stderr)
                 if input().strip().lower() not in ("y", "yes"):
                     raise ValueError("Cancelled. No changes made.")
+            from trace_memory import enrollment
+
+            choice = args.minilm
+            if choice is None and automatic:
+                choice = automatic["semantic"]
+            minilm = enrollment.want_minilm(
+                choice, ask=not (args.json or args.non_interactive) and sys.stdin.isatty())
             report["stage"] = "runtime"
-            binary, python = _runtime(*_wheel(), semantic=bool(automatic and automatic["semantic"]))
+            binary, python, report["recall"], skipped = _best_runtime(*_wheel(), minilm)
+            if skipped:
+                report["recall_skipped"] = skipped
+            if automatic:
+                automatic["semantic"] = report["recall"] == "minilm"
             report["executable"] = str(binary)
             result = subprocess.run([str(python), "-I", "-m", "trace_memory.bootstrap"],
                                     cwd=project, input=json.dumps({"agents": args.agent, "automatic": automatic}).encode(),
@@ -301,6 +337,12 @@ def cli(args):
         print(f"TRACE Memory {__version__} · {report['stage']}")
         for host, state in report["agents"].items():
             print(f"  {host:14} {state['status']} {state.get('activation', '')}".rstrip())
+        if "recall" in report:
+            print({"minilm": "Recall: words and meaning, with MiniLM",
+                   "static": "Recall: words and some rewording. Add --minilm for better recall (22 MB download).",
+                   "keyword": "Recall: words only. Add --minilm to also match by meaning (22 MB download)."}[report["recall"]])
+            if "minilm" in report.get("recall_skipped", {}):
+                print(f"MiniLM could not be set up: {report['recall_skipped']['minilm']}")
         if "backup" in report:
             print(f"Pre-upgrade snapshot  {report['backup']}")
         if automatic:

@@ -25,13 +25,13 @@ uvx --from trace-recall trace bootstrap
 
 Upgrading an existing installation? Run `uvx --refresh --from trace-recall trace bootstrap` to get the latest version.
 
-Choose **auto** on macOS or Linux. Select Claude Code or Codex, trusted folders and exclusions. Approve MiniLM for local semantic search if you want it. Each immediate child of a folder becomes a workspace unless Git or a `.trace-root` marker defines a closer boundary. Choose single-folder mode for one plain project.
+Choose **auto** on macOS or Linux. Select Claude Code or Codex, trusted folders and exclusions. Approve MiniLM if you want recall to find reworded questions (one 22 MB download). Each immediate child of a folder becomes a workspace unless Git or a `.trace-root` marker defines a closer boundary. Choose single-folder mode for one plain project.
 
 In Codex, select **Review hooks** and approve only the printed TRACE command for `UserPromptSubmit` and `Stop`. Complete this once before using `codex exec`. A changed command can require another review.
 
 Start a fresh chat. TRACE saves prompts and replies locally, indexes changed files in the background and supplies relevant context automatically. Stored memory is unencrypted. Your agent can send recalled text to its provider. Add `.trace-off` to exclude a folder. To revoke global automation, send **Disable TRACE automatic memory** in an enrolled chat. Existing data and separate project integrations remain.
 
-Choose **project** for the earlier per-project setup, including OpenCode, Antigravity and Windows. Use the printed executable path for optional CLI commands.
+Choose **project** for the earlier per-project setup, including OpenCode, Antigravity and Windows. It offers MiniLM too. In scripts, add `--minilm`. Use the printed executable path for optional CLI commands.
 
 ### 2. Optional CLI checks
 
