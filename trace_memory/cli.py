@@ -148,6 +148,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="return per-host privacy state as JSON")
     p.set_defaults(func=cmd_privacy)
 
+    p = sub.add_parser("worktrees", help="share conversations between this repository's Git worktrees")
+    p.add_argument("action", nargs="?", choices=("status", "on", "off"), default="status")
+    p.add_argument("--project", default=".", help="project directory (default: current directory)")
+    p.set_defaults(func=cmd_worktrees)
+
     p = sub.add_parser("preview", help="show the memory block TRACE would include in a new request")
     p.add_argument("--project", default=".", help="project directory (default: current directory)")
     p.add_argument("--session", help="current session ID, for task binding and exclusion")
@@ -430,6 +435,21 @@ def cmd_backup(args) -> int:
     project = project_mod.resolve_project(args.project)
     target = project_mod.backup_project(project, args.destination, timeout_seconds=args.timeout)
     print(f"TRACE memory backup written to {target}")
+    return EXIT_OK
+
+
+def cmd_worktrees(args) -> int:
+    from memory import worktrees
+
+    result = worktrees.set_sharing(project_mod.resolve_project(args.project),
+                                   {"on": True, "off": False}.get(args.action))
+    print(f"Worktree sharing is {'on' if result['sharing'] else 'off'} for {result['main']}")
+    if args.action == "on":
+        print("Conversations in its worktrees will also be saved here, and each worktree recalls them.\n"
+              "Set up each worktree with 'trace bootstrap --project <worktree>'.\n"
+              "Sessions assigned to a task stay private to their worktree.")
+    elif args.action == "off":
+        print("Conversations already shared stay here.")
     return EXIT_OK
 
 

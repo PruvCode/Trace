@@ -15,10 +15,16 @@
   rather than to a local variable, and list product callers before tests.
 - Match reworded questions to past turns by meaning. The optional `static` extra adds
   packaged word vectors that need no model download.
+- `trace worktrees on` shares conversations between a repository's Git worktrees, so agents
+  working in parallel recall each other's decisions. It is off by default. Copies are kept in the
+  main checkout and outlive a removed worktree. Sessions assigned to a task stay private.
 - `trace bootstrap` offers MiniLM in every setup, or takes `--minilm` and `--no-minilm`.
   Without it, setup adds the packaged word vectors, or keeps keyword recall where those
   have no wheel. Automation never downloads the model unless told to. Project hooks and
   OpenCode capture then embed conversations in the background without further settings.
+- Capture replies from newer OpenCode versions, which store them in a separate table.
+- Stop OpenCode capture when its project folder is deleted, instead of recreating the folder.
+- Replace a running OpenCode capture process when TRACE is upgraded.
 - Follow an old decision to the turn that replaced it. Decisions that share only common
   words no longer mark each other as replaced.
 - Keep loosely similar conversations out of automatic recall when MiniLM is configured.

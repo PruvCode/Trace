@@ -71,8 +71,8 @@ def configure(project):
 
 
 def ask_minilm():
-    answer = input("Download MiniLM once (22 MB, from Hugging Face) so recall also finds reworded questions? "
-                   "It embeds code and conversations on this machine only. [Y/n] ").strip().lower()
+    answer = input("Recommended: download MiniLM (22 MB, once, from Hugging Face). Without it, recall misses most "
+                   "questions worded differently from the original. It runs only on this machine. Download? [Y/n] ").strip().lower()
     if answer not in ("", "y", "yes", "n", "no"):
         raise ValueError("Invalid model choice")
     return answer not in ("n", "no")

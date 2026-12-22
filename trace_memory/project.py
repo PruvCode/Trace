@@ -928,12 +928,15 @@ def reset_project(project: Path) -> dict:
                 require_local_paths(project, mem, db, marker)
                 native.pause_enrolled_hosts(project)
                 atomic_write_text(marker, "disabled by TRACE reset\n")
+                from memory import worktrees
+
+                worktrees.forget(project, db)
                 if not mem.exists():
                     return {"project": str(project), "removed": False, "service": service}
                 shutil.rmtree(mem, ignore_errors=False)
             finally:
                 lock.release()
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, sqlite3.Error) as exc:
         raise TraceUserError("could not reset project memory", str(exc),
                              "Wait for capture or memory access to stop and run reset again.") from exc
     return {"project": str(project), "removed": True, "db_was": str(db), "service": service}

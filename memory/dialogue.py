@@ -9,7 +9,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
-from memory import redact, session_context, store, synthetic, transcript
+from memory import redact, store, synthetic, transcript
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 3_000
@@ -49,20 +49,21 @@ def capture(db: Path, host: str, session: str, role: str, content: str, turn: st
 def recall(db: Path, session: str, query: str) -> str:
     if not query.strip():
         return ""
-    from memory import message_context
+    from memory import message_context, worktrees
 
     clean_query = redact.redact_text(query)[:2_000]
-    if session and message_context.has_redundant_continuation(db, session):
-        return ""
     project_root = db.parent.parent if db.parent.name == ".agent-memory" else None
+    shared = worktrees.recall_db(project_root, db, session)
+    if session and message_context.has_redundant_continuation(shared or db, session):
+        return ""
     brief_block, _included = message_context.try_engineering_brief_block(
         db,
         project_root,
         query=clean_query,
         exclude_session_id=session or None,
     )
-    result = session_context.get_session_start_context(
-        db, exclude_session_id=session, query=clean_query,
+    result = worktrees.start_context(
+        db, shared, exclude_session_id=session, query=clean_query,
         max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=project_root, notes_first=True,
     )
     history = result.get("notes") or synthetic.render_user_block(result["items"])

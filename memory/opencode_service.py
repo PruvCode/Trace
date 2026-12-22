@@ -317,6 +317,8 @@ class OpenCodeCaptureService:
 
     def _trace_connection(self) -> sqlite3.Connection:
         db = self.trace_db_path.absolute()
+        if not self.project_path.is_dir():
+            raise FileNotFoundError("the project folder was removed")  # Connecting would recreate it.
         root = self.project_path if db.is_relative_to(self.project_path) else db.parent.resolve()
         return store_mod.connect(store_mod.require_local_storage(root, db))
 
@@ -349,7 +351,7 @@ class OpenCodeCaptureService:
         """
         text = json.dumps(status, indent=2)
         try:
-            self._service_dir.mkdir(parents=True, exist_ok=True)
+            self._service_dir.mkdir(exist_ok=True)
             for attempt in range(10):
                 try:
                     atomic_write_text(self._status_file, text)
@@ -370,7 +372,7 @@ class OpenCodeCaptureService:
     def _log(self, msg: str) -> None:
         """Append to service.log. Callers never pass message content."""
         try:
-            self._service_dir.mkdir(parents=True, exist_ok=True)
+            self._service_dir.mkdir(exist_ok=True)
             import datetime
             stamp = datetime.datetime.now().isoformat(timespec="seconds")
             with open(self._service_dir / LOG_FILE, "a", encoding="utf-8") as f:
@@ -602,6 +604,8 @@ class OpenCodeCaptureService:
             " WHERE rowid > ? AND type IN ('user', 'assistant') ORDER BY rowid",
             (state.cursors["message"],),
         ).fetchall()
+        separate_parts = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='session_part'").fetchone() is not None
         now_ms = int(time.time() * 1000)
         holding = False
         for row in rows:
@@ -610,6 +614,13 @@ class OpenCodeCaptureService:
                     state.cursors["message"] = row["rid"]
                 continue
             data = _as_dict(row["data"])
+            if separate_parts and row["type"] == "assistant" and not data.get("content"):
+                # Newer OpenCode versions leave the row empty and store the reply in session_part.
+                data["content"] = [
+                    {"callID": part["call_id"], **_as_dict(part["data"]), "type": part["type"]}
+                    for part in conn.execute("SELECT type, call_id, data FROM session_part"
+                                             " WHERE message_id = ? ORDER BY ordinal", (row["id"],))
+                ]
             when = data.get("time") if isinstance(data.get("time"), dict) else {}
             abandoned = False
             if row["type"] == "assistant" and (
@@ -885,6 +896,7 @@ class OpenCodeCaptureService:
         return {
             "status": status,
             "pid": os.getpid(),
+            "python": sys.executable,
             "project": self.project_name,
             "project_path": str(self.project_path),
             "cursors": dict(state.cursors),
@@ -893,6 +905,15 @@ class OpenCodeCaptureService:
             "last_error": state.last_error,
             "updated_at": time.time(),
         }
+
+    def _share(self) -> Path | None:
+        from memory import worktrees
+
+        try:
+            return worktrees.share(self.project_path, self.trace_db_path, "opencode")
+        except Exception as exc:  # noqa: BLE001 - sharing must not end capture; the next pause retries
+            self._log(f"could not share memory with the main checkout: {type(exc).__name__}")
+            return None
 
     def _handle_signal(self, signum, frame):
         self._running = False
@@ -910,7 +931,7 @@ class OpenCodeCaptureService:
         failures = 0
         unindexed, indexer = True, None
         try:
-            while self._running and not self._stop_file.exists():
+            while self._running and not self._stop_file.exists() and self.project_path.is_dir():
                 try:
                     changed = self.capture_pass(state)
                     failures = 0
@@ -938,11 +959,11 @@ class OpenCodeCaptureService:
                     # The conversation paused: a good moment to embed what was captured.
                     from memory import semantic
 
-                    indexer = semantic.index_conversations_later(self.trace_db_path)
+                    indexer = semantic.index_conversations_later(self._share() or self.trace_db_path)
                     unindexed = False
                 delay = min(POLL_SECONDS * (2 ** min(failures, 5)), 30.0)
                 deadline = time.monotonic() + delay
-                while self._running and not self._stop_file.exists():
+                while self._running and not self._stop_file.exists() and self.project_path.is_dir():
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         break
@@ -1036,11 +1057,20 @@ class OpenCodeCaptureService:
             # Job objects may forbid breakaway; detach without it.
             return subprocess.Popen(cmd, creationflags=no_window | new_group, **kwargs)
 
+    def _stop_outdated(self) -> None:
+        """After an upgrade, end the monitor of the previous TRACE runtime so the caller starts this one."""
+        status = self._read_status() or {}
+        # A monitor that is still starting has not written its own status yet.
+        if (status.get("python") != sys.executable and status.get("pid") == self._get_pid()
+                and self.is_running(cleanup_stale=False)):
+            self.stop(disable=False)
+
     def start(self, *, enable: bool = True) -> dict:
         """Start the monitor and wait until it reports ready (single instance)."""
         self.check_storage_paths()
         if not enable and self._disabled_file.exists():
             return {"status": "disabled"}
+        self._stop_outdated()
         if self.is_running():
             return {"status": "already_running", "pid": self._get_pid(), "message": "Service already running"}
         try:
@@ -1091,6 +1121,7 @@ class OpenCodeCaptureService:
         try:
             if self._disabled_file.exists():
                 return {"status": "disabled"}
+            self._stop_outdated()
             if self.is_running():
                 return {"status": "running", "pid": self._get_pid()}
             if not Path(self.opencode_db_path).exists():

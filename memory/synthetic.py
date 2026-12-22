@@ -111,7 +111,7 @@ def render_lines(items: list[dict]) -> list[str]:
             groups.append([item])
     for index, group in enumerate(groups):
         label = "previous" if index == len(groups) - 1 else "earlier"
-        lines.append(_record(session=label, at=group[0].get("when")))
+        lines.append(_record(session=label, at=group[0].get("when"), worktree=group[0].get("worktree")))
         for item in group:
             lines.append(_record(role=item.get("role"), text=item.get("text"), replaced_later=item.get("replaced")))
     for item in findings:

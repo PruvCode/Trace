@@ -102,6 +102,56 @@ def test_user_and_finished_assistant_text_are_captured_once(env):
     assert _rows(project) == [("user", "the codename is ZEPHYR"), ("assistant", "noted")]
 
 
+def test_replies_stored_in_a_separate_table_are_captured(env):
+    project, fake, service, state = env
+    fake.conn.execute("CREATE TABLE session_part (message_id TEXT, session_id TEXT, ordinal INTEGER, type TEXT,"
+                      " call_id TEXT, time_created INTEGER, time_updated INTEGER, data TEXT)")
+    sid = fake.session(project)
+    fake.message(sid, "user", {"text": "When are payslips sent?"})
+    reply = fake.message(sid, "assistant", assistant(None))
+    old = fake.message(sid, "assistant", assistant("stored in the message row"))
+    for ordinal, kind, text in ((1, "text", "On the 24th."), (0, "reasoning", "private thoughts"), (2, "text", "By email.")):
+        fake.conn.execute("INSERT INTO session_part VALUES (?, ?, ?, ?, NULL, 1, 1, ?)",
+                          (reply, sid, ordinal, kind, json.dumps({"type": kind, "text": text})))
+    fake.conn.commit()
+    service.capture_pass(state)
+    assert old and _rows(project) == [("user", "When are payslips sent?"), ("assistant", "On the 24th.\nBy email."),
+                                      ("assistant", "stored in the message row")]
+
+
+def test_capture_ends_without_recreating_a_deleted_project(env, monkeypatch):
+    project, fake, service, state = env
+    monkeypatch.setattr(service_mod, "POLL_SECONDS", 0)
+    monkeypatch.setattr(service_mod.signal, "signal", lambda *a: None)
+    passes = []
+
+    def capture(state):
+        passes.append(1)
+        shutil.rmtree(project, ignore_errors=True)
+        service._running = len(passes) < 3
+        return True
+
+    monkeypatch.setattr(service, "capture_pass", capture)
+    service._run_monitor_loop(state)
+    assert len(passes) == 1 and not project.exists()
+
+
+@pytest.mark.parametrize("entry", ["start", "ensure_running"])
+def test_an_upgrade_replaces_the_running_capture_process(env, entry):
+    project, fake, service, _ = env
+    try:
+        first = service.start()["pid"]
+        deadline = time.time() + 10
+        while (service._read_status() or {}).get("pid") != first and time.time() < deadline:
+            time.sleep(0.05)
+        assert getattr(service, entry)()["pid"] == first  # The same runtime keeps its process.
+        service._write_status({**service._read_status(), "python": "/previous/runtime/python"})
+        assert getattr(service, entry)()["pid"] != first
+        assert service.is_running() and not service_mod.process_is_alive(first)
+    finally:
+        service.stop()
+
+
 def test_v2_captures_terminal_shell_parts_without_copying_output(env):
     from contextlib import closing
     from memory import captured_outcomes, episodic
