@@ -339,8 +339,8 @@ def cli(args):
             print(f"  {host:14} {state['status']} {state.get('activation', '')}".rstrip())
         if "recall" in report:
             print({"minilm": "Recall: words and meaning, with MiniLM",
-                   "static": "Recall: words and some rewording. Add --minilm for better recall (22 MB download).",
-                   "keyword": "Recall: words only. Add --minilm to also match by meaning (22 MB download)."}[report["recall"]])
+                   "static": "Recall: words and some rewording. Recommended: rerun with --minilm for much better recall (22 MB download).",
+                   "keyword": "Recall: words only, so reworded questions are missed. Recommended: rerun with --minilm (22 MB download)."}[report["recall"]])
             if "minilm" in report.get("recall_skipped", {}):
                 print(f"MiniLM could not be set up: {report['recall_skipped']['minilm']}")
         if "backup" in report:
