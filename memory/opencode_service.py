@@ -372,12 +372,14 @@ class OpenCodeCaptureService:
     def _log(self, msg: str) -> None:
         """Append to service.log. Callers never pass message content."""
         try:
+            # A refused path is reported here too, so the log itself must not follow a link.
+            require_local_paths(self.project_path, self._service_dir / LOG_FILE)
             self._service_dir.mkdir(exist_ok=True)
             import datetime
             stamp = datetime.datetime.now().isoformat(timespec="seconds")
             with open(self._service_dir / LOG_FILE, "a", encoding="utf-8") as f:
                 f.write(f"{stamp} {redact_mod.redact_text(msg)}\n")
-        except OSError:
+        except (OSError, RuntimeError):
             pass
 
     def _opencode_conn(self) -> sqlite3.Connection:

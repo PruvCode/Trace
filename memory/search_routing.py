@@ -90,7 +90,7 @@ def parse(query: str, file: str | None = None) -> Query:
         raise ValueError("Use a repository-relative file path.")
     # Explicit FTS operators stay in the text. Use the file argument to
     # scope a Boolean expression to one file.
-    formatted = bool(_MARKUP.search(query) or re.search(r"(?m)^\s*\w+[ \t]*:\s", query))
+    formatted = bool(_MARKUP.search(query) or re.search(r"(?m)^[^\S\n]*\w+[ \t]*:\s", query))
     # Check each token once so long runs of punctuation cannot restart a prefix match.
     if not formatted and (
         _OPERATOR.search(query) or _SELECTOR.search(query)
