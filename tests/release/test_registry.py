@@ -62,3 +62,23 @@ def test_publication_waits_only_for_missing_package(monkeypatch):
     with pytest.raises(RuntimeError, match="not found"):
         verify_registry.production_bootstrap(run, cmd)
     assert run.call_count == 7
+
+
+def test_each_installer_waits_for_the_new_version(monkeypatch):
+    from unittest.mock import Mock
+
+    from scripts import verify_registry
+
+    sleep = Mock()
+    monkeypatch.setattr(verify_registry.time, "sleep", sleep)
+    missing = RuntimeError("No matching distribution found for trace-recall==9.9.9")
+
+    run = Mock(side_effect=[missing, "installed"])
+    assert verify_registry.production_install(run, "pip", "install", "trace-recall==9.9.9", extra={"A": "1"}) == "installed"
+    run.assert_called_with("pip", "install", "trace-recall==9.9.9", extra={"A": "1"})
+    sleep.assert_called_once_with(10)
+
+    run = Mock(side_effect=missing)
+    with pytest.raises(RuntimeError, match="No matching distribution"):
+        verify_registry.production_install(run, "pip", "install", "trace-recall==9.9.9")
+    assert run.call_count == 7

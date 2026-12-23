@@ -8,7 +8,18 @@ Run this in a trusted project with Git, uv and Python 3.11–3.13 with SQLite FT
 uvx --from trace-recall trace bootstrap
 ```
 
-Use the printed executable path for `trace doctor`. Keep the base Python installed.
+Then check it:
+
+```sh
+uvx --from trace-recall trace doctor
+```
+
+The examples write `trace` for short. Setup does not add it to your `PATH`, and macOS has
+its own `/usr/bin/trace`, which is a different tool. Type `uvx --from trace-recall trace`
+instead, or use the full path that setup prints.
+
+Through `uvx`, doctor can show `runtime_current: false`. That only means `uvx` ran a different copy
+from the one your agent uses. Keep the base Python installed.
 Approve integrations in the host and restart it. If no client is detected,
 you can still use the CLI. Rerun bootstrap after installing a client.
 
@@ -21,9 +32,10 @@ you can still use the CLI. Rerun bootstrap after installing a client.
 | `--project PATH` | Select a different project. |
 | `--non-interactive --json` | Read the stage, agent states and executable in automation. |
 
-Already installed with [pip, pipx or uv tool](../README.md#installation)?
-Run `trace install --all` in each project. Avoid registering a temporary
-`pipx run` or `uvx` executable directly. Bootstrap creates a persistent runtime.
+Already installed with [pip, pipx or uv tool](release-lifecycle.md#cli-packages)?
+Run `trace install --all` in each project. Commands that register an agent
+(`install`, `update` and `mcp`) need a permanent copy of TRACE. Do not run them
+through `uvx` or `pipx run`. Bootstrap creates a permanent copy.
 Keep the older `trace` distribution in a separate environment.
 
 For an offline install, verify the wheel against the
@@ -35,11 +47,11 @@ For an offline install, verify the wheel against the
 
 | Host | Capture and recall | Native configuration and verification |
 | --- | --- | --- |
-| Codex | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply when supplied. | `.codex/hooks.json` and `.codex/config.toml`. Windows CLI 0.163.0 verified with a loopback provider. Trust the project, review the hooks in `/hooks` or desktop settings, and restart. [Hooks](https://learn.chatgpt.com/docs/hooks) · [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
-| Claude Code | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply. | `.claude/settings.local.json` and `.mcp.json`. Windows CLI 2.1.295 verified with a loopback provider. Approve the project and its MCP server through Claude Code. [Hooks](https://code.claude.com/docs/en/hooks) · [MCP](https://code.claude.com/docs/en/mcp) |
-| Google Antigravity | `PreInvocation` captures user prompts and can supply ephemeral context. Repeated prompt text in one conversation is captured once. Use a local project with one mounted workspace path. | `.agents/hooks.json` and `.agents/mcp_config.json`. See the Windows App and native CLI results below. [Hooks](https://antigravity.google/docs/hooks) · [MCP](https://antigravity.google/docs/mcp) |
-| OpenCode 1.x and 2.x | Existing read-only capture monitor and native model-context plugin. | `opencode.json` and TRACE's local plugin. Native 2.2.5 coverage includes managed service, capture, injection, MCP evidence, and teardown. See [OpenCode compatibility](#compatibility-matrix) for earlier native verification. [Plugin configuration](https://opencode.ai/docs/plugins/) · [V2 hook migration](https://opencode.ai/v2/docs/build/plugins/migrate-v1/) |
-| Other local MCP clients | Search and record through explicit tool calls. | Run `trace init` and `trace mcp`. Copy the executable and argument list to the client's stdio settings. No automatic hooks are registered. |
+| Codex | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply when supplied. | `.codex/hooks.json` and `.codex/config.toml`. CLI 0.180.0 checked on macOS. Trust the project, review the hooks in `/hooks` or desktop settings, and restart. [Hooks](https://learn.chatgpt.com/docs/hooks) · [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
+| Claude Code | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply. | `.claude/settings.local.json` and `.mcp.json`. Version 2.1.357 checked on macOS. TRACE also reads the current chat's session log (see below). Approve the project and its MCP server through Claude Code. [Hooks](https://code.claude.com/docs/en/hooks) · [MCP](https://code.claude.com/docs/en/mcp) |
+| Google Antigravity | `PreInvocation` captures user prompts and can supply ephemeral context. Repeated prompt text in one conversation is captured once. There is no hook for finished replies, so replies are not saved. Use a local project with one mounted workspace path. | `.agents/hooks.json` and `.agents/mcp_config.json`. See the Windows App and native CLI results below. [Hooks](https://antigravity.google/docs/hooks) · [MCP](https://antigravity.google/docs/mcp) |
+| OpenCode 1.x and 2.x | A read-only monitor saves messages. A plugin adds memory chosen from the first message of a chat. | `opencode.json` and TRACE's local plugin. Version 2.4.3 checked on macOS. See the [compatibility matrix](#compatibility-matrix). [Plugin configuration](https://opencode.ai/docs/plugins/) · [V2 hook migration](https://opencode.ai/v2/docs/build/plugins/migrate-v1/) |
+| Other local MCP clients | Search and record through explicit tool calls. | Run bootstrap, then the full `trace mcp` path that it prints. Copy the executable and argument list to the client's stdio settings. No automatic hooks are registered. |
 
 ### Antigravity verification
 
@@ -56,7 +68,8 @@ For an offline install, verify the wheel against the
 
 These checks used audit revision
 `9763372cdbdb67323a612ca751ee2d08b23a5c04`. TRACE's Antigravity adapter uses
-the host's deprecated `ephemeralMessage` field for automatic delivery. Other
+the host's deprecated `ephemeralMessage` field for automatic delivery. The host does
+not keep that message in the chat, so TRACE sends matching memory with every request. Other
 App versions, IDE sessions, and hosted sessions need their own verification.
 
 ### Storage, search, and automatic delivery
@@ -66,7 +79,8 @@ tool can search it even when an older item is absent from automatic
 context, provided the MCP connection is enabled. Native capture saves
 supported activity through a hook or monitor. Automatic delivery builds a
 separate bounded context for the next eligible request. The native hooks
-use up to four context items and 3,000 characters. Unrelated recent
+use up to four context items and 3,000 characters. In Codex and Claude Code, each
+request is checked again, and memory the chat already has is not sent twice. Unrelated recent
 sessions can displace older material. For a specific record, use a focused
 query with `search_events`, `search_context`, `expand_memory`, or the CLI.
 
@@ -93,8 +107,11 @@ the code index. Native hook session IDs carry a host prefix, so IDs can be
 shared with `trace task bind-session` without colliding across agents. Sessions
 captured by older native-hook builds get a bindable marker when they next
 capture a message. Hooks store text
-from bounded event payloads and use native host outputs for recall. They leave
-raw host transcript files alone.
+from bounded event payloads and use native host outputs for recall.
+
+TRACE also reads Claude Code's own session log for the current chat. It does this
+to save messages you send while Claude is working, which no hook reports, and to
+notice when Claude has shortened the chat. TRACE only reads the log. It does not change it.
 
 ## Manage an installation
 
@@ -161,22 +178,40 @@ as a build artifact for each platform.
 
 ## Compatibility matrix
 
-[Release tests](https://github.com/PruvCode/Trace/actions/runs/50010662735)
-cover Python 3.11–3.13 on Linux x64 and ARM64, macOS Intel and Apple silicon,
-and Windows x64. Native CI uses a local test provider. Signed-in app tests
-are listed separately.
+[Release checks](https://github.com/PruvCode/Trace/actions/runs/51238099829) install the package
+with Python 3.11–3.13 on Linux x64 and ARM64, macOS Intel and Apple silicon, and Windows x64.
+Python 3.14 installed in one separate check, but it is not in the test matrix.
+
+### Live checks on 2026-12-23
+
+These ran on macOS arm64 with the real host programs and a local stand-in model. They show what
+TRACE saved and what reached the model request, not how well a model uses it.
+
+| Check | Codex CLI 0.180.0 | Claude Code 2.1.357 | OpenCode 2.4.3 |
+|---|---|---|---|
+| Questions and answers are saved | Passed | Passed | Passed |
+| Decisions, rejected options and reasons reach a new session | Passed | Passed | Passed |
+| The newest decision wins | Passed | Passed | Passed |
+| Projects and concurrent worktrees stay separate | Passed | Passed | Passed |
+| Memory survives restarts | Passed | Passed | Passed |
+| Pausing stops saving and recall | Passed | Passed | Passed |
+| New topics later in a chat bring new memory | Passed | Passed | No. Memory is chosen from the first message |
+| Memory already in the chat is not sent again | Passed | Passed | Passed |
+
+In OpenCode, resumed chats do not get new automatic memory either. Its MCP tools can still search.
+
+### Earlier checks and other clients
 
 | Surface | Verification |
 |---|---|
-| OpenCode 1.18.32 | Native capture, user-channel injection, model-facing MCP tools and teardown verified |
-| OpenCode 2.1.4 and 2.2.5 with `--standalone` | Native capture, user-channel injection, five-tool MCP connection and teardown verified. The provider’s tool list omitted TRACE’s named evidence tool in the checked requests |
-| OpenCode 2.1.4 and 2.2.5 managed service | Native capture, injection, evidence retrieval through the model-facing MCP tool, and immediate teardown verified in isolated profiles |
-| Antigravity App 2.34.0 on Windows | Signed-in native prompt capture, tool-free context delivery in a fresh conversation, and explicit MCP recording and search verified |
-| Antigravity native CLI 1.5.9 on Windows | Synthetic prompt capture and workspace MCP registration verified |
-| Other OpenCode versions | Unverified |
-| Other MCP clients | Explicit TRACE tools verified over stdio. Individual clients may require configuration |
-| Windows, Linux and macOS, Python 3.11 | Post-merge CI passed the suite, installed wheel and pinned local-client checks on each OS |
-| Structural indexing | Python, JavaScript, TypeScript, Apps Script and Astro script sections. Additional extraction for Go, Rust, Java, C, C++, Markdown and SQL varies by language. |
+| OpenCode 1.18.32 | Capture, context delivery, MCP tools and teardown passed |
+| OpenCode 2.1.4 and 2.2.5, standalone | Capture, context delivery, MCP connection and teardown passed. The tool list left out TRACE's evidence tool in the checked requests |
+| OpenCode 2.1.4 and 2.2.5, managed service | Capture, context delivery, evidence through MCP and teardown passed |
+| Antigravity App 2.34.0 on Windows | Signed-in check: prompt capture, context in a new chat, and MCP recording and search passed. Not repeated on 2026-12-23 |
+| Antigravity CLI 1.5.9 on Windows | Prompt capture and MCP registration passed. Not repeated on 2026-12-23 |
+| Other versions of these hosts | Not checked. Automatic memory is not promised on other Antigravity versions |
+| Other MCP clients | TRACE's tools work over stdio. Nothing is automatic |
+| Code indexing | Python, JavaScript, TypeScript, Apps Script and Astro scripts. Go, Rust, Java, C, C++, Markdown and SQL have partial support |
 
 Use managed mode on the tested OpenCode 2.x versions when the agent needs model-facing evidence tools. On 2.x TRACE records user and assistant text and supports opt-in selected pytest outcomes. Run OpenCode once
 before `trace setup`, so setup can see which version's layout your database uses. OpenCode 1.x installs its
@@ -196,9 +231,13 @@ python -m pip install -c constraints.txt .
 
 In Windows PowerShell use `python -m venv .venv` and
 `.\.venv\Scripts\Activate.ps1` for creation and activation. Change to the
-project you want to manage, then run `trace install --all` and `trace doctor`.
+project you want to manage, then run `trace install --all` and `trace doctor`
+with the environment active.
 
 ## Agents in parallel worktrees
+
+Codex runs the main checkout's hooks inside linked worktrees. For Codex, set up TRACE in the main
+checkout and in each worktree. Each worktree then keeps its own memory.
 
 Each Git worktree has its own TRACE database. To let agents in different worktrees recall each
 other's conversations, set up TRACE in the main checkout and run:
@@ -207,7 +246,7 @@ other's conversations, set up TRACE in the main checkout and run:
 trace worktrees on
 ```
 
-Then run `trace bootstrap --project <worktree>` in each worktree. New conversations there are
+Then run `uvx --from trace-recall trace bootstrap --project <worktree>` for each worktree. New conversations there are
 also saved in the main checkout, and every worktree recalls from it. Recalled messages name the
 worktree they came from. They stay available after a worktree is removed.
 

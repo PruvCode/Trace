@@ -71,6 +71,11 @@ _FINDING_KEYS = ("finding", "decision", "summary", "message", "content", "action
 _FINDING_DETAIL_KEYS = ("detail", "result", "rationale")
 
 
+_PICKS_UP = re.compile(
+    r"\b(continue|resume|keep going|carry on|pick(?:ing)? (?:\w+ )?up|left off|where (?:were|are) we|what(?:'s| is) next"
+    r"|next steps?|finish|unfinished|last (?:time|session|chat)|previous(?:ly)?|earlier|yesterday|so far)\b", re.I)
+
+
 def _truncate(text: str, limit: int) -> tuple[str, bool]:
     """Keep head and tail of an over-long item; conclusions are often last."""
     limit = max(0, limit)
@@ -883,22 +888,18 @@ def get_session_start_context(
                 else:
                     ranked = _scoped_findings(conn, root, None, query, retired=retired) if query else []
                     # Prompt hooks must not present recent chatter as evidence for
-                    # an unrelated question. Keep continuity for open-ended follow-ups.
-                    focused = (notes_first and query and query.rstrip().endswith("?")
-                               and len(search_routing.terms(query) - {
-                                   "last", "previous", "earlier", "session", "conversation", "discuss",
-                                   "decide", "doing", "working", "next", "time", "before",
-                               }) >= 2)
+                    # an unrelated request. Keep continuity when the user asks to pick work up.
+                    focused = notes_first and query and not _PICKS_UP.search(query)
                     findings = list(reversed(ranked)) if ranked or focused else _recent_findings(conn, root, retired=retired)
                     tail_limit = 0 if focused else (MAX_TASK_TAIL if relevant else MAX_TAIL_MESSAGES)
                     messages, prior_sessions = _tail_messages(conn, exclude_session_id, tail_limit, retired=retired)
                     if relevant:
                         max_chars = min(max_chars, MAX_TASK_CHARS)
+                        stats["relevant_items"] = len(relevant)  # Before dropping those that are also recent.
                         seen = {m["text"] for m in messages}
                         relevant = [m for m in relevant if m["text"] not in seen]
                         # _select keeps the END of the list first, so relevant hits win.
                         messages += list(reversed(relevant))
-                        stats["relevant_items"] = len(relevant)
         finally:
             conn.close()
     except Exception:

@@ -732,6 +732,10 @@ def cmd_callers(args) -> int:
         if page["matches_truncated"]:
             print("Use trace graph --find to browse more definitions.", file=sys.stderr)
         return EXIT_USAGE
+    if page["status"] == "not_found":
+        raise project_mod.TraceUserError(
+            f"no definition named {args.name!r} is indexed", "TRACE cannot tell who calls it.",
+            "Check the spelling, run 'trace index', or use 'trace lookup' to find it.")
     count = len(page["callers"])
     if page["next_offset"] is not None or args.offset:
         print(f"Showing {count} of {page['total']} resolved callers (offset {args.offset}).", file=sys.stderr)

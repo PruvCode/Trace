@@ -2,6 +2,10 @@
 
 ## Upgrade and rollback
 
+The examples write `trace` for short. Setup does not add it to your `PATH`, and macOS has
+its own `/usr/bin/trace`, which is a different tool. Type `uvx --from trace-recall trace`
+instead, or use the full path that setup prints.
+
 [Install TRACE](../README.md#installation) in each project. Keep the previous
 runtime and its Python until you have checked the replacement.
 
@@ -21,8 +25,14 @@ not rewrite your database. Use a separate, verified pre-upgrade backup if a
 previous release cannot open the new schema. Never lower SQLite user_version.
 
 To detach, close active sessions, run `trace uninstall --all` and reopen hosts.
+This restores your agent settings and keeps memory. Existing Claude Code JSON files
+keep their content but may be reformatted.
+
+To turn off automatic setup, send "Disable TRACE automatic memory" in a covered chat, or
+run bootstrap again and choose `off`. This also removes TRACE's hooks from your user-level
+Claude Code and Codex settings. Saved memory stays.
 For permanent deletion after checking the project and making any wanted backup,
-run `trace reset . --yes`. Copies, exported data, host transcripts and external
+run `trace reset --yes`. Copies, exported data, host transcripts and external
 backups have separate lifecycles. Remove a private runtime folder printed by
 bootstrap only after checking every project for remaining references. Use
 `uv tool uninstall trace-recall` or `pipx uninstall trace-recall` only for a matching tool
@@ -30,7 +40,9 @@ you installed through that manager.
 
 ## CLI packages
 
-After upgrading, run `trace update --all` in each project and check `trace doctor`.
+After upgrading, run `trace update --all` in each project and check it with `trace doctor`.
+Here `trace` must be the installed copy, not `uvx`. On macOS its folder must come before
+`/usr/bin` on your `PATH`.
 Before removing a CLI, detach every project with `trace uninstall --all`.
 For bootstrap, remove only the unused version folder under `~/.trace-memory/runtimes/`.
 
@@ -39,6 +51,9 @@ For bootstrap, remove only the unused version folder under `~/.trace-memory/runt
 | uv | `uv tool upgrade trace-recall` | `uv tool uninstall trace-recall` |
 | pipx | `pipx upgrade trace-recall` | `pipx uninstall trace-recall` |
 | pip | `pip install --upgrade trace-recall` | `pip uninstall trace-recall` |
+
+If TRACE is installed with `uv tool`, `uvx --from trace-recall` uses that copy, even with
+`--refresh`. Upgrade the tool first, or use `uvx --from trace-recall@latest`.
 
 ## Legacy OpenCode setup
 

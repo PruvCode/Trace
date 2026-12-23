@@ -255,3 +255,14 @@ def test_automatic_start_cannot_clear_a_disable_marker(tmp_path):
     assert service.run_foreground() == 3
     assert service._disabled_file.is_file()
     assert not service.trace_db_path.exists()
+
+
+def test_a_folder_named_like_an_option_stays_a_name(tmp_path, monkeypatch):
+    from memory import opencode_service
+
+    folder = tmp_path / "--action=stop"
+    folder.mkdir()
+    commands = []
+    monkeypatch.setattr(opencode_service.subprocess, "Popen", lambda command, **_: commands.append(command))
+    opencode_service.get_service(folder)._spawn()
+    assert "--project-name=--action=stop" in commands[0]

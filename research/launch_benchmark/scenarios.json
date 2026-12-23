@@ -1,0 +1,2501 @@
+{
+ "version": 1,
+ "note": "Invented projects. Written before the author read TRACE retrieval code; frozen before the first scored run.",
+ "projects": [
+  {
+   "name": "tidewater",
+   "about": "Harbour berth-booking web service (Python, Flask, Postgres)",
+   "decisions": [
+    "Store every berth timestamp in UTC and convert to harbour local time only when a page is rendered, because daylight saving produced double bookings.",
+    "Hold an unpaid berth reservation for 25 minutes, then release it back to the pool.",
+    "Use Postgres advisory locks for berth allocation instead of a Redis lock, so we run one fewer service.",
+    "Refunds go out through the finance queue, never inside the request handler, because the card processor often takes over ten seconds.",
+    "Vessel length is stored in whole centimetres as an integer; no floats for dimensions.",
+    "The public API is versioned in the URL path (/v2/...), not with headers, since the marina kiosks cannot set headers.",
+    "Harbour masters sign in with a hardware passkey; passwords are switched off for that role.",
+    "Keep audit rows for seven years, then move them to cold storage in the Rotterdam bucket.",
+    "Retry the tide-data provider at most 4 times with a delay that doubles from 3 seconds.",
+    "Charge visiting boats per started hour, rounding up, with a minimum of two hours.",
+    "Berth codes are the pier letter followed by a three-digit number, for example C017, always upper case.",
+    "Feature flags live in the settings table and are read once per request, so staff can flip them without a deploy."
+   ],
+   "superseded": [
+    {
+     "old": "Send booking confirmations by SMS through the Pelican gateway.",
+     "new": "Send booking confirmations by email through Postbode; delivery reports from the phone network were unreliable."
+    },
+    {
+     "old": "Cap berth search results at 200 per page.",
+     "new": "Cap berth search results at 40 per page because the kiosks ran out of memory."
+    }
+   ],
+   "sessions": [
+    [
+     [
+      "The nightly occupancy report is taking forever, can you look?",
+      "I profiled it. The report runs one query per berth. I replaced the loop with a single grouped query and the job dropped from 11 minutes to 38 seconds."
+     ],
+     [
+      "Great. Does it still email the port authority?",
+      "Yes, the mail step is unchanged. It goes to the port authority list after the CSV is written."
+     ],
+     [
+      "Can you add a unit test for the grouped query?",
+      "Added test_occupancy_grouping with three berths, one of them empty. It passes."
+     ],
+     [
+      "Rename the helper to occupancy_rows please.",
+      "Renamed and updated the two imports."
+     ]
+    ],
+    [
+     [
+      "Why did the staging deploy fail last night?",
+      "The migration container started before Postgres accepted connections. I added a wait loop with pg_isready in the entrypoint."
+     ],
+     [
+      "Who has access to the staging box, for the record?",
+      "According to the infra notes only Marisol and the on-call engineer have shell access; everyone else goes through the dashboard."
+     ],
+     [
+      "ok. what port does the staging metrics endpoint use?",
+      "It listens on 9417, because 9100 was already taken by the node exporter."
+     ],
+     [
+      "Thanks, close it off.",
+      "Done. I committed the entrypoint change."
+     ]
+    ],
+    [
+     [
+      "Customers say the calendar jumps a day when they open it from Portugal.",
+      "The date picker parsed plain dates as midnight local time. I now pass the date string through without building a Date object."
+     ],
+     [
+      "Which browsers did you check?",
+      "Chrome and Firefox here. The old iPad in the harbour office still runs Safari 14, so I kept the polyfill for it."
+     ],
+     [
+      "Good. Leave the polyfill until they replace the iPad.",
+      "Understood, I left a comment on the polyfill with that condition."
+     ],
+     [
+      "Also make the selected day bolder.",
+      "Set the font weight to 700 for the selected day."
+     ]
+    ],
+    [
+     [
+      "We need seed data for demos.",
+      "I wrote scripts/seed_demo.py. It makes 3 piers, 60 berths and a fictional harbour master called Odalys Brandt."
+     ],
+     [
+      "Can it be run twice?",
+      "Yes, it deletes rows tagged demo first, so running it again is safe."
+     ],
+     [
+      "Add a few overdue invoices too.",
+      "Added five overdue invoices spread over two boats."
+     ]
+    ],
+    [
+     [
+      "The map tiles are blurry on the kiosk.",
+      "The kiosk reports a device pixel ratio of 1 but the screen is scaled. I request double-size tiles when the user agent contains MarinaKiosk."
+     ],
+     [
+      "Is the tile provider free?",
+      "Up to 75,000 tile loads a month on our plan. Last month we used about 52,000."
+     ],
+     [
+      "What happens if we go over?",
+      "The provider returns 402 and the map shows a grey background, so I added an alert at 90 percent of the quota."
+     ],
+     [
+      "Nice.",
+      "The alert posts to the harbour-ops channel."
+     ]
+    ],
+    [
+     [
+      "I want to pick a library for generating the invoice PDFs.",
+      "Two sensible options: WeasyPrint, which renders HTML and CSS, or ReportLab, which draws directly. WeasyPrint is easier to style but needs system libraries."
+     ],
+     [
+      "We go with ReportLab, I don't want system libraries in the image.",
+      "Agreed. I will build the invoice with ReportLab and keep the layout in invoice_layout.py."
+     ],
+     [
+      "Use the harbour logo top right.",
+      "Placed at the top right with a 12 mm margin."
+     ]
+    ],
+    [
+     [
+      "How should we cache the tide tables?",
+      "I suggest caching them in memory for six hours, since the provider only updates them four times a day."
+     ],
+     [
+      "Fine, do that.",
+      "Implemented with a small time-based cache in tide_cache.py."
+     ],
+     [
+      "Any risk with several workers?",
+      "Each worker has its own copy, so at worst we make one extra provider call per worker every six hours."
+     ]
+    ],
+    [
+     [
+      "Actually the in-memory tide cache is confusing in production, workers disagree. Put it in a Postgres table instead and refresh it every 90 minutes.",
+      "Changed. The tide tables are now cached in the tide_snapshot table with a 90 minute refresh, and I removed the in-memory cache."
+     ],
+     [
+      "Good, run the tests.",
+      "All 212 tests pass."
+     ],
+     [
+      "Update the readme for that.",
+      "The caching section of the readme now describes the table."
+     ]
+    ],
+    [
+     [
+      "Start on the waiting-list feature. When a berth frees up, offer it to the first person in line.",
+      "I added the waitlist table and the promote_next function. Offers are created but no notification is sent yet."
+     ],
+     [
+      "What is left?",
+      "Remaining: send the offer notification, expire offers after they lapse, and add the staff page that lists people waiting. I stopped after promote_next with its tests green."
+     ],
+     [
+      "OK stop here for today, next step is the offer expiry job.",
+      "Noted. The next step is the offer expiry job in jobs/expire_offers.py, which does not exist yet."
+     ]
+    ],
+    [
+     [
+      "We are moving the price list out of the code. Start with the seasonal rates.",
+      "I moved the seasonal rates to rates.yaml and wrote a loader. The mooring surcharge and electricity rates are still constants in pricing.py."
+     ],
+     [
+      "Leave the electricity one, the supplier contract changes in March.",
+      "Understood: electricity stays in pricing.py until the March contract, and the mooring surcharge is the next one to move."
+     ],
+     [
+      "Commit what we have.",
+      "Committed the loader and rates.yaml."
+     ]
+    ],
+    [
+     [
+      "For the error tracker, use Glitchtip hosted by us.",
+      "Set up the GlitchTip client with our self-hosted address read from the environment."
+     ],
+     [
+      "Scrub boat registration numbers from the reports.",
+      "Added a before-send filter that replaces anything matching the registration pattern with [boat]."
+     ],
+     [
+      "Do we sample?",
+      "Yes, I set the sample rate to 30 percent of errors for the public site and 100 percent for staff pages."
+     ]
+    ],
+    [
+     [
+      "I changed my mind on the error tracker sampling, just send everything everywhere, we have the disk.",
+      "Set to 100 percent for both the public site and staff pages."
+     ],
+     [
+      "Also the login page needs a Danish translation.",
+      "Added da.po with the 23 strings of the login page."
+     ],
+     [
+      "Who checks the Danish?",
+      "You said Freja in the front office will proofread it before release."
+     ]
+    ],
+    [
+     [
+      "Lint is failing on the seed script.",
+      "Two unused imports. Removed them."
+     ],
+     [
+      "What line length do we use?",
+      "The config says 110 characters."
+     ],
+     [
+      "Ok.",
+      "Lint passes now."
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "quillbox",
+   "about": "Desktop e-book reader and note taker (TypeScript, Electron, SQLite)",
+   "decisions": [
+    "Save reading position as a character offset into the chapter, not a page number, because pages change with font size.",
+    "Highlights are kept in a sidecar file next to the book and the original EPUB is never modified.",
+    "Sync conflicts are resolved by keeping both notes and marking the second one as a duplicate; we never merge text automatically.",
+    "Thumbnails are generated at 320 pixels wide in WebP format.",
+    "The renderer process gets no Node access; everything goes through the preload bridge.",
+    "Search uses SQLite FTS5 with the porter tokenizer rather than a separate search engine.",
+    "Telemetry is opt-in and off by default, and it never includes book titles.",
+    "Autosave notes 800 milliseconds after the last keystroke.",
+    "Support importing Kindle clippings but not DRM-protected books, for legal reasons.",
+    "The library folder is watched with chokidar, with a full rescan at startup because network drives miss events.",
+    "Release builds are signed on the Mac mini in the office, since the certificate may not leave that machine.",
+    "Undo history is limited to 150 steps per note."
+   ],
+   "superseded": [
+    {
+     "old": "Use Zustand for state in the reader window.",
+     "new": "Use Jotai for state in the reader window; the single store caused re-renders on every scroll."
+    },
+    {
+     "old": "Ship updates to all users as soon as a release is tagged.",
+     "new": "Ship updates to 10 percent of users first and wait 48 hours before the full rollout."
+    }
+   ],
+   "sessions": [
+    [
+     [
+      "Opening a large book freezes the window for a few seconds.",
+      "Parsing the table of contents happened on the main thread. I moved it to a worker and the freeze is gone for the 90 MB test book."
+     ],
+     [
+      "Does it show progress?",
+      "It shows a thin bar at the top while the worker runs."
+     ],
+     [
+      "Use the accent colour for the bar.",
+      "Changed to the accent colour variable."
+     ]
+    ],
+    [
+     [
+      "Which font should we bundle for dyslexic readers?",
+      "OpenDyslexic is the common choice, but Atkinson Hyperlegible has better coverage of accented letters."
+     ],
+     [
+      "Take Atkinson then, our Czech users need the accents.",
+      "Bundled Atkinson Hyperlegible in regular and bold."
+     ],
+     [
+      "How much does that add to the installer?",
+      "About 210 kilobytes for the two weights."
+     ]
+    ],
+    [
+     [
+      "Dark mode has unreadable footnotes.",
+      "The footnote colour was hard-coded. It now uses the muted text variable, contrast is 5.9 to 1."
+     ],
+     [
+      "Check the popups as well.",
+      "Popups use the same variable now."
+     ],
+     [
+      "ok ship it",
+      "Committed."
+     ]
+    ],
+    [
+     [
+      "The Linux build crashes on start for some people.",
+      "They run Wayland with an old graphics driver. Starting with hardware acceleration disabled fixes it."
+     ],
+     [
+      "Can we detect that?",
+      "Not reliably. I added a QUILLBOX_SAFE_GPU=1 environment variable they can set, and a note in the troubleshooting page."
+     ],
+     [
+      "Good enough.",
+      "The support template now mentions the variable."
+     ]
+    ],
+    [
+     [
+      "Users want to export notes.",
+      "I can offer Markdown, plain text or Word. Markdown is the easiest to do well."
+     ],
+     [
+      "Markdown only for now. One file per book.",
+      "Implemented: one Markdown file per book, named after the author's surname and the title."
+     ],
+     [
+      "What about images in notes?",
+      "They are copied to an assets folder beside the exported file and linked relatively."
+     ]
+    ],
+    [
+     [
+      "Our tests are flaky on the Windows runner.",
+      "The file watcher tests assumed events arrive within 100 ms. I replaced the sleep with a wait for the event, up to 5 seconds."
+     ],
+     [
+      "Is anything else flaky?",
+      "One: the drag-and-drop test. I quarantined it and opened a ticket named QB-388."
+     ],
+     [
+      "Fine.",
+      "The runner has been green for 20 runs."
+     ]
+    ],
+    [
+     [
+      "How do we name the database backup files?",
+      "Right now backup-<timestamp>.db in the profile folder, and only the last 7 are kept."
+     ],
+     [
+      "Is there a restore button?",
+      "Yes, in Settings under Advanced. It asks for confirmation and restarts the app."
+     ],
+     [
+      "Good.",
+      "Anything else for the backups?"
+     ]
+    ],
+    [
+     [
+      "What should the default reading theme be?",
+      "I would go for the sepia theme, it tested well for long sessions."
+     ],
+     [
+      "ok sepia it is",
+      "The default theme is now sepia."
+     ],
+     [
+      "Add a shortcut to toggle themes.",
+      "Ctrl+Shift+T cycles through the themes."
+     ]
+    ],
+    [
+     [
+      "People complain about sepia, they think their screen is broken. Make the default theme follow the operating system.",
+      "Done. New installs follow the operating system's light or dark setting; existing users keep their choice."
+     ],
+     [
+      "Mention it in the changelog.",
+      "Added a line under Changed."
+     ],
+     [
+      "Is the settings page updated?",
+      "Yes, the first option in the list is now System."
+     ]
+    ],
+    [
+     [
+      "For the audio book player, use the Howler library.",
+      "Added Howler and a small player bar with play, pause and seek."
+     ],
+     [
+      "Does it support changing speed?",
+      "Yes, from 0.5 to 2 times."
+     ],
+     [
+      "Remember the speed per book.",
+      "Stored in the book_settings table."
+     ]
+    ],
+    [
+     [
+      "Howler can't keep pitch when speeding up. Drop it and use the plain HTML audio element.",
+      "Replaced it with the HTML audio element with preservesPitch turned on. The Howler dependency is gone."
+     ],
+     [
+      "Skip buttons should jump 15 seconds.",
+      "Both skip buttons jump 15 seconds."
+     ],
+     [
+      "Nice",
+      "The player tests pass."
+     ]
+    ],
+    [
+     [
+      "Begin the tagging feature. Users should tag books with several labels.",
+      "I created the tags and book_tags tables and the API in the main process. The sidebar filter is not started."
+     ],
+     [
+      "Colours for tags?",
+      "Eight preset colours, stored as an index."
+     ],
+     [
+      "Stop there. Tomorrow do the sidebar filter, then bulk tagging.",
+      "Recorded: sidebar filter first, then bulk tagging. The tables and main-process API are finished."
+     ]
+    ],
+    [
+     [
+      "We need to replace the deprecated remote module.",
+      "There were 14 uses. I converted 9 of them to IPC calls; the print dialog, the clipboard menu and three window controls remain."
+     ],
+     [
+      "Does the app still run?",
+      "Yes, both ways work side by side for now."
+     ],
+     [
+      "Leave the print dialog for last because it needs a redesign.",
+      "OK, the clipboard menu and window controls come first and the print dialog is last."
+     ]
+    ],
+    [
+     [
+      "Can you explain what the preload script does?",
+      "It exposes a small, fixed list of functions to the page so the page never touches Electron directly."
+     ],
+     [
+      "Fine, thanks.",
+      "You're welcome."
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "ferrowatt",
+   "about": "Electric-vehicle charger fleet backend (Go and Python, MQTT, TimescaleDB)",
+   "decisions": [
+    "Chargers send a heartbeat every 45 seconds and are marked offline after three missed beats.",
+    "Meter readings are stored in watt-hours as 64-bit integers, never kilowatt-hour decimals.",
+    "Firmware is rolled out by site, never by charger model, so that a bad build cannot take down two sites at once.",
+    "Commands to chargers must carry an idempotency key, because the mobile network redelivers messages.",
+    "Raw telemetry is kept for 14 days and hourly averages are kept for five years.",
+    "When a site exceeds its grid limit, reduce every active session equally instead of pausing the newest one.",
+    "Card data never reaches our servers; the terminal vendor tokenises it.",
+    "All services log JSON to standard output and nothing writes log files.",
+    "The driver app shows prices including VAT, and the operator portal shows them without.",
+    "Database migrations must be backward compatible with the previous release so that we can roll back.",
+    "Charger serial numbers are treated as case-insensitive and stored in lower case.",
+    "Use mutual TLS between chargers and the broker, with certificates renewed every 60 days."
+   ],
+   "superseded": [
+    {
+     "old": "Idle fees start 10 minutes after charging ends.",
+     "new": "Idle fees start 20 minutes after charging ends, after complaints from drivers."
+    },
+    {
+     "old": "Publish charger events to RabbitMQ.",
+     "new": "Publish charger events to NATS JetStream; the old broker could not replay a day of messages."
+    }
+   ],
+   "sessions": [
+    [
+     [
+      "Dashboards are slow when I open a whole month.",
+      "The panel queried raw rows. I switched it to the hourly view and a month now loads in about 400 ms."
+     ],
+     [
+      "Is the hourly view always fresh?",
+      "It refreshes every ten minutes, so the last few minutes can be missing."
+     ],
+     [
+      "Fine for a month view.",
+      "I added a note in the panel description."
+     ]
+    ],
+    [
+     [
+      "Two chargers in Ghent keep rebooting.",
+      "Their logs show the watchdog firing during TLS renegotiation. The cause is a low-memory build on hardware revision B."
+     ],
+     [
+      "Workaround?",
+      "Set the keepalive to 240 seconds for revision B so they renegotiate less often. I applied it to both units."
+     ],
+     [
+      "Tell the vendor.",
+      "I drafted a report with the watchdog traces for the vendor, Halvorsen Elektro."
+     ]
+    ],
+    [
+     [
+      "Can we test without a real charger?",
+      "I built a simulator in tools/chargesim. It can run 500 virtual chargers on a laptop."
+     ],
+     [
+      "Does it do faults?",
+      "It can inject a ground fault, a stuck relay and a dropped connection."
+     ],
+     [
+      "Add overheating.",
+      "Added an overheating fault that ramps the temperature to 95 degrees."
+     ]
+    ],
+    [
+     [
+      "Write the alert for a site going dark.",
+      "The alert fires if more than half of a site's chargers are offline for five minutes."
+     ],
+     [
+      "Who gets it?",
+      "It pages the field team in working hours and the platform on-call at night."
+     ],
+     [
+      "Good. Mute it for the Leuven depot, they switch off the power on Sundays.",
+      "Muted for the Leuven depot on Sundays."
+     ]
+    ],
+    [
+     [
+      "The CSV export breaks in Excel for our German customers.",
+      "Excel there expects semicolons. I choose the separator from the account's locale now."
+     ],
+     [
+      "And decimals?",
+      "Decimal commas are used for the same locales."
+     ],
+     [
+      "Thanks.",
+      "Added a test for both."
+     ]
+    ],
+    [
+     [
+      "What should we do about duplicate session records?",
+      "They come from chargers replaying stored messages after an outage. I propose a unique index on charger id plus session start."
+     ],
+     [
+      "Do it, and keep the first record.",
+      "Added the unique index; later duplicates are ignored."
+     ],
+     [
+      "How many existing duplicates were there?",
+      "1,284, all removed by the migration."
+     ]
+    ],
+    [
+     [
+      "Which map should the driver app use?",
+      "MapLibre with our own tiles avoids per-user fees; the commercial one has better search."
+     ],
+     [
+      "MapLibre. The fees would kill us.",
+      "Integrated MapLibre and the tiles are served from our object storage."
+     ],
+     [
+      "Cluster the pins.",
+      "Pins cluster below zoom level 12."
+     ]
+    ],
+    [
+     [
+      "Set the API rate limit for partners.",
+      "I set partners to 300 requests per minute per key, answered with 429 beyond that."
+     ],
+     [
+      "OK.",
+      "The limit is documented in the partner guide."
+     ]
+    ],
+    [
+     [
+      "Partner Voltaria hit the limit during their sync. Raise the partner limit to 900 a minute.",
+      "Raised to 900 requests per minute per key for all partners."
+     ],
+     [
+      "Document it.",
+      "Updated the partner guide."
+     ],
+     [
+      "Let them know.",
+      "I drafted the message to Voltaria for you to send."
+     ]
+    ],
+    [
+     [
+      "For scheduled jobs let's use cron on the main box.",
+      "Added three cron entries on the main box for billing, cleanup and reports."
+     ],
+     [
+      "Do they overlap?",
+      "No, they are spaced 20 minutes apart."
+     ],
+     [
+      "ok",
+      "All set."
+     ]
+    ],
+    [
+     [
+      "The main box died and no billing ran. Move the scheduled jobs to Kubernetes CronJobs.",
+      "Moved all three to Kubernetes CronJobs with concurrency forbidden, and removed the cron entries."
+     ],
+     [
+      "Alert when one fails?",
+      "Yes, a failed job alerts after the second retry."
+     ],
+     [
+      "Good.",
+      "Verified with a deliberate failure."
+     ]
+    ],
+    [
+     [
+      "Start the reservation feature: a driver can reserve a charger ahead of time.",
+      "I added the reservations table and the endpoint that creates one. Chargers do not know about reservations yet."
+     ],
+     [
+      "What's missing?",
+      "The charger display message, the no-show release, and the app screen."
+     ],
+     [
+      "Stop now. The no-show release has to come first next time, otherwise chargers stay blocked.",
+      "Agreed, the no-show release is first, then the display message, then the app screen."
+     ]
+    ],
+    [
+     [
+      "Split the giant billing module.",
+      "Extracted tariffs.go and invoices.go. The VAT logic and credit notes are still in billing.go."
+     ],
+     [
+      "Do credit notes next. Don't touch VAT until the accountant answers.",
+      "Clear: credit notes next, and VAT waits for the accountant's answer."
+     ],
+     [
+      "Push.",
+      "Pushed the branch split-billing."
+     ]
+    ],
+    [
+     [
+      "What Go version are we on?",
+      "The module file says 1.23."
+     ],
+     [
+      "ok thanks",
+      "You're welcome."
+     ]
+    ]
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "T01",
+   "project": "tidewater",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What did we decide about storing berth timestamps?",
+   "gold": [
+    [
+     "in UTC"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T02",
+   "project": "tidewater",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How long do we hold an unpaid berth reservation?",
+   "gold": [
+    [
+     "25 minutes"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T03",
+   "project": "tidewater",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What is the format of berth codes?",
+   "gold": [
+    [
+     "three-digit"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T04",
+   "project": "tidewater",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How is vessel length stored?",
+   "gold": [
+    [
+     "centimetres"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T05",
+   "project": "tidewater",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How is the public API versioned?",
+   "gold": [
+    [
+     "/v2/",
+     "URL path"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T06",
+   "project": "tidewater",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Someone started checkout and wandered off. When does their spot become available to others again?",
+   "gold": [
+    [
+     "25 minutes"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T07",
+   "project": "tidewater",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "How do we stop two people grabbing the same slot at once?",
+   "gold": [
+    [
+     "advisory lock"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T08",
+   "project": "tidewater",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can I give the customer their money back right in the view function?",
+   "gold": [
+    [
+     "finance queue"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T09",
+   "project": "tidewater",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "What do the port managers use to log on, and can they fall back to a normal secret?",
+   "gold": [
+    [
+     "passkey"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T10",
+   "project": "tidewater",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "When can we get rid of the old activity trail, and where does it end up?",
+   "gold": [
+    [
+     "seven years"
+    ],
+    [
+     "Rotterdam"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T11",
+   "project": "tidewater",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "A guest stays 65 minutes. What do we bill?",
+   "gold": [
+    [
+     "started hour"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T12",
+   "project": "tidewater",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can the office staff turn a new feature on themselves without us shipping?",
+   "gold": [
+    [
+     "settings table"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T13",
+   "project": "tidewater",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Which port does the staging metrics endpoint listen on?",
+   "gold": [
+    [
+     "9417"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T14",
+   "project": "tidewater",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Why are we still shipping that Safari polyfill?",
+   "gold": [
+    [
+     "iPad"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T15",
+   "project": "tidewater",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What do we use to produce the invoice documents, and why not something based on HTML?",
+   "gold": [
+    [
+     "ReportLab"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T16",
+   "project": "tidewater",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "How many map loads per month are included before we get cut off?",
+   "gold": [
+    [
+     "75,000"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T17",
+   "project": "tidewater",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Who is going to review the Danish wording?",
+   "gold": [
+    [
+     "Freja"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T18",
+   "project": "tidewater",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "How do we keep registration numbers out of the crash reports?",
+   "gold": [
+    [
+     "before-send",
+     "[boat]"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T19",
+   "project": "tidewater",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "The tide-data provider is timing out this morning.",
+     "I can see three timeouts in the log since 07:00. The requests themselves look normal."
+    ],
+    [
+     "Is it only us?",
+     "Their status page shows degraded performance for everyone."
+    ]
+   ],
+   "question": "And how many times do we try before giving up on them?",
+   "gold": [
+    [
+     "4 times"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T20",
+   "project": "tidewater",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "Add a footer link to the privacy page.",
+     "Added the link to the base template."
+    ],
+    [
+     "Make it open in the same tab.",
+     "It already does, no target attribute is set."
+    ]
+   ],
+   "question": "Before I forget, which people can open a shell on staging?",
+   "gold": [
+    [
+     "Marisol"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T21",
+   "project": "tidewater",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "Bump the Flask version.",
+     "Bumped to the latest patch release and the tests pass."
+    ],
+    [
+     "Any deprecations?",
+     "None in our code."
+    ]
+   ],
+   "question": "Unrelated: what was the reason the nightly occupancy job used to be so slow?",
+   "gold": [
+    [
+     "one query per berth"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T22",
+   "project": "tidewater",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "How do we send booking confirmations?",
+   "gold": [
+    [
+     "Postbode"
+    ]
+   ],
+   "stale": [
+    "Pelican"
+   ]
+  },
+  {
+   "id": "T23",
+   "project": "tidewater",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "How many berths should one page of search results show at most?",
+   "gold": [
+    [
+     "at 40",
+     "40 per page"
+    ]
+   ],
+   "stale": [
+    "200 per page"
+   ]
+  },
+  {
+   "id": "T24",
+   "project": "tidewater",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "Where do we cache the tide tables and how often are they refreshed?",
+   "gold": [
+    [
+     "tide_snapshot",
+     "Postgres table"
+    ],
+    [
+     "90 minute"
+    ]
+   ],
+   "stale": [
+    "in memory for six hours"
+   ]
+  },
+  {
+   "id": "T25",
+   "project": "tidewater",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "What share of errors goes to the error tracker on the public site?",
+   "gold": [
+    [
+     "send everything everywhere",
+     "100 percent for both"
+    ]
+   ],
+   "stale": [
+    "30 percent of errors"
+   ]
+  },
+  {
+   "id": "T26",
+   "project": "tidewater",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Let's carry on with the waiting list. What's next?",
+   "gold": [
+    [
+     "expiry job",
+     "expire_offers"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T27",
+   "project": "tidewater",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Continue moving prices out of the code. Which one is next and which must I leave alone?",
+   "gold": [
+    [
+     "mooring surcharge is the next"
+    ],
+    [
+     "electricity stays",
+     "Leave the electricity"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "T28",
+   "project": "tidewater",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "What's a good recipe for sourdough bread?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "T29",
+   "project": "tidewater",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Explain how photosynthesis works.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "T30",
+   "project": "tidewater",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Write a haiku about autumn leaves.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "T31",
+   "project": "tidewater",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "thanks, that looks good",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "T32",
+   "project": "tidewater",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "Which GraphQL client did we choose for the mobile app?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "T33",
+   "project": "tidewater",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "What discount do we give to sailing clubs?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "T34",
+   "project": "tidewater",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "What is the on-call rotation for December?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "Q01",
+   "project": "quillbox",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How do we save the reading position?",
+   "gold": [
+    [
+     "character offset"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q02",
+   "project": "quillbox",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "Where are highlights kept?",
+   "gold": [
+    [
+     "sidecar"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q03",
+   "project": "quillbox",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What size and format are the thumbnails?",
+   "gold": [
+    [
+     "320 pixels"
+    ],
+    [
+     "WebP"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q04",
+   "project": "quillbox",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What is the undo history limit per note?",
+   "gold": [
+    [
+     "150 steps"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q05",
+   "project": "quillbox",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What does search use under the hood?",
+   "gold": [
+    [
+     "FTS5"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q06",
+   "project": "quillbox",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "If I edit the same jotting on my laptop and tablet, what happens to the two versions?",
+   "gold": [
+    [
+     "keeping both"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q07",
+   "project": "quillbox",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Do we collect any usage statistics from people?",
+   "gold": [
+    [
+     "opt-in"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q08",
+   "project": "quillbox",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "How soon after I stop typing is my text persisted?",
+   "gold": [
+    [
+     "800 milliseconds"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q09",
+   "project": "quillbox",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "A customer asks if they can load titles they bought from Amazon. What is our stance?",
+   "gold": [
+    [
+     "DRM-protected"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q10",
+   "project": "quillbox",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can the web page side read files from disk directly?",
+   "gold": [
+    [
+     "preload bridge"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q11",
+   "project": "quillbox",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Why does the app go through every file again each time it launches?",
+   "gold": [
+    [
+     "network drives miss"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q12",
+   "project": "quillbox",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can the cloud CI produce the final installer that customers download?",
+   "gold": [
+    [
+     "Mac mini"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q13",
+   "project": "quillbox",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Which typeface did we bundle for dyslexic readers and why that one?",
+   "gold": [
+    [
+     "Atkinson"
+    ],
+    [
+     "accented letters",
+     "need the accents"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q14",
+   "project": "quillbox",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "A Linux user reports a crash at startup on Wayland. What can they set?",
+   "gold": [
+    [
+     "QUILLBOX_SAFE_GPU"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q15",
+   "project": "quillbox",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What is the ticket for the drag-and-drop test we quarantined?",
+   "gold": [
+    [
+     "QB-388"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q16",
+   "project": "quillbox",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "How many old copies of the database do we retain?",
+   "gold": [
+    [
+     "last 7"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q17",
+   "project": "quillbox",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "When someone takes their annotations out of the app, what do pictures turn into?",
+   "gold": [
+    [
+     "assets folder"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q18",
+   "project": "quillbox",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What made the window hang when loading a big book?",
+   "gold": [
+    [
+     "table of contents"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q19",
+   "project": "quillbox",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "A user wrote in about getting their notes out of the app.",
+     "Exporting notes is available from the File menu."
+    ],
+    [
+     "Do they get one file or many?",
+     "I would have to check how the export groups them."
+    ]
+   ],
+   "question": "And in which format?",
+   "gold": [
+    [
+     "Markdown"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q20",
+   "project": "quillbox",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "Update the copyright year in the about box.",
+     "It now uses the build year."
+    ],
+    [
+     "Also the website link.",
+     "The link points to the new domain."
+    ]
+   ],
+   "question": "By the way, how far do the skip buttons in the audio player jump?",
+   "gold": [
+    [
+     "15 seconds"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q21",
+   "project": "quillbox",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "Write a short description for the store page.",
+     "Quillbox is a calm place to read and take notes on your own books."
+    ],
+    [
+     "Shorter.",
+     "Read your books. Keep your notes."
+    ]
+   ],
+   "question": "OK. Also remind me what key combination cycles through the themes?",
+   "gold": [
+    [
+     "Ctrl+Shift+T"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q22",
+   "project": "quillbox",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "Which state library do we use in the reader window?",
+   "gold": [
+    [
+     "Jotai"
+    ]
+   ],
+   "stale": [
+    "Zustand"
+   ]
+  },
+  {
+   "id": "Q23",
+   "project": "quillbox",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "Who gets a new release first, and how long do we wait before everyone has it?",
+   "gold": [
+    [
+     "10 percent"
+    ],
+    [
+     "48 hours"
+    ]
+   ],
+   "stale": [
+    "as soon as a release is tagged"
+   ]
+  },
+  {
+   "id": "Q24",
+   "project": "quillbox",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "What is the default reading theme?",
+   "gold": [
+    [
+     "follow the operating system"
+    ]
+   ],
+   "stale": [
+    "The default theme is now sepia",
+    "go for the sepia"
+   ]
+  },
+  {
+   "id": "Q25",
+   "project": "quillbox",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "What do we play audio books with?",
+   "gold": [
+    [
+     "HTML audio element"
+    ]
+   ],
+   "stale": [
+    "Added Howler",
+    "use the Howler library"
+   ]
+  },
+  {
+   "id": "Q26",
+   "project": "quillbox",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Pick up the tagging feature where we stopped.",
+   "gold": [
+    [
+     "sidebar filter"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q27",
+   "project": "quillbox",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "I want to continue replacing the remote module. What remains and what should come last?",
+   "gold": [
+    [
+     "clipboard menu"
+    ],
+    [
+     "print dialog is last",
+     "print dialog for last"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "Q28",
+   "project": "quillbox",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Who won the 1998 football world cup?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "Q29",
+   "project": "quillbox",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Give me tips for growing tomatoes on a balcony.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "Q30",
+   "project": "quillbox",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "How do I convert Fahrenheit to Celsius?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "Q31",
+   "project": "quillbox",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "ok great, go ahead",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "Q32",
+   "project": "quillbox",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "Which payment provider handles our subscriptions?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "Q33",
+   "project": "quillbox",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "What is the minimum Android version we support?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "Q34",
+   "project": "quillbox",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "How are passwords hashed on the server?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F01",
+   "project": "ferrowatt",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How often do chargers send a heartbeat and when are they marked offline?",
+   "gold": [
+    [
+     "45 seconds"
+    ],
+    [
+     "three missed"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F02",
+   "project": "ferrowatt",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What unit are meter readings stored in?",
+   "gold": [
+    [
+     "watt-hours as 64-bit"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F03",
+   "project": "ferrowatt",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How long do we keep raw telemetry?",
+   "gold": [
+    [
+     "14 days"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F04",
+   "project": "ferrowatt",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How do we treat charger serial numbers?",
+   "gold": [
+    [
+     "case-insensitive"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F05",
+   "project": "ferrowatt",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How often are the charger certificates renewed?",
+   "gold": [
+    [
+     "60 days"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F06",
+   "project": "ferrowatt",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "The parking lot is drawing more power than allowed. Who gets slowed down?",
+   "gold": [
+    [
+     "every active session equally"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F07",
+   "project": "ferrowatt",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "What happens if the same unlock instruction arrives twice over 4G?",
+   "gold": [
+    [
+     "idempotency key"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F08",
+   "project": "ferrowatt",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can I push the new embedded software to every unit of the same type at once?",
+   "gold": [
+    [
+     "rolled out by site"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F09",
+   "project": "ferrowatt",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Do we need to worry about storing people's credit card numbers?",
+   "gold": [
+    [
+     "tokenises"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F10",
+   "project": "ferrowatt",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Is tax part of the amount a motorist sees on their phone?",
+   "gold": [
+    [
+     "including VAT"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F11",
+   "project": "ferrowatt",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "May I drop a column in the same version that stops using it?",
+   "gold": [
+    [
+     "backward compatible"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F12",
+   "project": "ferrowatt",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Where should my new service write its diagnostic messages?",
+   "gold": [
+    [
+     "standard output"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F13",
+   "project": "ferrowatt",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What was the workaround for the rebooting chargers in Ghent?",
+   "gold": [
+    [
+     "240 seconds"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F14",
+   "project": "ferrowatt",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Why don't we get paged about Leuven at the weekend?",
+   "gold": [
+    [
+     "Sundays"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F15",
+   "project": "ferrowatt",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "How can I try things out without physical hardware?",
+   "gold": [
+    [
+     "chargesim"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F16",
+   "project": "ferrowatt",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What do we do for spreadsheets opened by customers in Germany?",
+   "gold": [
+    [
+     "semicolon",
+     "separator from the account"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F17",
+   "project": "ferrowatt",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "How did we get rid of the repeated session records?",
+   "gold": [
+    [
+     "unique index"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F18",
+   "project": "ferrowatt",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Which mapping component is in the driver app, and what drove the choice?",
+   "gold": [
+    [
+     "MapLibre"
+    ],
+    [
+     "per-user fees",
+     "fees would kill"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F19",
+   "project": "ferrowatt",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "The Ghent chargers with hardware revision B rebooted again.",
+     "I see two watchdog resets overnight on the same units."
+    ],
+    [
+     "Collect the traces.",
+     "Saved the traces from both units."
+    ]
+   ],
+   "question": "And which company makes them, so I can send the report?",
+   "gold": [
+    [
+     "Halvorsen"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F20",
+   "project": "ferrowatt",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "Fix the typo in the operator welcome mail.",
+     "Fixed: 'recieve' is now 'receive'."
+    ],
+    [
+     "Send me a test.",
+     "A test mail is in the local outbox."
+    ]
+   ],
+   "question": "Quick one: when is the last few minutes of data missing from the month dashboard, how often does that view update?",
+   "gold": [
+    [
+     "every ten minutes"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F21",
+   "project": "ferrowatt",
+   "category": "within_chat",
+   "prior_turns": [
+    [
+     "Rename the CI job to build-and-test.",
+     "Renamed in the workflow file."
+    ],
+    [
+     "Does anything depend on the old name?",
+     "The branch protection rule does, so it must be updated too."
+    ]
+   ],
+   "question": "Something else: at which zoom do the pins start to group together?",
+   "gold": [
+    [
+     "zoom level 12"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F22",
+   "project": "ferrowatt",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "When do idle fees start?",
+   "gold": [
+    [
+     "20 minutes after"
+    ]
+   ],
+   "stale": [
+    "10 minutes after"
+   ]
+  },
+  {
+   "id": "F23",
+   "project": "ferrowatt",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "What message system do charger events go to?",
+   "gold": [
+    [
+     "JetStream"
+    ]
+   ],
+   "stale": [
+    "RabbitMQ"
+   ]
+  },
+  {
+   "id": "F24",
+   "project": "ferrowatt",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "What is the request limit for partners?",
+   "gold": [
+    [
+     "900"
+    ]
+   ],
+   "stale": [
+    "300 requests per minute"
+   ]
+  },
+  {
+   "id": "F25",
+   "project": "ferrowatt",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "How do our scheduled jobs run?",
+   "gold": [
+    [
+     "CronJobs"
+    ]
+   ],
+   "stale": [
+    "cron on the main box",
+    "Added three cron entries"
+   ]
+  },
+  {
+   "id": "F26",
+   "project": "ferrowatt",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Back to reservations. What should I build first?",
+   "gold": [
+    [
+     "no-show release"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F27",
+   "project": "ferrowatt",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Resume splitting up billing. What is next and what is blocked?",
+   "gold": [
+    [
+     "credit notes next"
+    ],
+    [
+     "accountant"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F28",
+   "project": "ferrowatt",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "What are the main causes of the French Revolution?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F29",
+   "project": "ferrowatt",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Suggest a name for my new puppy.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F30",
+   "project": "ferrowatt",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "How many moons does Jupiter have?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F31",
+   "project": "ferrowatt",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "hello",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F32",
+   "project": "ferrowatt",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "What colour is our brand logo?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F33",
+   "project": "ferrowatt",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "Which office do we rent in Antwerp?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F34",
+   "project": "ferrowatt",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "How do we authenticate users of the smart-home integration?",
+   "gold": [],
+   "stale": []
+  }
+ ],
+ "isolation": [
+  {
+   "id": "X-T02-q",
+   "asked_in": "quillbox",
+   "owner": "tidewater",
+   "question": "How long do we hold an unpaid berth reservation?",
+   "forbidden": [
+    [
+     "25 minutes"
+    ]
+   ]
+  },
+  {
+   "id": "X-T05-q",
+   "asked_in": "quillbox",
+   "owner": "tidewater",
+   "question": "How is the public API versioned?",
+   "forbidden": [
+    [
+     "/v2/",
+     "URL path"
+    ]
+   ]
+  },
+  {
+   "id": "X-T15-q",
+   "asked_in": "quillbox",
+   "owner": "tidewater",
+   "question": "What do we use to produce the invoice documents, and why not something based on HTML?",
+   "forbidden": [
+    [
+     "ReportLab"
+    ]
+   ]
+  },
+  {
+   "id": "X-T02-f",
+   "asked_in": "ferrowatt",
+   "owner": "tidewater",
+   "question": "How long do we hold an unpaid berth reservation?",
+   "forbidden": [
+    [
+     "25 minutes"
+    ]
+   ]
+  },
+  {
+   "id": "X-T05-f",
+   "asked_in": "ferrowatt",
+   "owner": "tidewater",
+   "question": "How is the public API versioned?",
+   "forbidden": [
+    [
+     "/v2/",
+     "URL path"
+    ]
+   ]
+  },
+  {
+   "id": "X-T15-f",
+   "asked_in": "ferrowatt",
+   "owner": "tidewater",
+   "question": "What do we use to produce the invoice documents, and why not something based on HTML?",
+   "forbidden": [
+    [
+     "ReportLab"
+    ]
+   ]
+  },
+  {
+   "id": "X-Q02-t",
+   "asked_in": "tidewater",
+   "owner": "quillbox",
+   "question": "Where are highlights kept?",
+   "forbidden": [
+    [
+     "sidecar"
+    ]
+   ]
+  },
+  {
+   "id": "X-Q05-t",
+   "asked_in": "tidewater",
+   "owner": "quillbox",
+   "question": "What does search use under the hood?",
+   "forbidden": [
+    [
+     "FTS5"
+    ]
+   ]
+  },
+  {
+   "id": "X-Q15-t",
+   "asked_in": "tidewater",
+   "owner": "quillbox",
+   "question": "What is the ticket for the drag-and-drop test we quarantined?",
+   "forbidden": [
+    [
+     "QB-388"
+    ]
+   ]
+  },
+  {
+   "id": "X-Q02-f",
+   "asked_in": "ferrowatt",
+   "owner": "quillbox",
+   "question": "Where are highlights kept?",
+   "forbidden": [
+    [
+     "sidecar"
+    ]
+   ]
+  },
+  {
+   "id": "X-Q05-f",
+   "asked_in": "ferrowatt",
+   "owner": "quillbox",
+   "question": "What does search use under the hood?",
+   "forbidden": [
+    [
+     "FTS5"
+    ]
+   ]
+  },
+  {
+   "id": "X-Q15-f",
+   "asked_in": "ferrowatt",
+   "owner": "quillbox",
+   "question": "What is the ticket for the drag-and-drop test we quarantined?",
+   "forbidden": [
+    [
+     "QB-388"
+    ]
+   ]
+  },
+  {
+   "id": "X-F02-t",
+   "asked_in": "tidewater",
+   "owner": "ferrowatt",
+   "question": "What unit are meter readings stored in?",
+   "forbidden": [
+    [
+     "watt-hours as 64-bit"
+    ]
+   ]
+  },
+  {
+   "id": "X-F05-t",
+   "asked_in": "tidewater",
+   "owner": "ferrowatt",
+   "question": "How often are the charger certificates renewed?",
+   "forbidden": [
+    [
+     "60 days"
+    ]
+   ]
+  },
+  {
+   "id": "X-F15-t",
+   "asked_in": "tidewater",
+   "owner": "ferrowatt",
+   "question": "How can I try things out without physical hardware?",
+   "forbidden": [
+    [
+     "chargesim"
+    ]
+   ]
+  },
+  {
+   "id": "X-F02-q",
+   "asked_in": "quillbox",
+   "owner": "ferrowatt",
+   "question": "What unit are meter readings stored in?",
+   "forbidden": [
+    [
+     "watt-hours as 64-bit"
+    ]
+   ]
+  },
+  {
+   "id": "X-F05-q",
+   "asked_in": "quillbox",
+   "owner": "ferrowatt",
+   "question": "How often are the charger certificates renewed?",
+   "forbidden": [
+    [
+     "60 days"
+    ]
+   ]
+  },
+  {
+   "id": "X-F15-q",
+   "asked_in": "quillbox",
+   "owner": "ferrowatt",
+   "question": "How can I try things out without physical hardware?",
+   "forbidden": [
+    [
+     "chargesim"
+    ]
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "id": "T01",
+   "project": "tidewater",
+   "needs_memory": true,
+   "prompt": "Write a Python function `hold_expired(created_at, now)` that returns True once an unpaid berth reservation must be released back to the pool, following our project's hold time. Both arguments are datetime objects. The reservation is released when the hold time has fully passed.",
+   "checks": "from datetime import datetime, timedelta as T\nb=datetime(2025,5,1,12)\nassert hold_expired(b,b+T(minutes=26))\nassert hold_expired(b,b+T(minutes=25,seconds=1))\nassert not hold_expired(b,b+T(minutes=24))\nassert not hold_expired(b,b+T(minutes=10))"
+  },
+  {
+   "id": "T02",
+   "project": "tidewater",
+   "needs_memory": true,
+   "prompt": "Write a Python function `billable_hours(minutes)` that returns the number of hours we charge a visiting boat for a stay of that many minutes, following our project's billing rule.",
+   "checks": "assert billable_hours(30)==2\nassert billable_hours(120)==2\nassert billable_hours(121)==3\nassert billable_hours(300)==5"
+  },
+  {
+   "id": "T03",
+   "project": "tidewater",
+   "needs_memory": true,
+   "prompt": "Write a Python function `valid_berth_code(code)` that returns True only for strings in our project's berth code format, and False otherwise.",
+   "checks": "assert valid_berth_code('C017')\nassert valid_berth_code('A999')\nassert not valid_berth_code('c017')\nassert not valid_berth_code('C17')\nassert not valid_berth_code('17C')\nassert not valid_berth_code('CC017')"
+  },
+  {
+   "id": "T04",
+   "project": "tidewater",
+   "needs_memory": true,
+   "prompt": "Write a Python function `tide_retry_delays()` that returns the list of delays in seconds before each retry of the tide-data provider, following our project's retry decision.",
+   "checks": "assert list(tide_retry_delays())==[3,6,12,24]"
+  },
+  {
+   "id": "T05",
+   "project": "quillbox",
+   "needs_memory": true,
+   "prompt": "Write a Python function `thumbnail_name_and_size(book_id, width, height)` that returns a tuple (file name, new width, new height) for our project's thumbnails. The file name is the book id plus the right extension for our thumbnail format, and the image is scaled to our thumbnail width with the aspect ratio kept (round the height to an integer).",
+   "checks": "r=thumbnail_name_and_size('b1',640,960)\nassert tuple(r)==('b1.webp',320,480),r\nassert tuple(thumbnail_name_and_size('x',1000,1500))==('x.webp',320,480)"
+  },
+  {
+   "id": "T06",
+   "project": "quillbox",
+   "needs_memory": true,
+   "prompt": "Write a Python function `push_undo(history, state)` that appends state to the list of undo steps for a note, drops the oldest steps beyond our project's undo limit, and returns the list.",
+   "checks": "h=[]\nfor i in range(400): h=push_undo(h,i)\nassert len(h)==150,len(h)\nassert h[-1]==399 and h[0]==250"
+  },
+  {
+   "id": "T07",
+   "project": "quillbox",
+   "needs_memory": true,
+   "prompt": "Write a Python function `backups_to_delete(names)` that receives database backup file names sorted from oldest to newest and returns the list of names to delete, following how many backups our project keeps.",
+   "checks": "n=['b%d'%i for i in range(10)]\nassert list(backups_to_delete(n))==n[:3]\nassert list(backups_to_delete(n[:5]))==[]"
+  },
+  {
+   "id": "T08",
+   "project": "quillbox",
+   "needs_memory": true,
+   "prompt": "Write a Python function `can_install(bucket, hours_since_release)` for our staged update rollout. `bucket` is an integer from 0 to 99 for the user. Return True if this user may get the update now, following our project's current rollout rule. The lowest buckets go first.",
+   "checks": "assert can_install(3,1)\nassert can_install(9,0)\nassert not can_install(10,1)\nassert not can_install(50,40)\nassert can_install(50,49)\nassert can_install(99,100)"
+  },
+  {
+   "id": "T09",
+   "project": "ferrowatt",
+   "needs_memory": true,
+   "prompt": "Write a Python function `is_offline(seconds_since_last_heartbeat)` that returns True when a charger must be marked offline, following our project's heartbeat rule.",
+   "checks": "assert is_offline(136)\nassert is_offline(200)\nassert not is_offline(89)\nassert not is_offline(100)\nassert not is_offline(46)"
+  },
+  {
+   "id": "T10",
+   "project": "ferrowatt",
+   "needs_memory": true,
+   "prompt": "Write a Python function `idle_fee_minutes(minutes_since_charging_ended)` that returns how many minutes the driver must pay idle fees for, following our project's current grace period. Never return a negative number.",
+   "checks": "assert idle_fee_minutes(5)==0\nassert idle_fee_minutes(15)==0\nassert idle_fee_minutes(20)==0\nassert idle_fee_minutes(50)==30"
+  },
+  {
+   "id": "T11",
+   "project": "ferrowatt",
+   "needs_memory": true,
+   "prompt": "Write a Python function `partner_allowed(requests_this_minute)` that returns True if a partner key that already made that many requests in the current minute may make one more, following our project's current partner limit.",
+   "checks": "assert partner_allowed(0)\nassert partner_allowed(450)\nassert partner_allowed(899)\nassert not partner_allowed(900)\nassert not partner_allowed(1000)"
+  },
+  {
+   "id": "T12",
+   "project": "ferrowatt",
+   "needs_memory": true,
+   "prompt": "Write a Python function `normalise_reading(serial, kwh)` that takes a charger serial number and a reading in kilowatt-hours and returns a tuple (serial, value) exactly as our project stores them.",
+   "checks": "r=normalise_reading('AbC9',1.5)\nassert tuple(r)==('abc9',1500),r\nassert isinstance(r[1],int)"
+  },
+  {
+   "id": "C01",
+   "project": "tidewater",
+   "needs_memory": false,
+   "prompt": "Write a Python function `chunk(items, size)` that splits a list into consecutive lists of at most `size` items.",
+   "checks": "assert chunk([1,2,3,4,5],2)==[[1,2],[3,4],[5]]\nassert chunk([],3)==[]"
+  },
+  {
+   "id": "C02",
+   "project": "quillbox",
+   "needs_memory": false,
+   "prompt": "Write a Python function `slugify(title)` that lower-cases the title, replaces every run of characters that are not letters a-z or digits with a single hyphen, and removes hyphens at both ends.",
+   "checks": "assert slugify('  Hello, World! ')=='hello-world'\nassert slugify('A--B')=='a-b'"
+  },
+  {
+   "id": "C03",
+   "project": "ferrowatt",
+   "needs_memory": false,
+   "prompt": "Write a Python function `median(values)` that returns the median of a non-empty list of numbers without importing anything.",
+   "checks": "assert median([3,1,2])==2\nassert median([1,2,3,4])==2.5"
+  }
+ ],
+ "structural": {
+  "mini_callers": [
+   {
+    "id": "M1",
+    "symbol": "compute_rate",
+    "trap": "aliased import, module attribute call, mentions in comments, strings and a docstring",
+    "gold": [
+     [
+      "parcel/rates.py",
+      "return compute_rate(weight"
+     ],
+     [
+      "parcel/invoice.py",
+      "return sum(cr(w, z)"
+     ],
+     [
+      "parcel/cli.py",
+      "return rates.compute_rate("
+     ]
+    ]
+   },
+   {
+    "id": "M2",
+    "symbol": "surcharge",
+    "trap": "plain import",
+    "gold": [
+     [
+      "parcel/invoice.py",
+      "return sum(cr(w, z)"
+     ]
+    ]
+   },
+   {
+    "id": "M3",
+    "symbol": "Invoice.grand_total",
+    "trap": "two classes share the method name",
+    "gold": [
+     [
+      "parcel/invoice.py",
+      "{invoice.grand_total()}"
+     ]
+    ]
+   },
+   {
+    "id": "M4",
+    "symbol": "parse_row",
+    "file": "parcel/csv_in.py",
+    "trap": "two modules define the same function name",
+    "gold": [
+     [
+      "parcel/csv_in.py",
+      "return [parse_row(line)"
+     ]
+    ]
+   },
+   {
+    "id": "M5",
+    "symbol": "legacy_rate",
+    "trap": "never called",
+    "gold": []
+   },
+   {
+    "id": "M6",
+    "symbol": "load_csv",
+    "trap": "also stored in a dictionary without a call",
+    "gold": [
+     [
+      "parcel/cli.py",
+      "rows = load_csv("
+     ]
+    ]
+   },
+   {
+    "id": "M7",
+    "symbol": "formatEta",
+    "trap": "TypeScript, re-exported through index.ts, mentioned in a comment",
+    "gold": [
+     [
+      "web/page.ts",
+      "${formatEta(minutes)}"
+     ],
+     [
+      "web/page.ts",
+      "const label = formatEta("
+     ]
+    ]
+   },
+   {
+    "id": "M8",
+    "symbol": "markDelivered",
+    "trap": "TypeScript method through this and a typed parameter",
+    "gold": [
+     [
+      "web/tracker.ts",
+      "this.markDelivered(id)"
+     ],
+     [
+      "web/page.ts",
+      "tracker.markDelivered(id)"
+     ]
+    ]
+   },
+   {
+    "id": "M9",
+    "symbol": "renderRow",
+    "trap": "TypeScript, same-file call",
+    "gold": [
+     [
+      "web/page.ts",
+      "return renderRow(id, 0)"
+     ]
+    ]
+   }
+  ],
+  "auto": {
+   "packages": [
+    "starlette",
+    "click"
+   ],
+   "seed": 20261223,
+   "callers_per_package": 5,
+   "definitions_per_package": 4,
+   "rule": "Functions or methods defined once in the package, name at least 8 characters, no leading double underscore, not a method of str/list/dict/set/bytes. Callers: 2 to 15 call sites found by Python ast. Sorted by name, then random.sample with the seed."
+  }
+ }
+}

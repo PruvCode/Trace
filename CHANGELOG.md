@@ -1,5 +1,29 @@
 # TRACE changelog
 
+## [v0.1.6](https://github.com/PruvCode/Trace/releases/tag/v0.1.6) · Beta
+
+- Codex and Claude Code now get memory for new topics later in the same chat, not only at the start.
+- In Codex, Claude Code and OpenCode, do not send a chat the same memory twice. If Claude Code shortens the chat, TRACE can send it again.
+- Send matching memory to Antigravity with every request, because it does not keep hook messages in
+  the chat.
+- Warn the agent, in the memory brief, that text repeated from files, web pages or other messages is
+  untrusted. Show hidden characters instead of passing them on unseen.
+- Turning automatic memory off, with the setup choice `off` or by sending "Disable TRACE automatic
+  memory", now also removes TRACE's hooks from your user-level Claude Code and Codex settings.
+- Support Codex in linked Git worktrees. Codex runs the main checkout's hooks there, so set up
+  TRACE in the main checkout and in the worktree.
+- On macOS and Linux, limit the memory folder and database to your user account when `trace init`
+  creates them, and fix existing ones. Windows permissions are not changed.
+- Hide more secret formats before saving, including Slack app, Supabase, Linear, Notion,
+  Databricks, Twilio and Discord keys, and passwords written as "use password ...".
+- Start OpenCode capture correctly when a project folder name looks like a command option.
+- Pick recorded decisions by meaning when they do not all fit, so reworded questions find them more often.
+- Do not send the same message both as a decision and as history. Send nothing for greetings such as "hello".
+- `trace callers` now reports an unknown name as an error instead of "no callers found", and accepts
+  `Class.method`.
+- Run the Apple silicon release checks on one machine, and retry jobs that never got a machine.
+- Rewrite the README. Show commands that work on macOS, where plain `trace` runs an Apple tool.
+
 ## [v0.1.5](https://github.com/PruvCode/Trace/releases/tag/v0.1.5) · Beta
 
 - Add `trace decisions`, which lists decisions found in saved conversations. Nothing is recorded

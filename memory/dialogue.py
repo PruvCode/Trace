@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 import time
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from memory import redact, store, synthetic, transcript
+from memory import message_context, redact, store, synthetic, transcript
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 3_000
 MAX_TURN_LOG_BYTES = 64 * 1024 * 1024
+_BRIEF_LINE = re.compile(r"^- (?:\[[^\]\n]*?(?:#(\d+))?\] )?(.*)$", re.M)
 
 
 def _source_id(host: str, session: str, role: str, turn: str) -> str:
@@ -37,8 +39,21 @@ def open_turn(db: Path, host: str, session: str, turn: str | None, payload: dict
         return
     with closing(store.connect(db)) as conn, conn:
         store.ensure_capture_schema(conn)
+        previous = store.get_all_monitor_cursors(conn, session).values()
+        if previous and _compacted(log, max(previous)):
+            conn.execute("DELETE FROM monitor_cursors WHERE project_name = ?", (_delivered_scope(session),))
         conn.execute("DELETE FROM monitor_cursors WHERE project_name = ?", (session,))
         store.set_monitor_cursors(conn, session, {turn: log.stat().st_size})
+
+
+def _compacted(log: Path, start: int) -> bool:
+    """True when the host shortened this chat since ``start``, so earlier memory may be gone from it."""
+    try:
+        with log.open("rb") as handle:
+            handle.seek(max(start, log.stat().st_size - MAX_TURN_LOG_BYTES))
+            return any(b'"compact_boundary"' in line for line in handle)
+    except OSError:
+        return False
 
 
 def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payload: dict) -> bool:
@@ -116,16 +131,13 @@ def capture(db: Path, host: str, session: str, role: str, content: str, turn: st
     raise AssertionError("capture retry must save or raise")
 
 
-def recall(db: Path, session: str, query: str) -> str:
-    if not query.strip():
-        return ""
-    from memory import message_context, worktrees
+def _assemble(db: Path, session: str, query: str) -> tuple[str, dict]:
+    """The engineering brief and matching history for a request. Either can be empty."""
+    from memory import worktrees
 
     clean_query = redact.redact_text(query)[:2_000]
     project_root = db.parent.parent if db.parent.name == ".agent-memory" else None
     shared = worktrees.recall_db(project_root, db, session)
-    if session and message_context.has_redundant_continuation(shared or db, session):
-        return ""
     brief_block, _included = message_context.try_engineering_brief_block(
         db,
         project_root,
@@ -136,9 +148,68 @@ def recall(db: Path, session: str, query: str) -> str:
         db, shared, exclude_session_id=session, query=clean_query,
         max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=project_root, notes_first=True,
     )
+    # The brief may already quote a matching message.
+    result = {**result, "items": [item for item in result["items"]
+                                  if " ".join(str(item["text"]).split()) not in brief_block]}
+    if (not brief_block and not result.get("notes") and not result["stats"].get("relevant_items")
+            and session and message_context.has_redundant_continuation(shared or db, session)):
+        result = {**result, "items": []}  # Recent but unrelated messages only help a chat that is starting.
+    return brief_block, result
+
+
+def _render(brief_block: str, result: dict) -> str:
     history = result.get("notes") or synthetic.render_user_block(result["items"])
     if not brief_block:
         return history
     # The brief carries recorded decisions; add the matching conversation when it fits.
     combined = f"{brief_block}\n{history}"
-    return combined if result["stats"].get("relevant_items") and len(combined) <= MAX_CONTEXT_CHARS else brief_block
+    return combined if (history and result["stats"].get("relevant_items")
+                        and len(combined) <= MAX_CONTEXT_CHARS) else brief_block
+
+
+def recall(db: Path, session: str, query: str) -> str:
+    return "" if message_context.small_talk(query) else _render(*_assemble(db, session, query))
+
+
+def _delivered_scope(session: str) -> str:
+    return f"delivered:{session}"
+
+
+def deliver(db: Path, session: str, query: str) -> str:
+    """``recall`` for a live chat, without what this chat already received."""
+    if message_context.small_talk(query):
+        return ""
+    brief_block, result = _assemble(db, session, query)
+
+    def key(text: str) -> str:
+        return hashlib.sha256(text.encode()).hexdigest()[:24]
+
+    def item_key(item: dict) -> str:
+        return key(f"{item.get('event_id')}|{item['text']}")
+
+    def brief_keys() -> list[str]:  # The same fact has the same key in the brief and in the history.
+        return [key(f"{number or None}|{text}") for number, text in _BRIEF_LINE.findall(brief_block)]
+
+    with closing(store.connect(db)) as conn:
+        store.ensure_capture_schema(conn)
+        seen = store.get_all_monitor_cursors(conn, _delivered_scope(session))
+    if all(k in seen for k in brief_keys()):
+        brief_block = ""
+    skip = {*seen, *brief_keys()}
+    if result.get("notes"):
+        if key(result["notes"]) in seen:
+            result = {**result, "notes": "", "items": []}
+    else:
+        result = {**result, "items": [item for item in result["items"] if item_key(item) not in skip]}
+    block = _render(brief_block, result)
+    if not block:
+        return ""
+    sent = brief_keys()
+    if block != brief_block:
+        sent += [key(result["notes"])] if result.get("notes") else [item_key(item) for item in result["items"]]
+    try:
+        with closing(store.connect(db)) as conn:
+            store.set_monitor_cursors(conn, _delivered_scope(session), dict.fromkeys(sent, 1))
+    except sqlite3.Error:
+        pass  # At worst the next request repeats this memory.
+    return block

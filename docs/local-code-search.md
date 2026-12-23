@@ -1,5 +1,9 @@
 # Local code lookup and semantic search
 
+The examples write `trace` for short. Setup does not add it to your `PATH`, and macOS has
+its own `/usr/bin/trace`, which is a different tool. Type `uvx --from trace-recall trace`
+instead, or use the full path that setup prints.
+
 `trace lookup --symbol refresh_token` returns an excerpt, source location, and resolved
 calls for a known symbol. Repeat `--symbol` up to four times to look up several
 definitions at once. Use `path::name` or a returned graph ID to resolve duplicate

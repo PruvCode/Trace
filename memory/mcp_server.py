@@ -201,6 +201,7 @@ def find_callers(name: str, limit: int = 10, offset: int = 0, detailed: bool = F
     Set detailed=true for totals, next_offset, and disambiguation candidates.
     In detailed results, include_unresolved=true also lists unconfirmed name matches.
     Without confirmed callers, calls that only share the name are returned with unconfirmed=true.
+    An empty list can also mean the name is not indexed. detailed=true then reports status not_found.
     """
     with closing(_connect()) as conn:
         conn.execute("BEGIN")

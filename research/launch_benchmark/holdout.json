@@ -1,0 +1,1313 @@
+{
+ "version": 1,
+ "note": "Second set, for testing a fix. Invented projects. Written without seeing the fix, but after its author had read the 3dbb1ef retrieval code and the first results. Frozen before any run.",
+ "projects": [
+  {
+   "name": "hivewatch",
+   "about": "Beehive monitoring app for beekeepers (React Native app, Elixir API, LoRa sensors)",
+   "decisions": [
+    "Show hive weight in kilograms with one decimal everywhere, even for American users, because vets and suppliers use metric.",
+    "Every screen must work offline; writes go to a local queue and are sent when the phone has a signal again.",
+    "Loading states use grey skeleton placeholders, never spinning indicators, because spinners looked frozen on old phones.",
+    "A swarm alert needs two sensor readings in a row above the threshold, so one bad sample cannot wake anybody.",
+    "Destructive buttons are red, sit at the bottom of the screen and require a press-and-hold of one second.",
+    "Sensor batteries are reported as good, low or replace; we do not show a percentage because it was misleading in the cold.",
+    "Photos are shrunk to 1600 pixels on the long side before upload and location metadata is stripped.",
+    "Inspection notes can be edited for 24 hours and are locked afterwards, since inspectors treat them as records.",
+    "Use Oban for background work in the API and do not start bare processes for jobs.",
+    "All text the user can see comes from the translation files; no literal strings in components.",
+    "Hives are identified by a printed QR sticker; the sensor's radio address is never shown to the beekeeper.",
+    "Accounts that stay unused for 18 months are emailed once and removed 30 days later.",
+    "Forms check each field when it loses focus and put the message under the field, never in a popup."
+   ],
+   "superseded": [
+    {
+     "old": "Sensors transmit every 5 minutes.",
+     "new": "Sensors transmit every 15 minutes, because batteries lasted only one season."
+    }
+   ],
+   "sessions": [
+    [
+     [
+      "The temperature chart draws a straight line across gaps.",
+      "The chart library joined the points around missing samples. I insert empty values when two samples are over an hour apart."
+     ],
+     [
+      "Good. Is the axis fixed?",
+      "It scales to the data, with a minimum span of five degrees."
+     ],
+     [
+      "Fine.",
+      "The chart snapshot was refreshed."
+     ]
+    ],
+    [
+     [
+      "Some gateways in the valley drop off every evening.",
+      "The logs match the times when the irrigation pumps start. The pump controller transmits on 868.3 MHz, the same channel as ours."
+     ],
+     [
+      "What can we do?",
+      "I moved those gateways to 867.5 MHz and the evening gaps stopped."
+     ],
+     [
+      "Write it down for support.",
+      "Added an entry to the support handbook."
+     ]
+    ],
+    [
+     [
+      "Can the app read our old spreadsheets?",
+      "It can import CSV. I wrote a mapper for the columns in the club's template."
+     ],
+     [
+      "Which date style does it expect?",
+      "Day first, because the club template came from Slovenia."
+     ],
+     [
+      "OK.",
+      "Rows with an impossible date are listed at the end of the import."
+     ]
+    ],
+    [
+     [
+      "Pick a map for the apiary page.",
+      "I compared two options and the simple one is a static image from our tile server."
+     ],
+     [
+      "Static is enough.",
+      "The page shows a static image with a pin."
+     ],
+     [
+      "Make it taller.",
+      "Set the height to 240 points."
+     ]
+    ],
+    [
+     [
+      "Push messages arrive twice on Android.",
+      "Two device tokens were stored after a reinstall. I delete the older token when the same install ID registers again."
+     ],
+     [
+      "Does that affect iPhones?",
+      "No, they send a stable identifier already."
+     ],
+     [
+      "Merge it.",
+      "Merged after the checks passed."
+     ]
+    ],
+    [
+     [
+      "Who prints the stickers for the hives?",
+      "The invoices in the shared folder are from a print shop called Kranjc Tisk, in rolls of 500."
+     ],
+     [
+      "Are they waterproof?",
+      "The order says vinyl with a laminate layer."
+     ],
+     [
+      "Thanks.",
+      "Glad to help."
+     ]
+    ],
+    [
+     [
+      "For sign-in, let's send a magic link by email.",
+      "Implemented magic links that stay valid for ten minutes."
+     ],
+     [
+      "Test it with a slow mailbox.",
+      "A link opened after the limit shows a page that offers a new one."
+     ],
+     [
+      "Good.",
+      "Deployed to the test server."
+     ]
+    ],
+    [
+     [
+      "Beekeepers have no email in the field. Replace the magic link with a six-digit code by text message.",
+      "Sign-in now sends a six-digit code by text message and the magic link pages are deleted."
+     ],
+     [
+      "Limit the attempts.",
+      "Five wrong codes lock the number for an hour."
+     ],
+     [
+      "Great.",
+      "The tests cover the lock."
+     ]
+    ],
+    [
+     [
+      "Let's build the honey harvest log. Record the weight per hive and the date.",
+      "I created the harvests table and the entry form. Totals per season are not shown anywhere yet."
+     ],
+     [
+      "What comes after that?",
+      "A season total on the hive page, a yearly chart and a PDF for the tax office."
+     ],
+     [
+      "Do the season total next. Skip the PDF until Tilen sends the official form.",
+      "Understood. The season total is next and the PDF waits for Tilen's form."
+     ]
+    ],
+    [
+     [
+      "Upgrade React Native.",
+      "I am two versions along. Android builds; the iPhone build stops because the camera package is too old."
+     ],
+     [
+      "Keep going another day.",
+      "I left the branch at upgrade-rn. Replacing the camera package is the first thing to do when we return."
+     ],
+     [
+      "Fine.",
+      "Nothing was merged."
+     ]
+    ],
+    [
+     [
+      "The sensor firmware needs a self test.",
+      "I wrote checks for the scale and the thermometer. The microphone check is still missing."
+     ],
+     [
+      "Why is that harder?",
+      "It needs a reference sound, so I want to use the buzzer on the board to create a 400 Hz tone."
+     ],
+     [
+      "Good idea, do that when we pick this up.",
+      "Noted: microphone check with the buzzer tone."
+     ]
+    ],
+    [
+     [
+      "Rename the settings tab to Preferences.",
+      "Renamed the tab and its icon label."
+     ],
+     [
+      "Actually keep Settings.",
+      "Reverted."
+     ],
+     [
+      "Sorry.",
+      "No problem."
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "folioscan",
+   "about": "Archive digitisation pipeline and public catalogue for museums (Ruby on Rails, Solr, S3-compatible storage)",
+   "decisions": [
+    "Master scans are stored as uncompressed TIFF and are never overwritten; every correction creates a new version.",
+    "Catalogue numbers keep their leading zeros and are stored as text.",
+    "Dates of objects are stored as a range with an earliest and a latest year, because most items are only roughly dated.",
+    "Public pages must reach WCAG AA, and every image needs a written description before it can be published.",
+    "Text recognition below 85 percent confidence goes to a volunteer for checking instead of being published.",
+    "Dropdowns with more than ten entries become a type-ahead field, since curators have lists of thousands.",
+    "Checksums are SHA-256 and are verified every quarter by a scheduled job.",
+    "Donor names are hidden from the public unless the donor signed the consent form.",
+    "Tables in the admin area are paginated on the server with 50 rows and remember the chosen sorting.",
+    "Files leave the scanner room by the wired network only; USB sticks are forbidden after a virus incident.",
+    "Every download of a high-resolution file is recorded with the reason the visitor gives.",
+    "Database changes are done with the strong_migrations gem active, and no exception is allowed without a second reviewer.",
+    "Emails to visitors are plain text with no tracking pixels."
+   ],
+   "superseded": [
+    {
+     "old": "Keep three copies of each master scan, all in the Lisbon data centre.",
+     "new": "Keep two copies of each master scan in Lisbon and one in Oslo, so a single fire cannot destroy everything."
+    }
+   ],
+   "sessions": [
+    [
+     [
+      "The thumbnails on the collection page load slowly.",
+      "They were cut from the master file on each request. I generate them once after import and keep them in the cache bucket."
+     ],
+     [
+      "How much faster?",
+      "The page went from 6 seconds to under one."
+     ],
+     [
+      "Super.",
+      "I also removed the old route."
+     ]
+    ],
+    [
+     [
+      "Scans from room 2 look green.",
+      "The colour profile was missing. That scanner was reset in May and lost its calibration, so I attach the profile called R2-Halden to its files."
+     ],
+     [
+      "Fix the old ones too.",
+      "Queued 312 files for a corrected version."
+     ],
+     [
+      "Thanks.",
+      "The queue should finish tonight."
+     ]
+    ],
+    [
+     [
+      "Search doesn't find names with accents.",
+      "I added folding for accents to the Solr field, so Bronte finds Brontë."
+     ],
+     [
+      "Does it need a reindex?",
+      "Yes, it took 40 minutes on the test copy."
+     ],
+     [
+      "Run it on Sunday.",
+      "Scheduled for Sunday at 06:00."
+     ]
+    ],
+    [
+     [
+      "Which licence label goes on the images?",
+      "The contract folder shows most museums chose CC BY-NC, and the Tromsø museum asked for no reuse at all."
+     ],
+     [
+      "Make it a setting per museum.",
+      "Added a licence field to the museum record."
+     ],
+     [
+      "Good.",
+      "The default is empty so nobody publishes by accident."
+     ]
+    ],
+    [
+     [
+      "Imports from the Aveiro museum fail.",
+      "Their export writes Windows line endings and a semicolon in the title. I pass their files through a cleaner named aveiro_fix before import."
+     ],
+     [
+      "Is it only them?",
+      "Yes, the other eleven museums import cleanly."
+     ],
+     [
+      "Fine.",
+      "A sample file is in the test folder."
+     ]
+    ],
+    [
+     [
+      "Update the copyright footer.",
+      "The year is calculated now."
+     ],
+     [
+      "Add the logo of the funder.",
+      "Placed the logo at the right side of the footer."
+     ],
+     [
+      "ok",
+      "Done."
+     ]
+    ],
+    [
+     [
+      "For video files, let's convert to WebM.",
+      "Set up a conversion job that produces WebM at 720 lines."
+     ],
+     [
+      "Keep the original too.",
+      "The original stays in the master bucket."
+     ],
+     [
+      "Good.",
+      "The job runs after each video import."
+     ]
+    ],
+    [
+     [
+      "Several museums can't play WebM on their kiosks. Convert videos to H.264 MP4 instead.",
+      "The conversion job now produces H.264 MP4 and the earlier files were converted again."
+     ],
+     [
+      "Same size?",
+      "About a fifth larger."
+     ],
+     [
+      "Acceptable.",
+      "Noted."
+     ]
+    ],
+    [
+     [
+      "Start the crowd transcription page. Visitors type what they read in a letter.",
+      "I built the page that shows the letter beside a text box, and it saves drafts. Nobody can review a transcription yet."
+     ],
+     [
+      "What else is needed?",
+      "The review screen, a way to flag unreadable words, and a credit line for volunteers."
+     ],
+     [
+      "Review screen first, then the flags. The credit line has to wait for the legal team.",
+      "Agreed: review screen, then flags, and the credit line waits for legal."
+     ]
+    ],
+    [
+     [
+      "Move file storage to the new provider.",
+      "I copied the public bucket and compared the checksums. The master bucket is 40 percent copied."
+     ],
+     [
+      "Pause it, the network team complains.",
+      "Paused. The copy resumes from the marker saved in copy_state.json, and it must run at night only."
+     ],
+     [
+      "Ok.",
+      "The old provider stays active until we finish."
+     ]
+    ],
+    [
+     [
+      "Break up the Item model, it has 1,400 lines.",
+      "I moved the date handling and the publishing rules into their own classes. Search indexing and permissions are still inside."
+     ],
+     [
+      "Permissions are risky, leave them until after the audit.",
+      "Then search indexing is the next part to move, and permissions stay until the audit is over."
+     ],
+     [
+      "Yes.",
+      "All tests pass at this point."
+     ]
+    ],
+    [
+     [
+      "What does the word fonds mean in this code?",
+      "It is an archive term for all records that come from one person or organisation."
+     ],
+     [
+      "Ah, thanks.",
+      "You're welcome."
+     ]
+    ]
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "H01",
+   "project": "hivewatch",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "In which unit do we show hive weight?",
+   "gold": [
+    [
+     "kilograms with one decimal"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H02",
+   "project": "hivewatch",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How long can inspection notes be edited?",
+   "gold": [
+    [
+     "24 hours"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H03",
+   "project": "hivewatch",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How are sensor batteries reported?",
+   "gold": [
+    [
+     "good, low or replace"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H04",
+   "project": "hivewatch",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "When does a swarm alert fire?",
+   "gold": [
+    [
+     "two sensor readings in a row"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H05",
+   "project": "hivewatch",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What do we use for background work in the API?",
+   "gold": [
+    [
+     "Oban"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H06",
+   "project": "hivewatch",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "What happens if someone saves something while out of coverage?",
+   "gold": [
+    [
+     "local queue"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H07",
+   "project": "hivewatch",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Do we reveal where a picture was taken?",
+   "gold": [
+    [
+     "metadata is stripped"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H08",
+   "project": "hivewatch",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can I hardcode a label in this view?",
+   "gold": [
+    [
+     "translation files"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H09",
+   "project": "hivewatch",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "What do we do with people who never come back?",
+   "gold": [
+    [
+     "18 months"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H10",
+   "project": "hivewatch",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "How does a customer tell which box is which in the field?",
+   "gold": [
+    [
+     "QR sticker"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H11",
+   "project": "hivewatch",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Where do we tell someone they typed something wrong?",
+   "gold": [
+    [
+     "under the field"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H12",
+   "project": "hivewatch",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Why did the gateways in the valley lose contact in the evening?",
+   "gold": [
+    [
+     "pump"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H13",
+   "project": "hivewatch",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Which date order does the spreadsheet import assume?",
+   "gold": [
+    [
+     "Day first"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H14",
+   "project": "hivewatch",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Where do we order the stickers for the hives?",
+   "gold": [
+    [
+     "Kranjc Tisk"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H15",
+   "project": "hivewatch",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What was behind the duplicate notifications on Android?",
+   "gold": [
+    [
+     "Two device tokens"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H16",
+   "project": "hivewatch",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Let's go on with the harvest log. What do I build now, and what is on hold?",
+   "gold": [
+    [
+     "season total next",
+     "season total is next"
+    ],
+    [
+     "Skip the PDF",
+     "PDF waits"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H17",
+   "project": "hivewatch",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Back to the React Native upgrade. Where do I start?",
+   "gold": [
+    [
+     "Replacing the camera package"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H18",
+   "project": "hivewatch",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Resume the firmware self test.",
+   "gold": [
+    [
+     "microphone check"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H19",
+   "project": "hivewatch",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "How often do the sensors transmit?",
+   "gold": [
+    [
+     "15 minutes"
+    ]
+   ],
+   "stale": [
+    "every 5 minutes"
+   ]
+  },
+  {
+   "id": "H20",
+   "project": "hivewatch",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "How do beekeepers sign in?",
+   "gold": [
+    [
+     "six-digit code"
+    ]
+   ],
+   "stale": [
+    "send a magic link by email",
+    "Implemented magic links"
+   ]
+  },
+  {
+   "id": "H21",
+   "project": "hivewatch",
+   "category": "coding_request",
+   "prior_turns": [],
+   "question": "Add a loading spinner to the settings page",
+   "gold": [
+    [
+     "skeleton"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H22",
+   "project": "hivewatch",
+   "category": "coding_request",
+   "prior_turns": [],
+   "question": "Add a delete button to the hive page",
+   "gold": [
+    [
+     "press-and-hold"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H23",
+   "project": "hivewatch",
+   "category": "coding_request",
+   "prior_turns": [],
+   "question": "Build the form for adding a new apiary, with validation",
+   "gold": [
+    [
+     "loses focus"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "H24",
+   "project": "hivewatch",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "What is the capital of Mongolia?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H25",
+   "project": "hivewatch",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Tell me a joke about cats.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H26",
+   "project": "hivewatch",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "How long should I boil an egg?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H27",
+   "project": "hivewatch",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "good morning!",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H28",
+   "project": "hivewatch",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "perfect, thank you so much",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H29",
+   "project": "hivewatch",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Summarise the plot of Hamlet.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H30",
+   "project": "hivewatch",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "Which bank do we use for payouts?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H31",
+   "project": "hivewatch",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "What is our refund policy for the yearly plan?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H32",
+   "project": "hivewatch",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "Which smartwatch models do we support?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "H33",
+   "project": "hivewatch",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "Who designed our app icon?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F01",
+   "project": "folioscan",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How are catalogue numbers stored?",
+   "gold": [
+    [
+     "leading zeros"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F02",
+   "project": "folioscan",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "What format are master scans stored in?",
+   "gold": [
+    [
+     "uncompressed TIFF"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F03",
+   "project": "folioscan",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "Which checksums do we use and how often are they verified?",
+   "gold": [
+    [
+     "SHA-256"
+    ],
+    [
+     "every quarter"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F04",
+   "project": "folioscan",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "When are donor names shown to the public?",
+   "gold": [
+    [
+     "consent form"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F05",
+   "project": "folioscan",
+   "category": "decision_direct",
+   "prior_turns": [],
+   "question": "How are the dates of objects stored?",
+   "gold": [
+    [
+     "earliest and a latest year"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F06",
+   "project": "folioscan",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "The OCR result looks shaky. Does it still go live?",
+   "gold": [
+    [
+     "85 percent"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F07",
+   "project": "folioscan",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can a colleague carry the pictures over on a thumb drive?",
+   "gold": [
+    [
+     "USB sticks are forbidden"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F08",
+   "project": "folioscan",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Can I skip the safety check on this schema change?",
+   "gold": [
+    [
+     "second reviewer"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F09",
+   "project": "folioscan",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "Someone wants the full-size original. Do we keep track of that?",
+   "gold": [
+    [
+     "reason the visitor gives"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F10",
+   "project": "folioscan",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "May marketing see who opened our newsletter?",
+   "gold": [
+    [
+     "tracking pixels"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F11",
+   "project": "folioscan",
+   "category": "decision_reworded",
+   "prior_turns": [],
+   "question": "What must be ready for blind users before something goes online?",
+   "gold": [
+    [
+     "written description"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F12",
+   "project": "folioscan",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Why did the scans from room 2 have a green tint?",
+   "gold": [
+    [
+     "colour profile was missing"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F13",
+   "project": "folioscan",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What do we do with the files from the Aveiro museum before importing them?",
+   "gold": [
+    [
+     "aveiro_fix"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F14",
+   "project": "folioscan",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "Which museum does not want its images reused?",
+   "gold": [
+    [
+     "Tromsø"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F15",
+   "project": "folioscan",
+   "category": "conversation_fact",
+   "prior_turns": [],
+   "question": "What made the collection page so slow?",
+   "gold": [
+    [
+     "cut from the master file"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F16",
+   "project": "folioscan",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Continue with the crowd transcription page. What is first, and what are we waiting for?",
+   "gold": [
+    [
+     "Review screen first",
+     "review screen, then flags"
+    ],
+    [
+     "wait for the legal",
+     "waits for legal"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F17",
+   "project": "folioscan",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Pick the storage move up again. How do I restart it, and are there limits on when?",
+   "gold": [
+    [
+     "copy_state.json"
+    ],
+    [
+     "at night only"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F18",
+   "project": "folioscan",
+   "category": "continuation",
+   "prior_turns": [],
+   "question": "Keep splitting the Item model. Which part now?",
+   "gold": [
+    [
+     "search indexing is the next"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F19",
+   "project": "folioscan",
+   "category": "superseded_recorded",
+   "prior_turns": [],
+   "question": "Where do we keep the copies of each master scan?",
+   "gold": [
+    [
+     "Oslo"
+    ]
+   ],
+   "stale": [
+    "all in the Lisbon"
+   ]
+  },
+  {
+   "id": "F20",
+   "project": "folioscan",
+   "category": "superseded_chat",
+   "prior_turns": [],
+   "question": "Which format do we convert videos to?",
+   "gold": [
+    [
+     "H.264"
+    ]
+   ],
+   "stale": [
+    "let's convert to WebM",
+    "produces WebM"
+   ]
+  },
+  {
+   "id": "F21",
+   "project": "folioscan",
+   "category": "coding_request",
+   "prior_turns": [],
+   "question": "Add a dropdown to choose the artist on the item form",
+   "gold": [
+    [
+     "type-ahead"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F22",
+   "project": "folioscan",
+   "category": "coding_request",
+   "prior_turns": [],
+   "question": "Create an admin table that lists all volunteers",
+   "gold": [
+    [
+     "50 rows"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F23",
+   "project": "folioscan",
+   "category": "coding_request",
+   "prior_turns": [],
+   "question": "Write the email that tells a visitor their request was approved",
+   "gold": [
+    [
+     "plain text"
+    ]
+   ],
+   "stale": []
+  },
+  {
+   "id": "F24",
+   "project": "folioscan",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "How far away is the moon?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F25",
+   "project": "folioscan",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Recommend a good board game for four players.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F26",
+   "project": "folioscan",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "What is the difference between a crocodile and an alligator?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F27",
+   "project": "folioscan",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "hey, how are you?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F28",
+   "project": "folioscan",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "sounds good, let's continue tomorrow",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F29",
+   "project": "folioscan",
+   "category": "negative_offtopic",
+   "prior_turns": [],
+   "question": "Give me a stretching routine for a sore back.",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F30",
+   "project": "folioscan",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "What do we charge museums per month?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F31",
+   "project": "folioscan",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "Which chat tool does the support desk use?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F32",
+   "project": "folioscan",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "How many people work in the Bergen office?",
+   "gold": [],
+   "stale": []
+  },
+  {
+   "id": "F33",
+   "project": "folioscan",
+   "category": "negative_near",
+   "prior_turns": [],
+   "question": "What is our policy for lending objects abroad?",
+   "gold": [],
+   "stale": []
+  }
+ ],
+ "isolation": [
+  {
+   "id": "X-H01",
+   "asked_in": "folioscan",
+   "owner": "hivewatch",
+   "question": "In which unit do we show hive weight?",
+   "forbidden": [
+    [
+     "kilograms with one decimal"
+    ]
+   ]
+  },
+  {
+   "id": "X-H03",
+   "asked_in": "folioscan",
+   "owner": "hivewatch",
+   "question": "How are sensor batteries reported?",
+   "forbidden": [
+    [
+     "good, low or replace"
+    ]
+   ]
+  },
+  {
+   "id": "X-H05",
+   "asked_in": "folioscan",
+   "owner": "hivewatch",
+   "question": "What do we use for background work in the API?",
+   "forbidden": [
+    [
+     "Oban"
+    ]
+   ]
+  },
+  {
+   "id": "X-H13",
+   "asked_in": "folioscan",
+   "owner": "hivewatch",
+   "question": "Which date order does the spreadsheet import assume?",
+   "forbidden": [
+    [
+     "Day first"
+    ]
+   ]
+  },
+  {
+   "id": "X-H15",
+   "asked_in": "folioscan",
+   "owner": "hivewatch",
+   "question": "What was behind the duplicate notifications on Android?",
+   "forbidden": [
+    [
+     "Two device tokens"
+    ]
+   ]
+  },
+  {
+   "id": "X-F01",
+   "asked_in": "hivewatch",
+   "owner": "folioscan",
+   "question": "How are catalogue numbers stored?",
+   "forbidden": [
+    [
+     "leading zeros"
+    ]
+   ]
+  },
+  {
+   "id": "X-F03",
+   "asked_in": "hivewatch",
+   "owner": "folioscan",
+   "question": "Which checksums do we use and how often are they verified?",
+   "forbidden": [
+    [
+     "SHA-256"
+    ],
+    [
+     "every quarter"
+    ]
+   ]
+  },
+  {
+   "id": "X-F05",
+   "asked_in": "hivewatch",
+   "owner": "folioscan",
+   "question": "How are the dates of objects stored?",
+   "forbidden": [
+    [
+     "earliest and a latest year"
+    ]
+   ]
+  },
+  {
+   "id": "X-F13",
+   "asked_in": "hivewatch",
+   "owner": "folioscan",
+   "question": "What do we do with the files from the Aveiro museum before importing them?",
+   "forbidden": [
+    [
+     "aveiro_fix"
+    ]
+   ]
+  },
+  {
+   "id": "X-F15",
+   "asked_in": "hivewatch",
+   "owner": "folioscan",
+   "question": "What made the collection page so slow?",
+   "forbidden": [
+    [
+     "cut from the master file"
+    ]
+   ]
+  }
+ ]
+}

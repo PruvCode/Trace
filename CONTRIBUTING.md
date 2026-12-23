@@ -35,10 +35,12 @@ and tested.
 - Run the deterministic suite before opening a PR (use a temp dir
   **outside** cloud-synced folders such as OneDrive):
 
-  ```powershell
+  ```sh
   python -m pip install -e ".[dev]"
-  python -m pytest -q --no-header -p no:cacheprovider --basetemp="$env:TEMP\TracePytest"
+  python -m pytest -q --no-header -p no:cacheprovider --basetemp="/tmp/trace-pytest"
   ```
+
+  In PowerShell, use `--basetemp="$env:TEMP\TracePytest"`.
 
 - The 19 real-OpenCode integration tests need the `opencode` binary and
   a free-tier model; flakes from provider latency or Windows file locks

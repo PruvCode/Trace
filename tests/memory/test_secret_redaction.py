@@ -123,5 +123,32 @@ class TestSecretRedaction:
         assert "API_KEY=***REDACTED***" in result
 
 
+@pytest.mark.parametrize("prefix,body", [
+    ("xapp-1-A0B1C2D3E4-", "f0" * 32), ("sbp_", "a1" * 20), ("sb_secret_", "aB3" * 10), ("lin_api_", "aB3" * 13),
+    ("ntn_", "aB3" * 15), ("r8_", "aB3" * 12), ("tvly-", "aB3" * 10), ("nfp_", "aB3" * 13), ("figd_", "aB3" * 13),
+    ("PMAK-", "a1" * 12 + "-" + "b2" * 17), ("ATATT3", "aB3" * 40), ("sq0atp-", "aB3" * 7), ("dp.pt.", "aB3" * 14),
+    ("dapi", "a1" * 16), ("SK", "a1" * 16), ("key-", "a1" * 16), ("MTA", "aB3" * 8 + ".aB3xY1." + "aB3" * 12),
+])
+def test_provider_keys_pasted_alone_are_removed(prefix, body):
+    from memory import redact
+
+    assert body[:12] not in redact.redact_text(f"here it is {prefix}{body} ok")
+
+
+@pytest.mark.parametrize("text", ["use password Xk29fjQ71 to log in", "ALTER USER a PASSWORD 'Xk29fjQ71'",
+                                  "machine h login u password Xk29fjQ71"])
+def test_a_password_named_without_a_separator_is_removed(text):
+    from memory import redact
+
+    assert "Xk29fjQ71" not in redact.redact_text(text)
+
+
+def test_ordinary_text_about_passwords_and_keys_is_kept():
+    from memory import redact
+
+    text = "The password reset page needs a password manager, a key-value store, r8_config and SKU 1234."
+    assert redact.redact_text(text) == text
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

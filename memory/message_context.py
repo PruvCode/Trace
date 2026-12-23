@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -190,6 +191,17 @@ def resolve_current_session(
     return {"ok": True, "session_id": newest_id, "reason": "ok"}
 
 
+_SMALL_TALK = frozenset(
+    "hello hi hey hiya good morning afternoon evening thanks thank thx cheers ok okay k great nice cool perfect awesome "
+    "excellent fine sure yes yep yeah no nope lgtm looks look sounds bye go ahead please "
+    "a all for is it so that that's the there this to me very much you your work job".split())
+
+
+def small_talk(query: str) -> bool:
+    """A greeting or an acknowledgement names no topic, so no decision can apply to it."""
+    return set(re.findall(r"[\w']+", query.casefold())) <= _SMALL_TALK
+
+
 def try_engineering_brief_block(
     db: Path,
     project_root: Path | None,
@@ -202,7 +214,7 @@ def try_engineering_brief_block(
     """Build a framed Level-1 engineering brief when structured constraints,
     rejections, or verified fresh state match ``query``. Returns ('', []) when
     no structured brief items apply so callers can fall back or bypass."""
-    if not query or not query.strip() or os.environ.get("TRACE_BRIEF_FIRST") == "0":
+    if not query or not query.strip() or small_talk(query) or os.environ.get("TRACE_BRIEF_FIRST") == "0":
         return "", []
     if not db.exists():
         return "", []

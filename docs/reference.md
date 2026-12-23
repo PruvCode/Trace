@@ -2,6 +2,10 @@
 
 Detailed commands for memory, evidence, rules, graph browsing, and benchmarks. For setup, see the [README](../README.md#installation).
 
+The examples write `trace` for short. Setup does not add it to your `PATH`, and macOS has
+its own `/usr/bin/trace`, which is a different tool. Type `uvx --from trace-recall trace`
+instead, or use the full path that setup prints.
+
 [System overview](architecture/README.md) · [Search flow](architecture/retrieval.md) · [Benchmark methods](benchmarks/README.md)
 
 ## Memory Storage
@@ -20,7 +24,8 @@ Detailed commands for memory, evidence, rules, graph browsing, and benchmarks. F
   signals, then uses recency to fill space. Native Codex, Claude Code and
   Antigravity hooks use up to four items and 3,000 characters of project
   context. OpenCode uses a separate budget. Unrelated newer sessions can
-  displace older context. Use explicit search for a specific older record.
+  displace older context. Codex and Claude Code check every request and skip
+  memory the chat already has. OpenCode chooses memory from the first message. Use explicit search for a specific older record.
 - Recorded findings can carry a lifecycle (stored in the event payload; older
   events stay valid): `status` is `hypothesis`, `observed` or `verified`, and
   `supersedes` names earlier event ids a finding replaces
@@ -505,8 +510,7 @@ a usage limit (30 valid runs on four tasks), found notes and current TRACE tied
 memory or notes, 4/6 with a supplied handoff, 3/6 with audited TRACE, and
 2/6 with enhanced TRACE. Enhanced TRACE surfaced the prior decision in
 all six tasks. This is a small synthetic sample with one local model.
-See [the comparison protocol](../research/phase5/COMPARISON.md) and
-[`docs/engineering-audit/FINAL_REPORT.md`](engineering-audit/FINAL_REPORT.md).
+See [the comparison protocol](../research/phase5/COMPARISON.md).
 
 In a newer matched pilot, TRACE passed 7 of 8 synthetic coding tasks and
 maintained notes passed 3 of 8. The same two arms each passed 1 of 6 tasks
@@ -514,12 +518,7 @@ on functions from Rubaru, WISIT, and TRACE. On a separate Rubaru browser task,
 TRACE passed 2 of 3 checks in the fresh trial and 3 of 3 on replay. Notes
 passed 1 of 3 and 2 of 3. Both arms received the same retry feedback on replay.
 These small, single-model trials leave broader coding effectiveness open.
-See the [preview scorecard](engineering-audit/PREVIEW_SCORECARD.md) and
-[effectiveness protocol](../research/preview/EFFECTIVENESS.md).
-
-The [maintained-notes audit](engineering-audit/MAINTAINED_NOTES_AUDIT.md)
-covers the retrieval fix and a fresh comparison on functions from TRACE,
-Click, and Packaging.
+See the [effectiveness protocol](../research/preview/EFFECTIVENESS.md).
 
 Separately, the automatic retrieval path itself has bounded experimental
 evidence: 9/9 valid single-fact recall trials succeeded under the tested
