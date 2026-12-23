@@ -161,6 +161,7 @@ def run(root, binary, python, major, managed=False, universal=False):
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
         command(str(binary), "service", "set", "port", str(port))
+        command(str(binary), "service", "start")  # From 2.4, run no longer starts it.
     with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as server:
         server.requests = []
         server.read_probe = str(probe) if major == 2 else None
@@ -171,7 +172,7 @@ def run(root, binary, python, major, managed=False, universal=False):
         server.wait_for_connection = False
         server.log_file = Path(env["XDG_DATA_HOME"]) / "opencode/log/opencode.log"
         address = f"http://127.0.0.1:{server.server_port}/v1"
-        model = {"name": "TRACE loopback fixture", "limit": {"context": 8192, "output": 128}}
+        model = {"name": "TRACE loopback fixture", "limit": {"context": 128000, "output": 128}}
         if major == 1:
             providers = {"provider": {"tracefixture": {
                 "npm": "@ai-sdk/openai-compatible", "name": "Local fixture",
