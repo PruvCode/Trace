@@ -1,6 +1,6 @@
 # TRACE changelog
 
-## Unreleased
+## [v0.1.5](https://github.com/PruvCode/Trace/releases/tag/v0.1.5) · Beta
 
 - Add `trace decisions`, which lists decisions found in saved conversations. Nothing is recorded
   until you run `trace decisions accept ID`; `reject` hides a suggestion for good.
