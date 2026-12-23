@@ -1037,7 +1037,7 @@ class OpenCodeCaptureService:
             "-m",
             "memory.opencode_service",
             "--project-path", str(self.project_path),
-            "--project-name", self.project_name,
+            f"--project-name={self.project_name}",  # A folder name can look like an option.
             "--trace-db", str(self.trace_db_path),
             "--opencode-db", str(self.opencode_db_path),
             "--action", "run",

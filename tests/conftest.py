@@ -144,6 +144,6 @@ def _stop_capture_monitors(monkeypatch):
     monkeypatch.setattr(Service, "_spawn", tracked)
     yield
     for process in started:
-        if process.poll() is None:
+        if process is not None and process.poll() is None:  # None: the test replaced Popen.
             process.terminate()
             process.wait(timeout=10)
