@@ -305,6 +305,9 @@ def exact_nodes(conn, selector, file=None, limit=5):
     if rows or separator:
         return rows
     matches = conn.execute(sql.format("name=? AND kind!='heading'"), (selector, file, file, limit)).fetchall()
+    if not matches and "." in selector:  # Class.method
+        matches = conn.execute(sql.format("substr(qualified_name, -length(?)) = ?"),
+                               (f".{selector}", f".{selector}", file, file, limit)).fetchall()
     return matches or conn.execute(sql.format("name=? AND kind='heading'"), (selector, file, file, limit)).fetchall()
 
 

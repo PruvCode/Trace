@@ -211,6 +211,8 @@ def find_callers(name: str, limit: int = 10, offset: int = 0, detailed: bool = F
         return page
     if page["status"] == "ambiguous":
         raise ToolError("Several definitions match. Retry with detailed=true to choose a graph ID.")
+    if page["status"] == "not_found":
+        raise ToolError("No indexed definition has that name, so its callers are unknown.")
     if not page["total"]:
         # An empty list would read as "safe to change".
         return [{**row, "unconfirmed": True} for row in page.get("unresolved_name_matches", [])]
