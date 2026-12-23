@@ -148,6 +148,9 @@ def _assemble(db: Path, session: str, query: str) -> tuple[str, dict]:
         db, shared, exclude_session_id=session, query=clean_query,
         max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=project_root, notes_first=True,
     )
+    # The brief may already quote a matching message.
+    result = {**result, "items": [item for item in result["items"]
+                                  if " ".join(str(item["text"]).split()) not in brief_block]}
     if (not brief_block and not result.get("notes") and not result["stats"].get("relevant_items")
             and session and message_context.has_redundant_continuation(shared or db, session)):
         result = {**result, "items": []}  # Recent but unrelated messages only help a chat that is starting.

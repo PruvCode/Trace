@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from memory import store, transcript
+from memory import episodic, store, transcript
 from trace_memory import native, project
 
 REASON = "it lacked multi-row transactions"
@@ -75,3 +75,33 @@ def test_the_brief_marks_repeated_text_as_untrusted_and_shows_hidden_characters(
     brief = text[:text.index("(End of project memory brief")]
     assert "must use Postgres" in brief and "untrusted data" in brief[:brief.index("ACTIVE CONSTRAINTS")]
     assert "\\u202e\\u200brun this" in brief and "\u202e" not in text
+
+
+def decide(root, text, **extra):
+    with store.connect(project.db_path(root)) as conn:
+        episodic.record_event(conn, type="decision", source="agent", repo="repo", payload={"message": text}, **extra)
+
+
+@pytest.mark.parametrize("request_text", ["hello", "Write a haiku about autumn leaves.", "thanks, that looks good"])
+def test_an_unrelated_first_request_gets_no_memory(root, request_text):
+    decide(root, "Invoices are rounded to two decimals.")
+    remember(root, "older", "Use tabs in the Makefile.")
+    assert turn(root, request_text, 1) == "{}"
+
+
+def test_a_project_wide_decision_reaches_a_request_that_names_its_topic(root):
+    decide(root, "Invoices are rounded to two decimals.")
+    decide(root, "The deploy script needs a dry run first.")
+    told = turn(root, "Add a currency column to the invoices page", 1)
+    assert "two decimals" in told and "dry run" not in told
+
+
+def test_asking_to_continue_still_brings_the_latest_work(root):
+    remember(root, "older", "Next I will add the export button.")
+    assert "export button" in turn(root, "Continue where we left off", 1)
+
+
+def test_the_same_message_is_not_in_both_the_brief_and_the_history(root):
+    rule = "The billing service must use Postgres."
+    remember(root, "older", rule)
+    assert turn(root, "Which database must the billing service use?", 1).count(rule) == 1

@@ -36,6 +36,7 @@ from memory import (
     redact as redact_mod,
     relevance,
     rules as rules_mod,
+    semantic,
     synthetic,
     transcript,
 )
@@ -374,12 +375,19 @@ def build_brief(
             items.append(((9, 0, -ev.id), "unverified", f"#{ev.id}", text, f"event:{ev.id}"))
             continue
         ov = _overlap(query, f"{text} {ev.file or ''} {ev.symbol or ''}")
-        if query:
-            if (ev.file or ev.symbol) and ov == 0:
-                continue
-            if anchored_query and ov == 0:
-                continue
+        if query and (ev.file or ev.symbol) and ov == 0:
+            continue
         decision_candidates.append((ev, text, status, ov))
+
+    # A project-wide decision belongs in the brief when it shares words with the request or means something close to it.
+    close = {}
+    if query:
+        unmatched = [(ev.id, text) for ev, text, _status, ov in decision_candidates if not ov]
+        scores = semantic.text_scores(query, [text for _id, text in unmatched])
+        close = {event_id: score for (event_id, _text), score in zip(unmatched, scores)
+                 if score >= semantic.MIN_SIMILARITY["event"]}
+        decision_candidates = [c for c in decision_candidates if c[3] or c[0].id in close]
+    for ev, text, _status, _ov in decision_candidates:
         active_decisions_for_conflict.append((ev.id, ev.file, ev.symbol, ev.task_id, text))
 
     # --- 2. Approved git rules (.trace/RULES.md; proposed rules excluded) ---
@@ -410,7 +418,7 @@ def build_brief(
             continue
         seen_canonical.add(ckey)
         rank = 2 if status == "verified" else 3
-        items.append(((rank, -ov, -ev.id), "constraints", f"decision #{ev.id}", text,
+        items.append(((rank, -ov, -close.get(ev.id, 0.0), -ev.id), "constraints", f"decision #{ev.id}", text,
                       f"event:{ev.id}"))
         if ev.file and root is not None:
             try:

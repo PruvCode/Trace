@@ -123,9 +123,9 @@ def test_privacy_and_preview_follow_project_controls(sample_project, tmp_path, m
 
     secret = "ghp_" + "Ab9Z" * 9
     with closing(store.connect(project_mod.db_path(sample_project))) as conn:
-        row = transcript.record_message(conn, session_id="prior", role="user", content="Orchid decision approved.")
+        row = transcript.record_message(conn, session_id="prior", role="user", content="Orchid café decision approved.")
         with conn:
-            conn.execute("UPDATE transcript_messages SET content = ? WHERE id = ?", (f"Orchid {secret}", row))
+            conn.execute("UPDATE transcript_messages SET content = ? WHERE id = ?", (f"Orchid café {secret}", row))
     monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO("Orchid café\0".encode("utf-8"))))
     assert run_cli("preview", "--query-stdin", "--session", "new", "--project", path) == 0
     block = capsys.readouterr().out

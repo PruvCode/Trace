@@ -87,7 +87,7 @@ def test_brief_superseded_excluded_other_remains(repo):
     _record(db, type="decision", payload={"decision": "unrelated: hashes use SHA-256", "status": "verified"})
     _record(db, type="decision", payload={"decision": "keys expire after 90 days", "status": "verified",
                                           "supersedes": [old]})
-    result = _brief(root, db, query="key expiry")
+    result = _brief(root, db, query="key expiry and hashes")
     assert "90 days" in result.text
     assert "hashes use SHA-256" in result.text
     assert result.omitted_superseded >= 1

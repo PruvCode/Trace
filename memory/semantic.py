@@ -638,6 +638,19 @@ def message_scores(conn, query, messages):
             or hashlib.sha256(redact.redact_text(texts[key]).encode()).hexdigest() == digests[key]}
 
 
+def text_scores(query, texts):
+    """Similarity of each short text to the query; empty when no local model is ready."""
+    spec, folder = _spec("transcript")
+    if not folder or not texts:
+        return []
+    prepare = _topic if spec is STATIC else str
+    try:
+        vectors = _model("transcript").encode([prepare(redact.redact_text(text)[:512]) for text in (query, *texts)])
+        return list(map(float, vectors[1:] @ vectors[0]))
+    except Exception:
+        return []  # Recall must keep working when the optional model does not.
+
+
 def rank_transcripts(conn, query, lexical, *, exclude_session=None, vector_only=False, floor=0.24):
     """Fuse current conversation turns, preserving transcript IDs and lexical fallback."""
     from memory.session_context import _usable_message
