@@ -239,7 +239,7 @@ def handle(host, payload):
         return {}
     root, config = selected
     if not stopped and text.strip().casefold() == "disable trace automatic memory":
-        en.POLICY.unlink(missing_ok=True)
+        en.revoke()
         return {}
     key = identity(root)
     source_files.set_auto_scope(root, tuple(map(Path, config["excluded"])))

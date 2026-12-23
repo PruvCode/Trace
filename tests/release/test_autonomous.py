@@ -84,6 +84,26 @@ def test_global_config_preserves_other_hooks(setup):
     assert len(data["hooks"]["Stop"]) == 2
 
 
+def test_turning_automatic_memory_off_removes_only_its_own_hooks(setup, monkeypatch):
+    root, cfg = setup
+    path = root.parent / ".claude/settings.json"
+    path.parent.mkdir()
+    before = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo hello"}]}]}, "theme": "dark"}
+    path.write_text(json.dumps(before))
+    en.install(cfg)
+    assert json.loads(path.read_text()) != before
+    monkeypatch.setattr("builtins.input", lambda _prompt: "off")
+    assert en.configure(root) == {"off": True}
+    assert json.loads(path.read_text()) == before
+    assert not en.POLICY.exists()
+    en.install(cfg)
+    repo = root / "plain"
+    repo.mkdir()
+    auto.handle("claude", dict(cwd=str(repo), session_id="s", hook_event_name="UserPromptSubmit",
+                               prompt="Disable TRACE automatic memory"))
+    assert json.loads(path.read_text()) == before
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Automatic worker requires POSIX")
 def test_incremental_worker_and_recovery(setup, monkeypatch):
     root, cfg = setup

@@ -34,7 +34,7 @@ def configure(project):
         return None
     if choice == "off":
         require_local_paths(HOME, POLICY)
-        POLICY.unlink(missing_ok=True)
+        revoke()
         return {"off": True}
     if choice != "auto" or os.name == "nt":
         raise ValueError("Automatic hooks require explicit consent and a POSIX host.")
@@ -118,6 +118,45 @@ def hook_command(python, host):
     return shlex.join([python, "-I", "-m", "trace_memory.autonomous", host])
 
 
+def _settings(host):
+    key, default, filename = HOSTS[host]
+    folder = Path(os.environ.get(key) or HOME / default)
+    if not folder.is_absolute() or not folder.is_relative_to(HOME) or ".." in folder.parts:
+        raise ValueError(f"{key} must point inside the user home directory")
+    directory = local_directory(folder)
+    if directory != folder or directory == HOME:
+        raise ValueError(f"Refusing redirected or unscoped {key}")
+    return directory / filename
+
+
+def _entry(command):
+    return {"hooks": [{"type": "command", "command": command, "timeout": 15}]}
+
+
+def revoke():
+    """Turn automatic memory off, then take its hooks out of the agents' own settings."""
+    policy = integrations._read(HOME, POLICY)
+    POLICY.unlink(missing_ok=True)  # First, so capture stops even if a settings file cannot be changed.
+    previous = integrations._object(policy or "{}")
+    for host, command in previous.get("commands", {}).items():
+        path = _settings(host)
+        raw = integrations._read(HOME, path)
+        doc = integrations._object(raw or "{}")
+        hooks = doc.get("hooks", {})
+        found = [event for event in EVENTS if _entry(command) in hooks.get(event, [])]
+        for event in found:
+            hooks[event] = [group for group in hooks[event] if group != _entry(command)]
+            if not hooks[event]:
+                del hooks[event]
+        if not found:
+            continue
+        if not hooks:
+            del doc["hooks"]
+        if integrations._read(HOME, path) != raw:
+            raise ValueError("Host settings changed while hooks were being removed")
+        atomic_write_text(path, json.dumps(doc, indent=2) + "\n")
+
+
 def install(config):
     require_local_paths(HOME, POLICY, BASE / "enroll.lock")
     lock = LockHandle(BASE / "enroll.lock")
@@ -131,14 +170,7 @@ def install(config):
         config["commands"] = {}
         edits = []
         for host in config["hosts"]:
-            key, default, filename = HOSTS[host]
-            folder = Path(os.environ.get(key) or HOME / default)
-            if not folder.is_absolute() or not folder.is_relative_to(HOME) or ".." in folder.parts:
-                raise ValueError(f"{key} must point inside the user home directory")
-            directory = local_directory(folder)
-            if directory != folder or directory == HOME:
-                raise ValueError(f"Refusing redirected or unscoped {key}")
-            path = directory / filename
+            path = _settings(host)
             raw = integrations._read(HOME, path)
             doc = integrations._object(raw or "{}")
             command = hook_command(sys.executable, host)
@@ -147,10 +179,9 @@ def install(config):
                 groups = doc.setdefault("hooks", {}).setdefault(event, [])
                 old = previous.get("commands", {}).get(host)
                 for cmd in {old, command} - {None}:
-                    entry = {"hooks": [{"type": "command", "command": cmd, "timeout": 15}]}
-                    if entry in groups:
-                        groups.remove(entry)
-                groups.append({"hooks": [{"type": "command", "command": command, "timeout": 15}]})
+                    if _entry(cmd) in groups:
+                        groups.remove(_entry(cmd))
+                groups.append(_entry(command))
             edits.append((path, raw, json.dumps(doc, indent=2) + "\n"))
         for path, raw, updated in edits:
             if integrations._read(HOME, path) != raw:
