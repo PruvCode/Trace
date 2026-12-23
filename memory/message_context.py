@@ -197,7 +197,7 @@ _SMALL_TALK = frozenset(
     "a all for is it so that that's the there this to me very much you your work job".split())
 
 
-def _small_talk(query: str) -> bool:
+def small_talk(query: str) -> bool:
     """A greeting or an acknowledgement names no topic, so no decision can apply to it."""
     return set(re.findall(r"[\w']+", query.casefold())) <= _SMALL_TALK
 
@@ -214,7 +214,7 @@ def try_engineering_brief_block(
     """Build a framed Level-1 engineering brief when structured constraints,
     rejections, or verified fresh state match ``query``. Returns ('', []) when
     no structured brief items apply so callers can fall back or bypass."""
-    if not query or not query.strip() or _small_talk(query) or os.environ.get("TRACE_BRIEF_FIRST") == "0":
+    if not query or not query.strip() or small_talk(query) or os.environ.get("TRACE_BRIEF_FIRST") == "0":
         return "", []
     if not db.exists():
         return "", []

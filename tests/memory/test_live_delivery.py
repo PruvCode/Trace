@@ -85,7 +85,7 @@ def decide(root, text, **extra):
 @pytest.mark.parametrize("request_text", ["hello", "Thanks, that looks good!", "ok great, go ahead"])
 def test_small_talk_gets_no_memory(root, request_text):
     decide(root, "Invoices are rounded to two decimals.")
-    remember(root, "older", "Use tabs in the Makefile.")
+    remember(root, "older", "Great, that looks good. Go ahead with tabs in the Makefile, thanks. Hello world stays.")
     assert turn(root, request_text, 1) == "{}"
 
 

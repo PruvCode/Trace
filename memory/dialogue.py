@@ -11,7 +11,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from memory import redact, store, synthetic, transcript
+from memory import message_context, redact, store, synthetic, transcript
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 3_000
@@ -133,7 +133,7 @@ def capture(db: Path, host: str, session: str, role: str, content: str, turn: st
 
 def _assemble(db: Path, session: str, query: str) -> tuple[str, dict]:
     """The engineering brief and matching history for a request. Either can be empty."""
-    from memory import message_context, worktrees
+    from memory import worktrees
 
     clean_query = redact.redact_text(query)[:2_000]
     project_root = db.parent.parent if db.parent.name == ".agent-memory" else None
@@ -168,7 +168,7 @@ def _render(brief_block: str, result: dict) -> str:
 
 
 def recall(db: Path, session: str, query: str) -> str:
-    return _render(*_assemble(db, session, query)) if query.strip() else ""
+    return "" if message_context.small_talk(query) else _render(*_assemble(db, session, query))
 
 
 def _delivered_scope(session: str) -> str:
@@ -177,7 +177,7 @@ def _delivered_scope(session: str) -> str:
 
 def deliver(db: Path, session: str, query: str) -> str:
     """``recall`` for a live chat, without what this chat already received."""
-    if not query.strip():
+    if message_context.small_talk(query):
         return ""
     brief_block, result = _assemble(db, session, query)
 
