@@ -201,6 +201,7 @@ def find_callers(name: str, limit: int = 10, offset: int = 0, detailed: bool = F
     Set detailed=true for totals, next_offset, and disambiguation candidates.
     In detailed results, include_unresolved=true also lists unconfirmed name matches.
     Without confirmed callers, calls that only share the name are returned with unconfirmed=true.
+    An empty list can also mean the name is not indexed. detailed=true then reports status not_found.
     """
     with closing(_connect()) as conn:
         conn.execute("BEGIN")
@@ -211,8 +212,6 @@ def find_callers(name: str, limit: int = 10, offset: int = 0, detailed: bool = F
         return page
     if page["status"] == "ambiguous":
         raise ToolError("Several definitions match. Retry with detailed=true to choose a graph ID.")
-    if page["status"] == "not_found":
-        raise ToolError("No indexed definition has that name, so its callers are unknown.")
     if not page["total"]:
         # An empty list would read as "safe to change".
         return [{**row, "unconfirmed": True} for row in page.get("unresolved_name_matches", [])]

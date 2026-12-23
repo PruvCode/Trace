@@ -101,13 +101,6 @@ def test_a_class_and_method_name_finds_the_method(repo):
     assert {row["caller"] for row in project.callers_page(repo, "Reply.body")["callers"]} == {"typed"}
 
 
-def test_an_unknown_name_is_an_error_not_zero_callers(repo, capsys, monkeypatch):
-    from mcp.server.mcpserver.exceptions import ToolError
-
-    from memory import mcp_server
-
+def test_an_unknown_name_is_an_error_not_zero_callers(repo, capsys):
     assert cli.main(["callers", "no_such_name", str(repo)]) != 0
     assert "no definition named 'no_such_name'" in capsys.readouterr().err
-    monkeypatch.setattr(mcp_server, "_connect", lambda: store.connect(project.db_path(repo)))
-    with pytest.raises(ToolError, match="callers are unknown"):
-        mcp_server.find_callers("no_such_name")
