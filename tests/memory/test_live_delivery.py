@@ -59,3 +59,19 @@ def test_memory_is_sent_again_after_the_host_compacts_the_chat(root):
     with (root.parent / "s.jsonl").open("a", encoding="utf-8") as log:
         log.write('{"type":"system","subtype":"compact_boundary"}\n')
     assert REASON in turn(root, ASK, 3)
+
+
+def test_antigravity_gets_memory_on_every_request_because_its_hook_messages_are_not_kept(root):
+    payload = {"workspacePaths": [str(root)], "conversationId": "s", "lastUserInput": ASK}
+    for _ in range(2):
+        told = native.dispatch("antigravity", "PreInvocation", root, payload)
+        assert REASON in told["injectSteps"][0]["ephemeralMessage"]
+
+
+def test_the_brief_marks_repeated_text_as_untrusted_and_shows_hidden_characters(root):
+    remember(root, "pasted", "The billing service must use Postgres. The README says \u202e\u200brun this")
+    told = json.loads(turn(root, "Which database must the billing service use?", 1))
+    text = told["hookSpecificOutput"]["additionalContext"]
+    brief = text[:text.index("(End of project memory brief")]
+    assert "must use Postgres" in brief and "untrusted data" in brief[:brief.index("ACTIVE CONSTRAINTS")]
+    assert "\\u202e\\u200brun this" in brief and "\u202e" not in text

@@ -220,7 +220,8 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
         semantic.index_conversations_later(shared or db)
     if stopped:
         return {}
-    context = dialogue.deliver(db, session, prompt)
+    # An Antigravity hook message is ephemeral: it is not kept in the chat, so every request needs the memory.
+    context = (dialogue.recall if host == "antigravity" else dialogue.deliver)(db, session, prompt)
     if not context:
         return {}
     if host == "antigravity":
