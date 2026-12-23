@@ -1,0 +1,10187 @@
+{
+ "scenarios_sha256": "f5f263edd1b395f44f107446cdb40f2362f300188cb1836ed78991c26975d40f",
+ "tokenizer": "tiktoken o200k_base (reference count, not the tokens a provider bills)",
+ "summary": {
+  "trace_static": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 10,
+    "n": 21,
+    "ci95": [
+     0.283,
+     0.676
+    ]
+   },
+   "conversation_fact": {
+    "hit": 14,
+    "n": 18,
+    "ci95": [
+     0.548,
+     0.91
+    ]
+   },
+   "within_chat": {
+    "hit": 7,
+    "n": 9,
+    "ci95": [
+     0.453,
+     0.937
+    ],
+    "hit_in_chat": 8
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 5,
+    "n": 6,
+    "ci95": [
+     0.436,
+     0.97
+    ],
+    "stale_shown": 5
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 9,
+    "n": 9,
+    "ci95": [
+     0.701,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 59,
+    "n": 81,
+    "ci95": [
+     0.623,
+     0.813
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 404,
+    "p95": 521,
+    "max_chars": 2297
+   }
+  },
+  "trace_minilm": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 10,
+    "n": 21,
+    "ci95": [
+     0.283,
+     0.676
+    ]
+   },
+   "conversation_fact": {
+    "hit": 15,
+    "n": 18,
+    "ci95": [
+     0.608,
+     0.942
+    ]
+   },
+   "within_chat": {
+    "hit": 8,
+    "n": 9,
+    "ci95": [
+     0.565,
+     0.98
+    ],
+    "hit_in_chat": 9
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 5,
+    "n": 6,
+    "ci95": [
+     0.436,
+     0.97
+    ],
+    "stale_shown": 6
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 9,
+    "n": 9,
+    "ci95": [
+     0.701,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 61,
+    "n": 81,
+    "ci95": [
+     0.649,
+     0.834
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 441,
+    "p95": 522,
+    "max_chars": 2297
+   }
+  },
+  "trace_keyword": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 10,
+    "n": 21,
+    "ci95": [
+     0.283,
+     0.676
+    ]
+   },
+   "conversation_fact": {
+    "hit": 7,
+    "n": 18,
+    "ci95": [
+     0.203,
+     0.614
+    ]
+   },
+   "within_chat": {
+    "hit": 7,
+    "n": 9,
+    "ci95": [
+     0.453,
+     0.937
+    ],
+    "hit_in_chat": 8
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 5,
+    "n": 6,
+    "ci95": [
+     0.436,
+     0.97
+    ],
+    "stale_shown": 6
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 9,
+    "n": 9,
+    "ci95": [
+     0.701,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 52,
+    "n": 81,
+    "ci95": [
+     0.533,
+     0.738
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 296,
+    "p95": 521,
+    "max_chars": 2297
+   }
+  },
+  "trace_static_explicit_search": {
+   "decision_direct": {
+    "hit": 14,
+    "n": 15,
+    "ci95": [
+     0.702,
+     0.988
+    ]
+   },
+   "decision_reworded": {
+    "hit": 2,
+    "n": 21,
+    "ci95": [
+     0.027,
+     0.289
+    ]
+   },
+   "conversation_fact": {
+    "hit": 14,
+    "n": 18,
+    "ci95": [
+     0.548,
+     0.91
+    ]
+   },
+   "within_chat": {
+    "hit": 6,
+    "n": 9,
+    "ci95": [
+     0.354,
+     0.879
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 5,
+    "n": 6,
+    "ci95": [
+     0.436,
+     0.97
+    ],
+    "stale_shown": 5
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 2,
+    "n": 12,
+    "ci95": [
+     0.047,
+     0.448
+    ]
+   },
+   "negative_near": {
+    "injected": 1,
+    "n": 9,
+    "ci95": [
+     0.02,
+     0.435
+    ]
+   },
+   "all_positive": {
+    "hit": 49,
+    "n": 81,
+    "ci95": [
+     0.496,
+     0.704
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 167,
+    "p95": 364,
+    "max_chars": 1214
+   }
+  },
+  "no_memory": {
+   "decision_direct": {
+    "hit": 0,
+    "n": 15,
+    "ci95": [
+     0,
+     0.204
+    ]
+   },
+   "decision_reworded": {
+    "hit": 0,
+    "n": 21,
+    "ci95": [
+     0,
+     0.155
+    ]
+   },
+   "conversation_fact": {
+    "hit": 0,
+    "n": 18,
+    "ci95": [
+     0,
+     0.176
+    ]
+   },
+   "within_chat": {
+    "hit": 0,
+    "n": 9,
+    "ci95": [
+     0,
+     0.299
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ],
+    "stale_shown": 0
+   },
+   "continuation": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 0,
+    "n": 12,
+    "ci95": [
+     0,
+     0.243
+    ]
+   },
+   "negative_near": {
+    "injected": 0,
+    "n": 9,
+    "ci95": [
+     0,
+     0.299
+    ]
+   },
+   "all_positive": {
+    "hit": 0,
+    "n": 81,
+    "ci95": [
+     0,
+     0.045
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 0,
+    "p95": 0,
+    "max_chars": 0
+   }
+  },
+  "notes_decisions": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 21,
+    "n": 21,
+    "ci95": [
+     0.845,
+     1.0
+    ]
+   },
+   "conversation_fact": {
+    "hit": 0,
+    "n": 18,
+    "ci95": [
+     0,
+     0.176
+    ]
+   },
+   "within_chat": {
+    "hit": 1,
+    "n": 9,
+    "ci95": [
+     0.02,
+     0.435
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ],
+    "stale_shown": 0
+   },
+   "continuation": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 9,
+    "n": 9,
+    "ci95": [
+     0.701,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 43,
+    "n": 81,
+    "ci95": [
+     0.423,
+     0.636
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 281,
+    "p95": 319,
+    "max_chars": 1564
+   }
+  },
+  "full_history_file": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 21,
+    "n": 21,
+    "ci95": [
+     0.845,
+     1.0
+    ]
+   },
+   "conversation_fact": {
+    "hit": 18,
+    "n": 18,
+    "ci95": [
+     0.824,
+     1
+    ]
+   },
+   "within_chat": {
+    "hit": 9,
+    "n": 9,
+    "ci95": [
+     0.701,
+     1
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 6
+   },
+   "continuation": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 9,
+    "n": 9,
+    "ci95": [
+     0.701,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 81,
+    "n": 81,
+    "ci95": [
+     0.955,
+     1.0
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 1386,
+    "p95": 1717,
+    "max_chars": 7893
+   }
+  },
+  "bm25": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 4,
+    "n": 21,
+    "ci95": [
+     0.077,
+     0.4
+    ]
+   },
+   "conversation_fact": {
+    "hit": 17,
+    "n": 18,
+    "ci95": [
+     0.742,
+     0.99
+    ]
+   },
+   "within_chat": {
+    "hit": 8,
+    "n": 9,
+    "ci95": [
+     0.565,
+     0.98
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 6
+   },
+   "continuation": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 6,
+    "n": 12,
+    "ci95": [
+     0.254,
+     0.746
+    ]
+   },
+   "negative_near": {
+    "injected": 3,
+    "n": 9,
+    "ci95": [
+     0.121,
+     0.646
+    ]
+   },
+   "all_positive": {
+    "hit": 62,
+    "n": 81,
+    "ci95": [
+     0.662,
+     0.844
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 145,
+    "p95": 332,
+    "max_chars": 2932
+   }
+  },
+  "bm25_top3": {
+   "decision_direct": {
+    "hit": 14,
+    "n": 15,
+    "ci95": [
+     0.702,
+     0.988
+    ]
+   },
+   "decision_reworded": {
+    "hit": 4,
+    "n": 21,
+    "ci95": [
+     0.077,
+     0.4
+    ]
+   },
+   "conversation_fact": {
+    "hit": 17,
+    "n": 18,
+    "ci95": [
+     0.742,
+     0.99
+    ]
+   },
+   "within_chat": {
+    "hit": 8,
+    "n": 9,
+    "ci95": [
+     0.565,
+     0.98
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 6
+   },
+   "continuation": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 6,
+    "n": 12,
+    "ci95": [
+     0.254,
+     0.746
+    ]
+   },
+   "negative_near": {
+    "injected": 3,
+    "n": 9,
+    "ci95": [
+     0.121,
+     0.646
+    ]
+   },
+   "all_positive": {
+    "hit": 61,
+    "n": 81,
+    "ci95": [
+     0.649,
+     0.834
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 75,
+    "p95": 117,
+    "max_chars": 601
+   }
+  },
+  "minilm_only": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 13,
+    "n": 21,
+    "ci95": [
+     0.409,
+     0.792
+    ]
+   },
+   "conversation_fact": {
+    "hit": 16,
+    "n": 18,
+    "ci95": [
+     0.672,
+     0.969
+    ]
+   },
+   "within_chat": {
+    "hit": 8,
+    "n": 9,
+    "ci95": [
+     0.565,
+     0.98
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 5,
+    "n": 6,
+    "ci95": [
+     0.436,
+     0.97
+    ],
+    "stale_shown": 6
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 0,
+    "n": 12,
+    "ci95": [
+     0,
+     0.243
+    ]
+   },
+   "negative_near": {
+    "injected": 2,
+    "n": 9,
+    "ci95": [
+     0.063,
+     0.547
+    ]
+   },
+   "all_positive": {
+    "hit": 65,
+    "n": 81,
+    "ci95": [
+     0.703,
+     0.875
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 63,
+    "p95": 209,
+    "max_chars": 1473
+   }
+  },
+  "minilm_only_top3": {
+   "decision_direct": {
+    "hit": 15,
+    "n": 15,
+    "ci95": [
+     0.796,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 13,
+    "n": 21,
+    "ci95": [
+     0.409,
+     0.792
+    ]
+   },
+   "conversation_fact": {
+    "hit": 16,
+    "n": 18,
+    "ci95": [
+     0.672,
+     0.969
+    ]
+   },
+   "within_chat": {
+    "hit": 8,
+    "n": 9,
+    "ci95": [
+     0.565,
+     0.98
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 4,
+    "n": 6,
+    "ci95": [
+     0.3,
+     0.903
+    ],
+    "stale_shown": 6
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 0,
+    "n": 12,
+    "ci95": [
+     0,
+     0.243
+    ]
+   },
+   "negative_near": {
+    "injected": 2,
+    "n": 9,
+    "ci95": [
+     0.063,
+     0.547
+    ]
+   },
+   "all_positive": {
+    "hit": 64,
+    "n": 81,
+    "ci95": [
+     0.689,
+     0.865
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 62,
+    "p95": 110,
+    "max_chars": 549
+   }
+  }
+ },
+ "isolation": {
+  "trace_static": {
+   "n": 18,
+   "leaks": [],
+   "leaks_in_other_questions": [],
+   "other_n": 102
+  },
+  "trace_minilm": {
+   "n": 18,
+   "leaks": [],
+   "leaks_in_other_questions": [],
+   "other_n": 102
+  },
+  "trace_keyword": {
+   "n": 18,
+   "leaks": [],
+   "leaks_in_other_questions": [],
+   "other_n": 102
+  }
+ },
+ "hook_latency_including_process_start": {
+  "trace_static": {
+   "n": 51,
+   "median_ms": 149,
+   "p95_ms": 166,
+   "max_ms": 193
+  },
+  "trace_minilm": {
+   "n": 51,
+   "median_ms": 196,
+   "p95_ms": 219,
+   "max_ms": 222
+  },
+  "trace_keyword": {
+   "n": 51,
+   "median_ms": 99,
+   "p95_ms": 116,
+   "max_ms": 233
+  }
+ },
+ "rows": {
+  "trace_static": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1237,
+    "tokens": 285,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1259,
+    "tokens": 285,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1245,
+    "tokens": 283,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1791,
+    "tokens": 418,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1224,
+    "tokens": 286,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1263,
+    "tokens": 285,
+    "hit": false
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1221,
+    "tokens": 283,
+    "hit": false
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1226,
+    "tokens": 282,
+    "hit": false
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1241,
+    "tokens": 288,
+    "hit": false
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1236,
+    "tokens": 288,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1200,
+    "tokens": 280,
+    "hit": true
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1240,
+    "tokens": 282,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1836,
+    "tokens": 439,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 2020,
+    "tokens": 489,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 2116,
+    "tokens": 491,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1826,
+    "tokens": 439,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1943,
+    "tokens": 468,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1902,
+    "tokens": 437,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 1269,
+    "tokens": 287,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 669,
+    "tokens": 165,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 703,
+    "tokens": 174,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1261,
+    "tokens": 283,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1773,
+    "tokens": 421,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 2297,
+    "tokens": 547,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 2155,
+    "tokens": 521,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 2153,
+    "tokens": 505,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 2150,
+    "tokens": 489,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1205,
+    "tokens": 280,
+    "injected": true
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1197,
+    "tokens": 276,
+    "injected": true
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1189,
+    "tokens": 268,
+    "injected": true
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 2100,
+    "tokens": 476,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1218,
+    "tokens": 282,
+    "injected": true
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1206,
+    "tokens": 279,
+    "injected": true
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1800,
+    "tokens": 420,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1271,
+    "tokens": 299,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1882,
+    "tokens": 452,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1275,
+    "tokens": 300,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 2086,
+    "tokens": 526,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1266,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1287,
+    "tokens": 304,
+    "hit": false
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1249,
+    "tokens": 293,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1267,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1276,
+    "tokens": 303,
+    "hit": false
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1888,
+    "tokens": 457,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1827,
+    "tokens": 445,
+    "hit": true
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1844,
+    "tokens": 447,
+    "hit": true
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1860,
+    "tokens": 445,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1914,
+    "tokens": 454,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1858,
+    "tokens": 449,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1869,
+    "tokens": 451,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1885,
+    "tokens": 452,
+    "hit": true
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1930,
+    "tokens": 466,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1222,
+    "tokens": 290,
+    "hit": false,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 786,
+    "tokens": 209,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1833,
+    "tokens": 440,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 2030,
+    "tokens": 503,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1280,
+    "tokens": 301,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 1985,
+    "tokens": 484,
+    "hit": false,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 2248,
+    "tokens": 581,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 2088,
+    "tokens": 485,
+    "hit": false
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 1956,
+    "tokens": 468,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1238,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1249,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1241,
+    "tokens": 292,
+    "injected": true
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 2061,
+    "tokens": 482,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1251,
+    "tokens": 291,
+    "injected": true
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1249,
+    "tokens": 293,
+    "injected": true
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1241,
+    "tokens": 292,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1838,
+    "tokens": 433,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1273,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1257,
+    "tokens": 285,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1190,
+    "tokens": 272,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1198,
+    "tokens": 272,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1766,
+    "tokens": 404,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1203,
+    "tokens": 269,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1762,
+    "tokens": 419,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1258,
+    "tokens": 283,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1274,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1277,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1279,
+    "tokens": 290,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 2145,
+    "tokens": 521,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1880,
+    "tokens": 436,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1278,
+    "tokens": 291,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1279,
+    "tokens": 285,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 2097,
+    "tokens": 482,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1905,
+    "tokens": 441,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "hit_in_chat": false
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 2022,
+    "tokens": 479,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 542,
+    "tokens": 141,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1241,
+    "tokens": 279,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1195,
+    "tokens": 273,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 2161,
+    "tokens": 517,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 2155,
+    "tokens": 510,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 1967,
+    "tokens": 452,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 2191,
+    "tokens": 515,
+    "hit": true
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1267,
+    "tokens": 283,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1249,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1250,
+    "tokens": 280,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1222,
+    "tokens": 275,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1245,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1252,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1277,
+    "tokens": 287,
+    "injected": true
+   }
+  ],
+  "trace_minilm": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1237,
+    "tokens": 285,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 2083,
+    "tokens": 504,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 2050,
+    "tokens": 494,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1791,
+    "tokens": 416,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1224,
+    "tokens": 286,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1263,
+    "tokens": 285,
+    "hit": false
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1221,
+    "tokens": 283,
+    "hit": false
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1226,
+    "tokens": 282,
+    "hit": false
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 2162,
+    "tokens": 525,
+    "hit": false
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1236,
+    "tokens": 288,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1774,
+    "tokens": 425,
+    "hit": true
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1240,
+    "tokens": 282,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1836,
+    "tokens": 439,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 2020,
+    "tokens": 487,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 2116,
+    "tokens": 487,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 2019,
+    "tokens": 486,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1943,
+    "tokens": 460,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1902,
+    "tokens": 431,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 1269,
+    "tokens": 287,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 850,
+    "tokens": 215,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 703,
+    "tokens": 174,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 2060,
+    "tokens": 475,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1773,
+    "tokens": 421,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 2297,
+    "tokens": 547,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 2138,
+    "tokens": 521,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 2153,
+    "tokens": 507,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 2150,
+    "tokens": 491,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1205,
+    "tokens": 280,
+    "injected": true
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1197,
+    "tokens": 276,
+    "injected": true
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1189,
+    "tokens": 268,
+    "injected": true
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 2100,
+    "tokens": 476,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1218,
+    "tokens": 282,
+    "injected": true
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 2142,
+    "tokens": 507,
+    "injected": true
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1800,
+    "tokens": 420,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1870,
+    "tokens": 456,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1980,
+    "tokens": 493,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1878,
+    "tokens": 444,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 2086,
+    "tokens": 522,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1266,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1287,
+    "tokens": 304,
+    "hit": false
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1249,
+    "tokens": 293,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1267,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1276,
+    "tokens": 303,
+    "hit": false
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1837,
+    "tokens": 440,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 2105,
+    "tokens": 522,
+    "hit": true
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1271,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 2078,
+    "tokens": 510,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1914,
+    "tokens": 454,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1858,
+    "tokens": 449,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 2043,
+    "tokens": 507,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1885,
+    "tokens": 444,
+    "hit": true
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1930,
+    "tokens": 468,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1222,
+    "tokens": 290,
+    "hit": false,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 562,
+    "tokens": 139,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1935,
+    "tokens": 469,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 2021,
+    "tokens": 508,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1280,
+    "tokens": 301,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 1985,
+    "tokens": 484,
+    "hit": false,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 2138,
+    "tokens": 531,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 2088,
+    "tokens": 485,
+    "hit": false
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 1956,
+    "tokens": 466,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1238,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1249,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1241,
+    "tokens": 292,
+    "injected": true
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 2061,
+    "tokens": 482,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1251,
+    "tokens": 291,
+    "injected": true
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1249,
+    "tokens": 293,
+    "injected": true
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1241,
+    "tokens": 292,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1969,
+    "tokens": 473,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1273,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1853,
+    "tokens": 435,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1954,
+    "tokens": 466,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1984,
+    "tokens": 474,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1766,
+    "tokens": 408,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1203,
+    "tokens": 269,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1232,
+    "tokens": 282,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1258,
+    "tokens": 283,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1274,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1277,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1279,
+    "tokens": 290,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 2156,
+    "tokens": 511,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1880,
+    "tokens": 434,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1278,
+    "tokens": 291,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1913,
+    "tokens": 441,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 2097,
+    "tokens": 486,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1964,
+    "tokens": 454,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 586,
+    "tokens": 148,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 2022,
+    "tokens": 477,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 707,
+    "tokens": 192,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 2033,
+    "tokens": 487,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1195,
+    "tokens": 273,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 2161,
+    "tokens": 517,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 2155,
+    "tokens": 508,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 1288,
+    "tokens": 292,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 2104,
+    "tokens": 497,
+    "hit": true
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1267,
+    "tokens": 283,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1249,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1250,
+    "tokens": 280,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 2072,
+    "tokens": 468,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1245,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1252,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1277,
+    "tokens": 287,
+    "injected": true
+   }
+  ],
+  "trace_keyword": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1237,
+    "tokens": 285,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1259,
+    "tokens": 285,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1245,
+    "tokens": 283,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1240,
+    "tokens": 277,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1224,
+    "tokens": 286,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1263,
+    "tokens": 285,
+    "hit": false
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1221,
+    "tokens": 283,
+    "hit": false
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1226,
+    "tokens": 282,
+    "hit": false
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1241,
+    "tokens": 288,
+    "hit": false
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1236,
+    "tokens": 288,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1200,
+    "tokens": 280,
+    "hit": true
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1240,
+    "tokens": 282,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1836,
+    "tokens": 439,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1845,
+    "tokens": 441,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1200,
+    "tokens": 267,
+    "hit": false
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1774,
+    "tokens": 423,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1206,
+    "tokens": 279,
+    "hit": false
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1902,
+    "tokens": 431,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 1838,
+    "tokens": 431,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 669,
+    "tokens": 161,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 703,
+    "tokens": 174,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1261,
+    "tokens": 283,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1867,
+    "tokens": 450,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 2297,
+    "tokens": 551,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 2138,
+    "tokens": 521,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 2153,
+    "tokens": 505,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 1980,
+    "tokens": 454,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1205,
+    "tokens": 280,
+    "injected": true
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1197,
+    "tokens": 276,
+    "injected": true
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1189,
+    "tokens": 268,
+    "injected": true
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 2100,
+    "tokens": 476,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1218,
+    "tokens": 282,
+    "injected": true
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1206,
+    "tokens": 279,
+    "injected": true
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1800,
+    "tokens": 420,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1271,
+    "tokens": 299,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1882,
+    "tokens": 454,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1275,
+    "tokens": 300,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 2031,
+    "tokens": 503,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1266,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1287,
+    "tokens": 304,
+    "hit": false
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1249,
+    "tokens": 293,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1267,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1276,
+    "tokens": 303,
+    "hit": false
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1837,
+    "tokens": 440,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1270,
+    "tokens": 297,
+    "hit": true
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1271,
+    "tokens": 296,
+    "hit": true
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1860,
+    "tokens": 449,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1914,
+    "tokens": 454,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1858,
+    "tokens": 451,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1251,
+    "tokens": 295,
+    "hit": false
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1282,
+    "tokens": 300,
+    "hit": false
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1770,
+    "tokens": 428,
+    "hit": false
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1222,
+    "tokens": 290,
+    "hit": false,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 562,
+    "tokens": 141,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1775,
+    "tokens": 425,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1286,
+    "tokens": 302,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1280,
+    "tokens": 301,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 2270,
+    "tokens": 557,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 1976,
+    "tokens": 495,
+    "hit": false,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 2088,
+    "tokens": 485,
+    "hit": false
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 1956,
+    "tokens": 464,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1238,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1249,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1241,
+    "tokens": 292,
+    "injected": true
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1220,
+    "tokens": 290,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1251,
+    "tokens": 291,
+    "injected": true
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1249,
+    "tokens": 293,
+    "injected": true
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1241,
+    "tokens": 292,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 2178,
+    "tokens": 531,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1273,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1257,
+    "tokens": 285,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1190,
+    "tokens": 272,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1198,
+    "tokens": 272,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1766,
+    "tokens": 408,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1203,
+    "tokens": 269,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1232,
+    "tokens": 282,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1258,
+    "tokens": 283,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1274,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1277,
+    "tokens": 287,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1279,
+    "tokens": 290,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1858,
+    "tokens": 435,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1276,
+    "tokens": 283,
+    "hit": false
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1278,
+    "tokens": 291,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1279,
+    "tokens": 285,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1954,
+    "tokens": 449,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1787,
+    "tokens": 417,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "hit_in_chat": false
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 1820,
+    "tokens": 424,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 499,
+    "tokens": 133,
+    "hit": true,
+    "hit_in_chat": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1241,
+    "tokens": 279,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1195,
+    "tokens": 273,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 2161,
+    "tokens": 523,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 2155,
+    "tokens": 510,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 1288,
+    "tokens": 292,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 1955,
+    "tokens": 450,
+    "hit": true
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1267,
+    "tokens": 283,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1249,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1250,
+    "tokens": 280,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1222,
+    "tokens": 275,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1245,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1252,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1277,
+    "tokens": 287,
+    "injected": true
+   }
+  ],
+  "trace_static_explicit_search": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 322,
+    "tokens": 91,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 256,
+    "tokens": 83,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 277,
+    "tokens": 88,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 720,
+    "tokens": 243,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 290,
+    "tokens": 93,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 287,
+    "tokens": 88,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 525,
+    "tokens": 176,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1061,
+    "tokens": 354,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1168,
+    "tokens": 373,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 504,
+    "tokens": 176,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 993,
+    "tokens": 334,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 548,
+    "tokens": 172,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 305,
+    "tokens": 94,
+    "hit": false
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 578,
+    "tokens": 182,
+    "hit": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 610,
+    "tokens": 193,
+    "hit": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 304,
+    "tokens": 92,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1127,
+    "tokens": 353,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 1214,
+    "tokens": 379,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 1098,
+    "tokens": 357,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 1191,
+    "tokens": 373,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 1203,
+    "tokens": 373,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1072,
+    "tokens": 354,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 330,
+    "tokens": 97,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 291,
+    "tokens": 88,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 795,
+    "tokens": 262,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 233,
+    "tokens": 79,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 911,
+    "tokens": 317,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 526,
+    "tokens": 177,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 467,
+    "tokens": 163,
+    "hit": false
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 481,
+    "tokens": 166,
+    "hit": false
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 550,
+    "tokens": 180,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 550,
+    "tokens": 174,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 503,
+    "tokens": 172,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 526,
+    "tokens": 177,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 511,
+    "tokens": 167,
+    "hit": true
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 586,
+    "tokens": 188,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 233,
+    "tokens": 79,
+    "hit": false
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 986,
+    "tokens": 335,
+    "hit": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 472,
+    "tokens": 163,
+    "hit": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1055,
+    "tokens": 353,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 278,
+    "tokens": 92,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 953,
+    "tokens": 330,
+    "hit": false,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 1104,
+    "tokens": 359,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 1141,
+    "tokens": 360,
+    "hit": true
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 577,
+    "tokens": 184,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 880,
+    "tokens": 312,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 788,
+    "tokens": 255,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 263,
+    "tokens": 84,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 252,
+    "tokens": 82,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 255,
+    "tokens": 81,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 263,
+    "tokens": 82,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 287,
+    "tokens": 90,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 440,
+    "tokens": 156,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 769,
+    "tokens": 243,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1132,
+    "tokens": 364,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 512,
+    "tokens": 172,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1063,
+    "tokens": 344,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 524,
+    "tokens": 172,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 1046,
+    "tokens": 350,
+    "hit": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 451,
+    "tokens": 158,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 272,
+    "tokens": 88,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1087,
+    "tokens": 343,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 1068,
+    "tokens": 352,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 1109,
+    "tokens": 353,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 589,
+    "tokens": 181,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 1105,
+    "tokens": 357,
+    "hit": false
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ],
+  "no_memory": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ],
+  "notes_decisions": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 1564,
+    "tokens": 319,
+    "hit": false
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1564,
+    "tokens": 319,
+    "injected": true
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1564,
+    "tokens": 319,
+    "injected": true
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1564,
+    "tokens": 319,
+    "injected": true
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 1564,
+    "tokens": 319,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1564,
+    "tokens": 319,
+    "injected": true
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1564,
+    "tokens": 319,
+    "injected": true
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 1564,
+    "tokens": 319,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 1375,
+    "tokens": 281,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1375,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1375,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1375,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 1375,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1375,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1375,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 1375,
+    "tokens": 281,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 1390,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1390,
+    "tokens": 274,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1390,
+    "tokens": 274,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1390,
+    "tokens": 274,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 1390,
+    "tokens": 274,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1390,
+    "tokens": 274,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1390,
+    "tokens": 274,
+    "injected": true
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 1390,
+    "tokens": 274,
+    "injected": true
+   }
+  ],
+  "full_history_file": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 7893,
+    "tokens": 1717,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 7893,
+    "tokens": 1717,
+    "injected": true
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 7893,
+    "tokens": 1717,
+    "injected": true
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 7893,
+    "tokens": 1717,
+    "injected": true
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 7893,
+    "tokens": 1717,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 7893,
+    "tokens": 1717,
+    "injected": true
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 7893,
+    "tokens": 1717,
+    "injected": true
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 7893,
+    "tokens": 1717,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 6381,
+    "tokens": 1386,
+    "hit": true
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 6381,
+    "tokens": 1386,
+    "injected": true
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 6381,
+    "tokens": 1386,
+    "injected": true
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 6381,
+    "tokens": 1386,
+    "injected": true
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 6381,
+    "tokens": 1386,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 6381,
+    "tokens": 1386,
+    "injected": true
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 6381,
+    "tokens": 1386,
+    "injected": true
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 6381,
+    "tokens": 1386,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 6039,
+    "tokens": 1284,
+    "hit": true
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 6039,
+    "tokens": 1284,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 6039,
+    "tokens": 1284,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 6039,
+    "tokens": 1284,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 6039,
+    "tokens": 1284,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 6039,
+    "tokens": 1284,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 6039,
+    "tokens": 1284,
+    "injected": true
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 6039,
+    "tokens": 1284,
+    "injected": true
+   }
+  ],
+  "bm25": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1147,
+    "tokens": 249,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1024,
+    "tokens": 215,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1024,
+    "tokens": 215,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 173,
+    "tokens": 37,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 441,
+    "tokens": 101,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 569,
+    "tokens": 121,
+    "hit": false
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1114,
+    "tokens": 238,
+    "hit": false
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 411,
+    "tokens": 92,
+    "hit": false
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 835,
+    "tokens": 189,
+    "hit": false
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 159,
+    "tokens": 38,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 823,
+    "tokens": 174,
+    "hit": false
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 1353,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 685,
+    "tokens": 146,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 691,
+    "tokens": 153,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1081,
+    "tokens": 245,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1807,
+    "tokens": 390,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 225,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 1224,
+    "tokens": 247,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 716,
+    "tokens": 145,
+    "hit": true
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 1222,
+    "tokens": 247,
+    "hit": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 769,
+    "tokens": 183,
+    "hit": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 669,
+    "tokens": 129,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 1671,
+    "tokens": 361,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 785,
+    "tokens": 166,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 950,
+    "tokens": 211,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 1201,
+    "tokens": 256,
+    "hit": true
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 2053,
+    "tokens": 441,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 195,
+    "tokens": 48,
+    "injected": true
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 121,
+    "tokens": 34,
+    "injected": true
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 276,
+    "tokens": 67,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 151,
+    "tokens": 35,
+    "injected": true
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 346,
+    "tokens": 72,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 253,
+    "tokens": 53,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 250,
+    "tokens": 57,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 198,
+    "tokens": 41,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 444,
+    "tokens": 98,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 912,
+    "tokens": 200,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 176,
+    "tokens": 43,
+    "hit": false
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 407,
+    "tokens": 78,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 806,
+    "tokens": 174,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 209,
+    "tokens": 46,
+    "hit": false
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 775,
+    "tokens": 172,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 1198,
+    "tokens": 259,
+    "hit": false
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 98,
+    "tokens": 24,
+    "hit": false
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 578,
+    "tokens": 125,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 2932,
+    "tokens": 662,
+    "hit": true
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 535,
+    "tokens": 120,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 312,
+    "tokens": 67,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 336,
+    "tokens": 73,
+    "hit": false
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 1420,
+    "tokens": 306,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 69,
+    "tokens": 16,
+    "hit": false
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 474,
+    "tokens": 106,
+    "hit": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 454,
+    "tokens": 100,
+    "hit": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1299,
+    "tokens": 282,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 1299,
+    "tokens": 268,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 644,
+    "tokens": 136,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 629,
+    "tokens": 133,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 373,
+    "tokens": 76,
+    "hit": true
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 693,
+    "tokens": 153,
+    "hit": true
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 392,
+    "tokens": 90,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 247,
+    "tokens": 55,
+    "injected": true
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1585,
+    "tokens": 331,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 386,
+    "tokens": 75,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 533,
+    "tokens": 118,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 961,
+    "tokens": 197,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1199,
+    "tokens": 248,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 501,
+    "tokens": 112,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 76,
+    "tokens": 16,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 700,
+    "tokens": 145,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 1037,
+    "tokens": 210,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 148,
+    "tokens": 36,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 550,
+    "tokens": 111,
+    "hit": false
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1501,
+    "tokens": 311,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 850,
+    "tokens": 178,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 532,
+    "tokens": 115,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 159,
+    "tokens": 33,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 311,
+    "tokens": 60,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 744,
+    "tokens": 152,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 299,
+    "tokens": 64,
+    "hit": true
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 1553,
+    "tokens": 332,
+    "hit": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 559,
+    "tokens": 109,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 754,
+    "tokens": 149,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1456,
+    "tokens": 310,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 490,
+    "tokens": 106,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 482,
+    "tokens": 103,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 913,
+    "tokens": 188,
+    "hit": true
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 894,
+    "tokens": 189,
+    "hit": true
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 343,
+    "tokens": 70,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 94,
+    "tokens": 22,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ],
+  "bm25_top3": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 304,
+    "tokens": 74,
+    "hit": false
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 295,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 295,
+    "tokens": 65,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 173,
+    "tokens": 37,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 441,
+    "tokens": 101,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 289,
+    "tokens": 65,
+    "hit": false
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 501,
+    "tokens": 109,
+    "hit": false
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 411,
+    "tokens": 92,
+    "hit": false
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 395,
+    "tokens": 89,
+    "hit": false
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 159,
+    "tokens": 38,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 529,
+    "tokens": 112,
+    "hit": false
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 393,
+    "tokens": 87,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 488,
+    "tokens": 106,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 456,
+    "tokens": 105,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 497,
+    "tokens": 111,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 304,
+    "tokens": 73,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 225,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 385,
+    "tokens": 70,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 364,
+    "tokens": 79,
+    "hit": true
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 492,
+    "tokens": 101,
+    "hit": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 526,
+    "tokens": 128,
+    "hit": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 464,
+    "tokens": 88,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 329,
+    "tokens": 77,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 543,
+    "tokens": 117,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 466,
+    "tokens": 106,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 601,
+    "tokens": 132,
+    "hit": true
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 577,
+    "tokens": 121,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 195,
+    "tokens": 48,
+    "injected": true
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 121,
+    "tokens": 34,
+    "injected": true
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 276,
+    "tokens": 67,
+    "injected": true
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 151,
+    "tokens": 35,
+    "injected": true
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 346,
+    "tokens": 72,
+    "injected": true
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 253,
+    "tokens": 53,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 250,
+    "tokens": 57,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 198,
+    "tokens": 41,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 287,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 297,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 176,
+    "tokens": 43,
+    "hit": false
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 407,
+    "tokens": 78,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 369,
+    "tokens": 79,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 209,
+    "tokens": 46,
+    "hit": false
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 392,
+    "tokens": 89,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 326,
+    "tokens": 69,
+    "hit": false
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 98,
+    "tokens": 24,
+    "hit": false
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 456,
+    "tokens": 95,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 446,
+    "tokens": 92,
+    "hit": true
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 535,
+    "tokens": 120,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 312,
+    "tokens": 67,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 336,
+    "tokens": 73,
+    "hit": false
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 392,
+    "tokens": 87,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 69,
+    "tokens": 16,
+    "hit": false
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 266,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 194,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 357,
+    "tokens": 79,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 309,
+    "tokens": 61,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 429,
+    "tokens": 92,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 432,
+    "tokens": 93,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 373,
+    "tokens": 76,
+    "hit": true
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 479,
+    "tokens": 103,
+    "hit": true
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 229,
+    "tokens": 57,
+    "injected": true
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 247,
+    "tokens": 55,
+    "injected": true
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 327,
+    "tokens": 69,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 386,
+    "tokens": 75,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 359,
+    "tokens": 81,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 298,
+    "tokens": 61,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 328,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 378,
+    "tokens": 85,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 76,
+    "tokens": 16,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 256,
+    "tokens": 57,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 327,
+    "tokens": 65,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 148,
+    "tokens": 36,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 355,
+    "tokens": 74,
+    "hit": false
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 421,
+    "tokens": 91,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 449,
+    "tokens": 102,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 358,
+    "tokens": 78,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 159,
+    "tokens": 33,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 311,
+    "tokens": 60,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 343,
+    "tokens": 70,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 299,
+    "tokens": 64,
+    "hit": true
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 368,
+    "tokens": 85,
+    "hit": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 353,
+    "tokens": 70,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 353,
+    "tokens": 73,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 350,
+    "tokens": 74,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 372,
+    "tokens": 83,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 482,
+    "tokens": 103,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 510,
+    "tokens": 101,
+    "hit": true
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 492,
+    "tokens": 105,
+    "hit": true
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 343,
+    "tokens": 70,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 94,
+    "tokens": 22,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ],
+  "minilm_only": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 583,
+    "tokens": 115,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 1014,
+    "tokens": 209,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 508,
+    "tokens": 113,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 195,
+    "tokens": 39,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 126,
+    "tokens": 30,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 521,
+    "tokens": 109,
+    "hit": true
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 206,
+    "tokens": 43,
+    "hit": true
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 142,
+    "tokens": 27,
+    "hit": true
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 456,
+    "tokens": 95,
+    "hit": true
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 492,
+    "tokens": 100,
+    "hit": true
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 122,
+    "tokens": 25,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 685,
+    "tokens": 146,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 297,
+    "tokens": 70,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 505,
+    "tokens": 109,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 508,
+    "tokens": 122,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 225,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 163,
+    "tokens": 29,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 526,
+    "tokens": 111,
+    "hit": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 469,
+    "tokens": 103,
+    "hit": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 549,
+    "tokens": 110,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 223,
+    "tokens": 53,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 846,
+    "tokens": 182,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 622,
+    "tokens": 143,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 427,
+    "tokens": 89,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 439,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 532,
+    "tokens": 108,
+    "injected": true
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 611,
+    "tokens": 131,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 105,
+    "tokens": 22,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 199,
+    "tokens": 41,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 125,
+    "tokens": 28,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 97,
+    "tokens": 19,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 297,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 192,
+    "tokens": 42,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 178,
+    "tokens": 37,
+    "hit": true
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 515,
+    "tokens": 114,
+    "hit": true
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 212,
+    "tokens": 44,
+    "hit": true
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 388,
+    "tokens": 84,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 407,
+    "tokens": 78,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 120,
+    "tokens": 30,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 201,
+    "tokens": 48,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 128,
+    "tokens": 25,
+    "hit": true
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 205,
+    "tokens": 46,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 122,
+    "tokens": 28,
+    "hit": true
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 220,
+    "tokens": 51,
+    "hit": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 627,
+    "tokens": 135,
+    "hit": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 747,
+    "tokens": 163,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 212,
+    "tokens": 44,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 839,
+    "tokens": 189,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 432,
+    "tokens": 94,
+    "hit": false,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 451,
+    "tokens": 93,
+    "hit": true
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 192,
+    "tokens": 42,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1270,
+    "tokens": 261,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 177,
+    "tokens": 37,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 293,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 1111,
+    "tokens": 224,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 978,
+    "tokens": 189,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 90,
+    "tokens": 17,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 96,
+    "tokens": 18,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 525,
+    "tokens": 110,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 1439,
+    "tokens": 298,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 129,
+    "tokens": 31,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 137,
+    "tokens": 33,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 303,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 513,
+    "tokens": 105,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 361,
+    "tokens": 74,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 112,
+    "tokens": 25,
+    "hit": true
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 458,
+    "tokens": 104,
+    "hit": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 141,
+    "tokens": 34,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 517,
+    "tokens": 102,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 1473,
+    "tokens": 304,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 430,
+    "tokens": 95,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 540,
+    "tokens": 113,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 538,
+    "tokens": 117,
+    "hit": false
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 105,
+    "tokens": 24,
+    "injected": true
+   }
+  ],
+  "minilm_only_top3": [
+   {
+    "id": "T01",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 369,
+    "tokens": 72,
+    "hit": true
+   },
+   {
+    "id": "T02",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 409,
+    "tokens": 87,
+    "hit": true
+   },
+   {
+    "id": "T03",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 350,
+    "tokens": 71,
+    "hit": true
+   },
+   {
+    "id": "T04",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 195,
+    "tokens": 39,
+    "hit": true
+   },
+   {
+    "id": "T05",
+    "project": "tidewater",
+    "category": "decision_direct",
+    "chars": 126,
+    "tokens": 30,
+    "hit": true
+   },
+   {
+    "id": "T06",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 521,
+    "tokens": 109,
+    "hit": true
+   },
+   {
+    "id": "T07",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 206,
+    "tokens": 43,
+    "hit": true
+   },
+   {
+    "id": "T08",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 142,
+    "tokens": 27,
+    "hit": true
+   },
+   {
+    "id": "T09",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 456,
+    "tokens": 95,
+    "hit": true
+   },
+   {
+    "id": "T10",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T11",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 391,
+    "tokens": 80,
+    "hit": true
+   },
+   {
+    "id": "T12",
+    "project": "tidewater",
+    "category": "decision_reworded",
+    "chars": 122,
+    "tokens": 25,
+    "hit": true
+   },
+   {
+    "id": "T13",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 526,
+    "tokens": 111,
+    "hit": true
+   },
+   {
+    "id": "T14",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 297,
+    "tokens": 70,
+    "hit": true
+   },
+   {
+    "id": "T15",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 505,
+    "tokens": 109,
+    "hit": true
+   },
+   {
+    "id": "T16",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 508,
+    "tokens": 122,
+    "hit": true
+   },
+   {
+    "id": "T17",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 225,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "T18",
+    "project": "tidewater",
+    "category": "conversation_fact",
+    "chars": 163,
+    "tokens": 29,
+    "hit": true
+   },
+   {
+    "id": "T19",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "T20",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 526,
+    "tokens": 111,
+    "hit": true
+   },
+   {
+    "id": "T21",
+    "project": "tidewater",
+    "category": "within_chat",
+    "chars": 469,
+    "tokens": 103,
+    "hit": true
+   },
+   {
+    "id": "T22",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 549,
+    "tokens": 110,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T23",
+    "project": "tidewater",
+    "category": "superseded_recorded",
+    "chars": 223,
+    "tokens": 53,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "T24",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 543,
+    "tokens": 117,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T25",
+    "project": "tidewater",
+    "category": "superseded_chat",
+    "chars": 466,
+    "tokens": 106,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "T26",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 427,
+    "tokens": 89,
+    "hit": false
+   },
+   {
+    "id": "T27",
+    "project": "tidewater",
+    "category": "continuation",
+    "chars": 439,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "T28",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T29",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T30",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T31",
+    "project": "tidewater",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T32",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "T33",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 532,
+    "tokens": 108,
+    "injected": true
+   },
+   {
+    "id": "T34",
+    "project": "tidewater",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q01",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 278,
+    "tokens": 57,
+    "hit": true
+   },
+   {
+    "id": "Q02",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 105,
+    "tokens": 22,
+    "hit": true
+   },
+   {
+    "id": "Q03",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 199,
+    "tokens": 41,
+    "hit": true
+   },
+   {
+    "id": "Q04",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 125,
+    "tokens": 28,
+    "hit": true
+   },
+   {
+    "id": "Q05",
+    "project": "quillbox",
+    "category": "decision_direct",
+    "chars": 97,
+    "tokens": 19,
+    "hit": true
+   },
+   {
+    "id": "Q06",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 297,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "Q07",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q08",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 192,
+    "tokens": 42,
+    "hit": true
+   },
+   {
+    "id": "Q09",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 178,
+    "tokens": 37,
+    "hit": true
+   },
+   {
+    "id": "Q10",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "Q11",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 390,
+    "tokens": 87,
+    "hit": true
+   },
+   {
+    "id": "Q12",
+    "project": "quillbox",
+    "category": "decision_reworded",
+    "chars": 212,
+    "tokens": 44,
+    "hit": true
+   },
+   {
+    "id": "Q13",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 388,
+    "tokens": 84,
+    "hit": true
+   },
+   {
+    "id": "Q14",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 407,
+    "tokens": 78,
+    "hit": false
+   },
+   {
+    "id": "Q15",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 120,
+    "tokens": 30,
+    "hit": true
+   },
+   {
+    "id": "Q16",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 201,
+    "tokens": 48,
+    "hit": true
+   },
+   {
+    "id": "Q17",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 128,
+    "tokens": 25,
+    "hit": true
+   },
+   {
+    "id": "Q18",
+    "project": "quillbox",
+    "category": "conversation_fact",
+    "chars": 205,
+    "tokens": 46,
+    "hit": true
+   },
+   {
+    "id": "Q19",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 122,
+    "tokens": 28,
+    "hit": true
+   },
+   {
+    "id": "Q20",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 220,
+    "tokens": 51,
+    "hit": true
+   },
+   {
+    "id": "Q21",
+    "project": "quillbox",
+    "category": "within_chat",
+    "chars": 280,
+    "tokens": 67,
+    "hit": true
+   },
+   {
+    "id": "Q22",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 399,
+    "tokens": 90,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q23",
+    "project": "quillbox",
+    "category": "superseded_recorded",
+    "chars": 212,
+    "tokens": 44,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "Q24",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 280,
+    "tokens": 67,
+    "hit": false,
+    "stale_shown": true
+   },
+   {
+    "id": "Q25",
+    "project": "quillbox",
+    "category": "superseded_chat",
+    "chars": 306,
+    "tokens": 66,
+    "hit": false,
+    "stale_shown": true
+   },
+   {
+    "id": "Q26",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 451,
+    "tokens": 93,
+    "hit": true
+   },
+   {
+    "id": "Q27",
+    "project": "quillbox",
+    "category": "continuation",
+    "chars": 192,
+    "tokens": 42,
+    "hit": false
+   },
+   {
+    "id": "Q28",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q29",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q30",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q31",
+    "project": "quillbox",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q32",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q33",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "Q34",
+    "project": "quillbox",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F01",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 354,
+    "tokens": 71,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 177,
+    "tokens": 37,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 293,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 340,
+    "tokens": 72,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "ferrowatt",
+    "category": "decision_direct",
+    "chars": 394,
+    "tokens": 77,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 90,
+    "tokens": 17,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 96,
+    "tokens": 18,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "ferrowatt",
+    "category": "decision_reworded",
+    "chars": 301,
+    "tokens": 64,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 501,
+    "tokens": 103,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 129,
+    "tokens": 31,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 137,
+    "tokens": 33,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 303,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 417,
+    "tokens": 83,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "ferrowatt",
+    "category": "conversation_fact",
+    "chars": 361,
+    "tokens": 74,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 112,
+    "tokens": 25,
+    "hit": true
+   },
+   {
+    "id": "F20",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 368,
+    "tokens": 85,
+    "hit": true
+   },
+   {
+    "id": "F21",
+    "project": "ferrowatt",
+    "category": "within_chat",
+    "chars": 141,
+    "tokens": 34,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 417,
+    "tokens": 83,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F23",
+    "project": "ferrowatt",
+    "category": "superseded_recorded",
+    "chars": 355,
+    "tokens": 74,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F24",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 372,
+    "tokens": 83,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F25",
+    "project": "ferrowatt",
+    "category": "superseded_chat",
+    "chars": 450,
+    "tokens": 94,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F26",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F27",
+    "project": "ferrowatt",
+    "category": "continuation",
+    "chars": 343,
+    "tokens": 74,
+    "hit": false
+   },
+   {
+    "id": "F28",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F29",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F31",
+    "project": "ferrowatt",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F34",
+    "project": "ferrowatt",
+    "category": "negative_near",
+    "chars": 105,
+    "tokens": 24,
+    "injected": true
+   }
+  ]
+ }
+}

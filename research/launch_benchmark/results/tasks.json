@@ -1,0 +1,982 @@
+{
+ "scenarios_sha256": "f5f263edd1b395f44f107446cdb40f2362f300188cb1836ed78991c26975d40f",
+ "model": "qwen3:8b",
+ "digest_note": "Ollama tag qwen3:8b, thinking off, temperature 0, one run each",
+ "token_note": "Ollama prompt_eval_count + eval_count",
+ "summary": {
+  "no_memory": {
+   "memory_tasks_passed": 0,
+   "memory_tasks": 12,
+   "ci95": [
+    0,
+    0.243
+   ],
+   "control_tasks_passed": 3,
+   "control_tasks": 3,
+   "tokens_all_memory_tasks": 1571,
+   "tokens_per_success_including_failures": null
+  },
+  "trace_static": {
+   "memory_tasks_passed": 8,
+   "memory_tasks": 12,
+   "ci95": [
+    0.391,
+    0.862
+   ],
+   "control_tasks_passed": 3,
+   "control_tasks": 3,
+   "tokens_all_memory_tasks": 5554,
+   "tokens_per_success_including_failures": 694
+  },
+  "trace_minilm": {
+   "memory_tasks_passed": 7,
+   "memory_tasks": 12,
+   "ci95": [
+    0.32,
+    0.807
+   ],
+   "control_tasks_passed": 3,
+   "control_tasks": 3,
+   "tokens_all_memory_tasks": 6604,
+   "tokens_per_success_including_failures": 943
+  },
+  "notes_decisions": {
+   "memory_tasks_passed": 8,
+   "memory_tasks": 12,
+   "ci95": [
+    0.391,
+    0.862
+   ],
+   "control_tasks_passed": 3,
+   "control_tasks": 3,
+   "tokens_all_memory_tasks": 5174,
+   "tokens_per_success_including_failures": 647
+  },
+  "full_history_file": {
+   "memory_tasks_passed": 11,
+   "memory_tasks": 12,
+   "ci95": [
+    0.646,
+    0.985
+   ],
+   "control_tasks_passed": 3,
+   "control_tasks": 3,
+   "tokens_all_memory_tasks": 19652,
+   "tokens_per_success_including_failures": 1787
+  },
+  "bm25": {
+   "memory_tasks_passed": 9,
+   "memory_tasks": 12,
+   "ci95": [
+    0.468,
+    0.911
+   ],
+   "control_tasks_passed": 1,
+   "control_tasks": 3,
+   "tokens_all_memory_tasks": 6361,
+   "tokens_per_success_including_failures": 707
+  }
+ },
+ "rows": [
+  {
+   "task": "T01",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "NameError: name 'timedelta' is not defined",
+   "input_tokens": 99,
+   "output_tokens": 31,
+   "seconds": 3.7
+  },
+  {
+   "task": "T01",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 396,
+   "output_tokens": 33,
+   "seconds": 2.0
+  },
+  {
+   "task": "T01",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 612,
+   "output_tokens": 31,
+   "seconds": 1.9
+  },
+  {
+   "task": "T01",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 432,
+   "output_tokens": 33,
+   "seconds": 2.3
+  },
+  {
+   "task": "T01",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1863,
+   "output_tokens": 33,
+   "seconds": 5.1
+  },
+  {
+   "task": "T01",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 588,
+   "output_tokens": 33,
+   "seconds": 2.6
+  },
+  {
+   "task": "T02",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 370,
+   "output_tokens": 46,
+   "seconds": 2.7
+  },
+  {
+   "task": "T02",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 586,
+   "output_tokens": 46,
+   "seconds": 2.5
+  },
+  {
+   "task": "T02",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 415,
+   "output_tokens": 25,
+   "seconds": 1.2
+  },
+  {
+   "task": "T02",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1846,
+   "output_tokens": 45,
+   "seconds": 2.1
+  },
+  {
+   "task": "T02",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 451,
+   "output_tokens": 35,
+   "seconds": 2.4
+  },
+  {
+   "task": "T02",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 82,
+   "output_tokens": 25,
+   "seconds": 1.2
+  },
+  {
+   "task": "T03",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 362,
+   "output_tokens": 41,
+   "seconds": 2.5
+  },
+  {
+   "task": "T03",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 408,
+   "output_tokens": 35,
+   "seconds": 1.6
+  },
+  {
+   "task": "T03",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1839,
+   "output_tokens": 38,
+   "seconds": 1.8
+  },
+  {
+   "task": "T03",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 489,
+   "output_tokens": 49,
+   "seconds": 3.0
+  },
+  {
+   "task": "T03",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 75,
+   "output_tokens": 41,
+   "seconds": 1.8
+  },
+  {
+   "task": "T03",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 362,
+   "output_tokens": 41,
+   "seconds": 1.7
+  },
+  {
+   "task": "T04",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 414,
+   "output_tokens": 27,
+   "seconds": 1.4
+  },
+  {
+   "task": "T04",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1845,
+   "output_tokens": 27,
+   "seconds": 1.4
+  },
+  {
+   "task": "T04",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 743,
+   "output_tokens": 27,
+   "seconds": 2.7
+  },
+  {
+   "task": "T04",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 81,
+   "output_tokens": 46,
+   "seconds": 2.2
+  },
+  {
+   "task": "T04",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 377,
+   "output_tokens": 27,
+   "seconds": 2.1
+  },
+  {
+   "task": "T04",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 593,
+   "output_tokens": 27,
+   "seconds": 2.0
+  },
+  {
+   "task": "T05",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1536,
+   "output_tokens": 135,
+   "seconds": 10.0
+  },
+  {
+   "task": "T05",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": false,
+   "error": "AssertionError: ('b1.webp', 640, 960)",
+   "input_tokens": 525,
+   "output_tokens": 108,
+   "seconds": 6.3
+  },
+  {
+   "task": "T05",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError: ('b1.jpg', 640, 1440)",
+   "input_tokens": 120,
+   "output_tokens": 101,
+   "seconds": 5.2
+  },
+  {
+   "task": "T05",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": false,
+   "error": "AttributeError: module 'math' has no attribute 'round'",
+   "input_tokens": 429,
+   "output_tokens": 68,
+   "seconds": 5.9
+  },
+  {
+   "task": "T05",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": false,
+   "error": "AttributeError: module 'math' has no attribute 'round'",
+   "input_tokens": 429,
+   "output_tokens": 68,
+   "seconds": 3.7
+  },
+  {
+   "task": "T05",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": false,
+   "error": "AssertionError: ('b1.webp', 640, 960)",
+   "input_tokens": 414,
+   "output_tokens": 68,
+   "seconds": 5.3
+  },
+  {
+   "task": "T06",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 221,
+   "output_tokens": 38,
+   "seconds": 2.6
+  },
+  {
+   "task": "T06",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError: 100",
+   "input_tokens": 87,
+   "output_tokens": 38,
+   "seconds": 2.5
+  },
+  {
+   "task": "T06",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 402,
+   "output_tokens": 38,
+   "seconds": 3.2
+  },
+  {
+   "task": "T06",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 402,
+   "output_tokens": 38,
+   "seconds": 2.4
+  },
+  {
+   "task": "T06",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 381,
+   "output_tokens": 38,
+   "seconds": 2.5
+  },
+  {
+   "task": "T06",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1503,
+   "output_tokens": 38,
+   "seconds": 2.7
+  },
+  {
+   "task": "T07",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 85,
+   "output_tokens": 39,
+   "seconds": 2.6
+  },
+  {
+   "task": "T07",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 582,
+   "output_tokens": 54,
+   "seconds": 5.3
+  },
+  {
+   "task": "T07",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 582,
+   "output_tokens": 54,
+   "seconds": 3.3
+  },
+  {
+   "task": "T07",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 379,
+   "output_tokens": 39,
+   "seconds": 2.6
+  },
+  {
+   "task": "T07",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1501,
+   "output_tokens": 29,
+   "seconds": 2.2
+  },
+  {
+   "task": "T07",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 315,
+   "output_tokens": 29,
+   "seconds": 2.7
+  },
+  {
+   "task": "T08",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 428,
+   "output_tokens": 36,
+   "seconds": 3.6
+  },
+  {
+   "task": "T08",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 428,
+   "output_tokens": 36,
+   "seconds": 2.3
+  },
+  {
+   "task": "T08",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 401,
+   "output_tokens": 37,
+   "seconds": 2.7
+  },
+  {
+   "task": "T08",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 1523,
+   "output_tokens": 29,
+   "seconds": 2.9
+  },
+  {
+   "task": "T08",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 779,
+   "output_tokens": 37,
+   "seconds": 5.4
+  },
+  {
+   "task": "T08",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 107,
+   "output_tokens": 30,
+   "seconds": 2.0
+  },
+  {
+   "task": "T09",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 577,
+   "output_tokens": 36,
+   "seconds": 3.8
+  },
+  {
+   "task": "T09",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 364,
+   "output_tokens": 30,
+   "seconds": 2.6
+  },
+  {
+   "task": "T09",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1414,
+   "output_tokens": 30,
+   "seconds": 5.8
+  },
+  {
+   "task": "T09",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 439,
+   "output_tokens": 34,
+   "seconds": 3.4
+  },
+  {
+   "task": "T09",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 78,
+   "output_tokens": 28,
+   "seconds": 1.9
+  },
+  {
+   "task": "T09",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 378,
+   "output_tokens": 30,
+   "seconds": 2.0
+  },
+  {
+   "task": "T10",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 374,
+   "output_tokens": 57,
+   "seconds": 3.7
+  },
+  {
+   "task": "T10",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1424,
+   "output_tokens": 51,
+   "seconds": 4.1
+  },
+  {
+   "task": "T10",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 436,
+   "output_tokens": 51,
+   "seconds": 4.3
+  },
+  {
+   "task": "T10",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 88,
+   "output_tokens": 67,
+   "seconds": 4.0
+  },
+  {
+   "task": "T10",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 387,
+   "output_tokens": 51,
+   "seconds": 3.9
+  },
+  {
+   "task": "T10",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 586,
+   "output_tokens": 51,
+   "seconds": 3.9
+  },
+  {
+   "task": "T11",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1424,
+   "output_tokens": 24,
+   "seconds": 1.4
+  },
+  {
+   "task": "T11",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 387,
+   "output_tokens": 144,
+   "seconds": 9.2
+  },
+  {
+   "task": "T11",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 88,
+   "output_tokens": 24,
+   "seconds": 1.5
+  },
+  {
+   "task": "T11",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 584,
+   "output_tokens": 24,
+   "seconds": 3.0
+  },
+  {
+   "task": "T11",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 584,
+   "output_tokens": 24,
+   "seconds": 1.5
+  },
+  {
+   "task": "T11",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 374,
+   "output_tokens": 24,
+   "seconds": 1.5
+  },
+  {
+   "task": "T12",
+   "needs_memory": true,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 373,
+   "output_tokens": 30,
+   "seconds": 2.3
+  },
+  {
+   "task": "T12",
+   "needs_memory": true,
+   "arm": "no_memory",
+   "passed": false,
+   "error": "AssertionError: ('AbC9', 1.5)",
+   "input_tokens": 89,
+   "output_tokens": 22,
+   "seconds": 1.6
+  },
+  {
+   "task": "T12",
+   "needs_memory": true,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 381,
+   "output_tokens": 30,
+   "seconds": 2.4
+  },
+  {
+   "task": "T12",
+   "needs_memory": true,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 381,
+   "output_tokens": 30,
+   "seconds": 1.8
+  },
+  {
+   "task": "T12",
+   "needs_memory": true,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 375,
+   "output_tokens": 30,
+   "seconds": 1.9
+  },
+  {
+   "task": "T12",
+   "needs_memory": true,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1425,
+   "output_tokens": 30,
+   "seconds": 2.0
+  },
+  {
+   "task": "C01",
+   "needs_memory": false,
+   "arm": "no_memory",
+   "passed": true,
+   "error": "",
+   "input_tokens": 71,
+   "output_tokens": 32,
+   "seconds": 1.9
+  },
+  {
+   "task": "C01",
+   "needs_memory": false,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 386,
+   "output_tokens": 32,
+   "seconds": 2.7
+  },
+  {
+   "task": "C01",
+   "needs_memory": false,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 386,
+   "output_tokens": 32,
+   "seconds": 1.9
+  },
+  {
+   "task": "C01",
+   "needs_memory": false,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 404,
+   "output_tokens": 32,
+   "seconds": 2.0
+  },
+  {
+   "task": "C01",
+   "needs_memory": false,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1835,
+   "output_tokens": 32,
+   "seconds": 2.1
+  },
+  {
+   "task": "C01",
+   "needs_memory": false,
+   "arm": "bm25",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 314,
+   "output_tokens": 32,
+   "seconds": 2.6
+  },
+  {
+   "task": "C02",
+   "needs_memory": false,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 380,
+   "output_tokens": 39,
+   "seconds": 3.0
+  },
+  {
+   "task": "C02",
+   "needs_memory": false,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 380,
+   "output_tokens": 39,
+   "seconds": 3.2
+  },
+  {
+   "task": "C02",
+   "needs_memory": false,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 384,
+   "output_tokens": 43,
+   "seconds": 2.6
+  },
+  {
+   "task": "C02",
+   "needs_memory": false,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1506,
+   "output_tokens": 40,
+   "seconds": 2.6
+  },
+  {
+   "task": "C02",
+   "needs_memory": false,
+   "arm": "bm25",
+   "passed": true,
+   "error": "",
+   "input_tokens": 289,
+   "output_tokens": 43,
+   "seconds": 3.0
+  },
+  {
+   "task": "C02",
+   "needs_memory": false,
+   "arm": "no_memory",
+   "passed": true,
+   "error": "",
+   "input_tokens": 90,
+   "output_tokens": 48,
+   "seconds": 3.4
+  },
+  {
+   "task": "C03",
+   "needs_memory": false,
+   "arm": "trace_minilm",
+   "passed": true,
+   "error": "",
+   "input_tokens": 356,
+   "output_tokens": 59,
+   "seconds": 4.2
+  },
+  {
+   "task": "C03",
+   "needs_memory": false,
+   "arm": "notes_decisions",
+   "passed": true,
+   "error": "",
+   "input_tokens": 355,
+   "output_tokens": 53,
+   "seconds": 3.2
+  },
+  {
+   "task": "C03",
+   "needs_memory": false,
+   "arm": "full_history_file",
+   "passed": true,
+   "error": "",
+   "input_tokens": 1405,
+   "output_tokens": 59,
+   "seconds": 3.7
+  },
+  {
+   "task": "C03",
+   "needs_memory": false,
+   "arm": "bm25",
+   "passed": false,
+   "error": "AssertionError",
+   "input_tokens": 175,
+   "output_tokens": 30,
+   "seconds": 2.1
+  },
+  {
+   "task": "C03",
+   "needs_memory": false,
+   "arm": "no_memory",
+   "passed": true,
+   "error": "",
+   "input_tokens": 69,
+   "output_tokens": 60,
+   "seconds": 3.7
+  },
+  {
+   "task": "C03",
+   "needs_memory": false,
+   "arm": "trace_static",
+   "passed": true,
+   "error": "",
+   "input_tokens": 356,
+   "output_tokens": 59,
+   "seconds": 3.3
+  }
+ ]
+}

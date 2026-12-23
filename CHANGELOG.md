@@ -17,6 +17,11 @@
 - Hide more secret formats before saving, including Slack app, Supabase, Linear, Notion,
   Databricks, Twilio and Discord keys, and passwords written as "use password ...".
 - Start OpenCode capture correctly when a project folder name looks like a command option.
+- Pick recorded decisions by meaning when they do not all fit, so reworded questions find them more often.
+- Do not send the same message both as a decision and as history. Send nothing for greetings such as "hello".
+- `trace callers` now reports an unknown name as an error instead of "no callers found", and accepts
+  `Class.method`.
+- Run the Apple silicon release checks on one machine, and retry jobs that never got a machine.
 - Rewrite the README. Show commands that work on macOS, where plain `trace` runs an Apple tool.
 
 ## [v0.1.5](https://github.com/PruvCode/Trace/releases/tag/v0.1.5) · Beta

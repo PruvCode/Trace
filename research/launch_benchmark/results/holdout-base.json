@@ -1,0 +1,6901 @@
+{
+ "scenarios_sha256": "b83a786be283e612f2c5e43c4ad2477fc8d6358f162a92d769de1093aaefc899",
+ "tokenizer": "tiktoken o200k_base (reference count, not the tokens a provider bills)",
+ "summary": {
+  "trace_static": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 8,
+    "n": 12,
+    "ci95": [
+     0.391,
+     0.862
+    ]
+   },
+   "conversation_fact": {
+    "hit": 7,
+    "n": 8,
+    "ci95": [
+     0.529,
+     0.978
+    ]
+   },
+   "continuation": {
+    "hit": 1,
+    "n": 6,
+    "ci95": [
+     0.03,
+     0.564
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 2
+   },
+   "coding_request": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 36,
+    "n": 46,
+    "ci95": [
+     0.644,
+     0.877
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 417.0,
+    "p95": 496,
+    "max_chars": 2184
+   }
+  },
+  "trace_minilm": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 8,
+    "n": 12,
+    "ci95": [
+     0.391,
+     0.862
+    ]
+   },
+   "conversation_fact": {
+    "hit": 7,
+    "n": 8,
+    "ci95": [
+     0.529,
+     0.978
+    ]
+   },
+   "continuation": {
+    "hit": 1,
+    "n": 6,
+    "ci95": [
+     0.03,
+     0.564
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 2
+   },
+   "coding_request": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 36,
+    "n": 46,
+    "ci95": [
+     0.644,
+     0.877
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 425.0,
+    "p95": 501,
+    "max_chars": 2184
+   }
+  },
+  "trace_keyword": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 8,
+    "n": 12,
+    "ci95": [
+     0.391,
+     0.862
+    ]
+   },
+   "conversation_fact": {
+    "hit": 6,
+    "n": 8,
+    "ci95": [
+     0.409,
+     0.929
+    ]
+   },
+   "continuation": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 2
+   },
+   "coding_request": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 34,
+    "n": 46,
+    "ci95": [
+     0.597,
+     0.844
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 279.5,
+    "p95": 496,
+    "max_chars": 2184
+   }
+  },
+  "trace_static_explicit_search": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 0,
+    "n": 12,
+    "ci95": [
+     0,
+     0.243
+    ]
+   },
+   "conversation_fact": {
+    "hit": 6,
+    "n": 8,
+    "ci95": [
+     0.409,
+     0.929
+    ]
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 2
+   },
+   "coding_request": {
+    "hit": 3,
+    "n": 6,
+    "ci95": [
+     0.188,
+     0.812
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 2,
+    "n": 12,
+    "ci95": [
+     0.047,
+     0.448
+    ]
+   },
+   "negative_near": {
+    "injected": 2,
+    "n": 8,
+    "ci95": [
+     0.071,
+     0.591
+    ]
+   },
+   "all_positive": {
+    "hit": 25,
+    "n": 46,
+    "ci95": [
+     0.402,
+     0.678
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 172.5,
+    "p95": 354,
+    "max_chars": 1118
+   }
+  },
+  "no_memory": {
+   "decision_direct": {
+    "hit": 0,
+    "n": 10,
+    "ci95": [
+     0,
+     0.278
+    ]
+   },
+   "decision_reworded": {
+    "hit": 0,
+    "n": 12,
+    "ci95": [
+     0,
+     0.243
+    ]
+   },
+   "conversation_fact": {
+    "hit": 0,
+    "n": 8,
+    "ci95": [
+     0,
+     0.324
+    ]
+   },
+   "continuation": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 0,
+    "n": 2,
+    "ci95": [
+     0,
+     0.658
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 0,
+    "n": 2,
+    "ci95": [
+     0,
+     0.658
+    ],
+    "stale_shown": 0
+   },
+   "coding_request": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 0,
+    "n": 12,
+    "ci95": [
+     0,
+     0.243
+    ]
+   },
+   "negative_near": {
+    "injected": 0,
+    "n": 8,
+    "ci95": [
+     0,
+     0.324
+    ]
+   },
+   "all_positive": {
+    "hit": 0,
+    "n": 46,
+    "ci95": [
+     0,
+     0.077
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 0.0,
+    "p95": 0,
+    "max_chars": 0
+   }
+  },
+  "notes_decisions": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "conversation_fact": {
+    "hit": 0,
+    "n": 8,
+    "ci95": [
+     0,
+     0.324
+    ]
+   },
+   "continuation": {
+    "hit": 0,
+    "n": 6,
+    "ci95": [
+     0,
+     0.39
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 0,
+    "n": 2,
+    "ci95": [
+     0,
+     0.658
+    ],
+    "stale_shown": 0
+   },
+   "coding_request": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 30,
+    "n": 46,
+    "ci95": [
+     0.508,
+     0.773
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 303.5,
+    "p95": 318,
+    "max_chars": 1576
+   }
+  },
+  "full_history_file": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "conversation_fact": {
+    "hit": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "continuation": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 2
+   },
+   "coding_request": {
+    "hit": 6,
+    "n": 6,
+    "ci95": [
+     0.61,
+     1.0
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 12,
+    "n": 12,
+    "ci95": [
+     0.757,
+     1
+    ]
+   },
+   "negative_near": {
+    "injected": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "all_positive": {
+    "hit": 46,
+    "n": 46,
+    "ci95": [
+     0.923,
+     1
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 1171.0,
+    "p95": 1196,
+    "max_chars": 5531
+   }
+  },
+  "bm25": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 1,
+    "n": 12,
+    "ci95": [
+     0.015,
+     0.354
+    ]
+   },
+   "conversation_fact": {
+    "hit": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "continuation": {
+    "hit": 4,
+    "n": 6,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 2
+   },
+   "coding_request": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 4,
+    "n": 12,
+    "ci95": [
+     0.138,
+     0.609
+    ]
+   },
+   "negative_near": {
+    "injected": 6,
+    "n": 8,
+    "ci95": [
+     0.409,
+     0.929
+    ]
+   },
+   "all_positive": {
+    "hit": 29,
+    "n": 46,
+    "ci95": [
+     0.486,
+     0.755
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 80.5,
+    "p95": 218,
+    "max_chars": 1257
+   }
+  },
+  "bm25_top3": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 1,
+    "n": 12,
+    "ci95": [
+     0.015,
+     0.354
+    ]
+   },
+   "conversation_fact": {
+    "hit": 7,
+    "n": 8,
+    "ci95": [
+     0.529,
+     0.978
+    ]
+   },
+   "continuation": {
+    "hit": 4,
+    "n": 6,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 2
+   },
+   "coding_request": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 4,
+    "n": 12,
+    "ci95": [
+     0.138,
+     0.609
+    ]
+   },
+   "negative_near": {
+    "injected": 6,
+    "n": 8,
+    "ci95": [
+     0.409,
+     0.929
+    ]
+   },
+   "all_positive": {
+    "hit": 28,
+    "n": 46,
+    "ci95": [
+     0.465,
+     0.736
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 68.5,
+    "p95": 103,
+    "max_chars": 508
+   }
+  },
+  "minilm_only": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 7,
+    "n": 12,
+    "ci95": [
+     0.32,
+     0.807
+    ]
+   },
+   "conversation_fact": {
+    "hit": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 1
+   },
+   "coding_request": {
+    "hit": 4,
+    "n": 6,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 1,
+    "n": 12,
+    "ci95": [
+     0.015,
+     0.354
+    ]
+   },
+   "negative_near": {
+    "injected": 3,
+    "n": 8,
+    "ci95": [
+     0.137,
+     0.694
+    ]
+   },
+   "all_positive": {
+    "hit": 35,
+    "n": 46,
+    "ci95": [
+     0.621,
+     0.861
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 50.5,
+    "p95": 187,
+    "max_chars": 1039
+   }
+  },
+  "minilm_only_top3": {
+   "decision_direct": {
+    "hit": 10,
+    "n": 10,
+    "ci95": [
+     0.722,
+     1
+    ]
+   },
+   "decision_reworded": {
+    "hit": 7,
+    "n": 12,
+    "ci95": [
+     0.32,
+     0.807
+    ]
+   },
+   "conversation_fact": {
+    "hit": 8,
+    "n": 8,
+    "ci95": [
+     0.676,
+     1
+    ]
+   },
+   "continuation": {
+    "hit": 2,
+    "n": 6,
+    "ci95": [
+     0.097,
+     0.7
+    ]
+   },
+   "superseded_recorded": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 0
+   },
+   "superseded_chat": {
+    "hit": 2,
+    "n": 2,
+    "ci95": [
+     0.342,
+     1
+    ],
+    "stale_shown": 1
+   },
+   "coding_request": {
+    "hit": 4,
+    "n": 6,
+    "ci95": [
+     0.3,
+     0.903
+    ]
+   },
+   "negative_offtopic": {
+    "injected": 1,
+    "n": 12,
+    "ci95": [
+     0.015,
+     0.354
+    ]
+   },
+   "negative_near": {
+    "injected": 3,
+    "n": 8,
+    "ci95": [
+     0.137,
+     0.694
+    ]
+   },
+   "all_positive": {
+    "hit": 35,
+    "n": 46,
+    "ci95": [
+     0.621,
+     0.861
+    ]
+   },
+   "tokens_per_positive_question": {
+    "median": 49.0,
+    "p95": 89,
+    "max_chars": 440
+   }
+  }
+ },
+ "isolation": {
+  "trace_static": {
+   "n": 10,
+   "leaks": [],
+   "leaks_in_other_questions": [],
+   "other_n": 66
+  },
+  "trace_minilm": {
+   "n": 10,
+   "leaks": [],
+   "leaks_in_other_questions": [],
+   "other_n": 66
+  },
+  "trace_keyword": {
+   "n": 10,
+   "leaks": [],
+   "leaks_in_other_questions": [],
+   "other_n": 66
+  }
+ },
+ "hook_latency_including_process_start": {
+  "trace_static": {
+   "n": 33,
+   "median_ms": 198,
+   "p95_ms": 226,
+   "max_ms": 240
+  },
+  "trace_minilm": {
+   "n": 33,
+   "median_ms": 202,
+   "p95_ms": 221,
+   "max_ms": 233
+  },
+  "trace_keyword": {
+   "n": 33,
+   "median_ms": 101,
+   "p95_ms": 107,
+   "max_ms": 141
+  }
+ },
+ "rows": {
+  "trace_static": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1895,
+    "tokens": 448,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1201,
+    "tokens": 276,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1835,
+    "tokens": 437,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1185,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1782,
+    "tokens": 430,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1193,
+    "tokens": 273,
+    "hit": false
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1170,
+    "tokens": 271,
+    "hit": false
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1848,
+    "tokens": 440,
+    "hit": true
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1211,
+    "tokens": 275,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1188,
+    "tokens": 275,
+    "hit": true
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1183,
+    "tokens": 272,
+    "hit": true
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 2041,
+    "tokens": 482,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1914,
+    "tokens": 456,
+    "hit": false
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1884,
+    "tokens": 449,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1832,
+    "tokens": 431,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1889,
+    "tokens": 454,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1980,
+    "tokens": 474,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 2158,
+    "tokens": 496,
+    "hit": false
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 1226,
+    "tokens": 280,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 2184,
+    "tokens": 535,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1776,
+    "tokens": 414,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 2088,
+    "tokens": 478,
+    "hit": true
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1186,
+    "tokens": 275,
+    "hit": true
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1287,
+    "tokens": 300,
+    "injected": true
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1281,
+    "tokens": 300,
+    "injected": true
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1285,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 2164,
+    "tokens": 497,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 2154,
+    "tokens": 497,
+    "injected": true
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1284,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1288,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1177,
+    "tokens": 272,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1208,
+    "tokens": 273,
+    "injected": true
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1848,
+    "tokens": 440,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1200,
+    "tokens": 267,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1836,
+    "tokens": 429,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1197,
+    "tokens": 268,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1805,
+    "tokens": 420,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1203,
+    "tokens": 269,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1218,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1236,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1189,
+    "tokens": 266,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1786,
+    "tokens": 412,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1212,
+    "tokens": 270,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1736,
+    "tokens": 399,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1891,
+    "tokens": 442,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 2032,
+    "tokens": 474,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1907,
+    "tokens": 447,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1873,
+    "tokens": 433,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1946,
+    "tokens": 447,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1874,
+    "tokens": 438,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1892,
+    "tokens": 436,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 1782,
+    "tokens": 408,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 2153,
+    "tokens": 520,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1225,
+    "tokens": 279,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1218,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1195,
+    "tokens": 266,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1291,
+    "tokens": 295,
+    "injected": true
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1218,
+    "tokens": 268,
+    "injected": true
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1228,
+    "tokens": 275,
+    "injected": true
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1291,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1204,
+    "tokens": 269,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1213,
+    "tokens": 272,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1968,
+    "tokens": 465,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1210,
+    "tokens": 271,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1210,
+    "tokens": 271,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1231,
+    "tokens": 274,
+    "injected": true
+   }
+  ],
+  "trace_minilm": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1943,
+    "tokens": 455,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1201,
+    "tokens": 276,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1835,
+    "tokens": 427,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1185,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1177,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1193,
+    "tokens": 273,
+    "hit": false
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1170,
+    "tokens": 271,
+    "hit": false
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1291,
+    "tokens": 303,
+    "hit": true
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1211,
+    "tokens": 275,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1188,
+    "tokens": 275,
+    "hit": true
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1183,
+    "tokens": 272,
+    "hit": true
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 2041,
+    "tokens": 482,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1914,
+    "tokens": 454,
+    "hit": false
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1941,
+    "tokens": 477,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1832,
+    "tokens": 431,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1889,
+    "tokens": 452,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1980,
+    "tokens": 466,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 2158,
+    "tokens": 496,
+    "hit": false
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 1845,
+    "tokens": 428,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 2184,
+    "tokens": 533,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1209,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 2088,
+    "tokens": 478,
+    "hit": true
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1186,
+    "tokens": 275,
+    "hit": true
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1287,
+    "tokens": 300,
+    "injected": true
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1281,
+    "tokens": 300,
+    "injected": true
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1285,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 2164,
+    "tokens": 497,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 2154,
+    "tokens": 497,
+    "injected": true
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1284,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1288,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1177,
+    "tokens": 272,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1208,
+    "tokens": 273,
+    "injected": true
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1848,
+    "tokens": 444,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1816,
+    "tokens": 418,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1836,
+    "tokens": 427,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1822,
+    "tokens": 423,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1203,
+    "tokens": 269,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1751,
+    "tokens": 411,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 2081,
+    "tokens": 501,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1236,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1189,
+    "tokens": 266,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1929,
+    "tokens": 463,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1212,
+    "tokens": 270,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1736,
+    "tokens": 399,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1891,
+    "tokens": 442,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 2032,
+    "tokens": 476,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1907,
+    "tokens": 445,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1873,
+    "tokens": 431,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1946,
+    "tokens": 449,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1874,
+    "tokens": 436,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1892,
+    "tokens": 438,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 1782,
+    "tokens": 412,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 2153,
+    "tokens": 522,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1225,
+    "tokens": 279,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1218,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1195,
+    "tokens": 266,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1291,
+    "tokens": 295,
+    "injected": true
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1218,
+    "tokens": 268,
+    "injected": true
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1228,
+    "tokens": 275,
+    "injected": true
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1291,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 2086,
+    "tokens": 457,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1213,
+    "tokens": 272,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1942,
+    "tokens": 469,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1210,
+    "tokens": 271,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1210,
+    "tokens": 271,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1231,
+    "tokens": 274,
+    "injected": true
+   }
+  ],
+  "trace_keyword": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1895,
+    "tokens": 442,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1201,
+    "tokens": 276,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1216,
+    "tokens": 279,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1185,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1177,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1193,
+    "tokens": 273,
+    "hit": false
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1170,
+    "tokens": 271,
+    "hit": false
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1291,
+    "tokens": 303,
+    "hit": true
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1211,
+    "tokens": 275,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1188,
+    "tokens": 275,
+    "hit": true
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1183,
+    "tokens": 272,
+    "hit": true
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1904,
+    "tokens": 445,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1789,
+    "tokens": 422,
+    "hit": false
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1884,
+    "tokens": 445,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1186,
+    "tokens": 271,
+    "hit": false
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1889,
+    "tokens": 448,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1798,
+    "tokens": 425,
+    "hit": false
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 2158,
+    "tokens": 496,
+    "hit": false
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 1226,
+    "tokens": 280,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 2184,
+    "tokens": 537,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1209,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 2088,
+    "tokens": 478,
+    "hit": true
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1186,
+    "tokens": 275,
+    "hit": true
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1287,
+    "tokens": 300,
+    "injected": true
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1281,
+    "tokens": 300,
+    "injected": true
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1285,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 2164,
+    "tokens": 497,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 2154,
+    "tokens": 497,
+    "injected": true
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1284,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1288,
+    "tokens": 301,
+    "injected": true
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1177,
+    "tokens": 272,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1208,
+    "tokens": 273,
+    "injected": true
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1281,
+    "tokens": 299,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1200,
+    "tokens": 267,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1836,
+    "tokens": 429,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1197,
+    "tokens": 268,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1203,
+    "tokens": 269,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1203,
+    "tokens": 269,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1218,
+    "tokens": 274,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1236,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1189,
+    "tokens": 266,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1715,
+    "tokens": 400,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1212,
+    "tokens": 270,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1736,
+    "tokens": 395,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1891,
+    "tokens": 440,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 2032,
+    "tokens": 478,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1852,
+    "tokens": 430,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1873,
+    "tokens": 431,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1946,
+    "tokens": 449,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1749,
+    "tokens": 410,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1892,
+    "tokens": 436,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 1782,
+    "tokens": 410,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 2153,
+    "tokens": 522,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1225,
+    "tokens": 279,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1218,
+    "tokens": 273,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1195,
+    "tokens": 266,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1291,
+    "tokens": 295,
+    "injected": true
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1218,
+    "tokens": 268,
+    "injected": true
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1228,
+    "tokens": 275,
+    "injected": true
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1291,
+    "tokens": 294,
+    "injected": true
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1204,
+    "tokens": 269,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1213,
+    "tokens": 272,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1769,
+    "tokens": 411,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1210,
+    "tokens": 271,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1210,
+    "tokens": 271,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1231,
+    "tokens": 274,
+    "injected": true
+   }
+  ],
+  "trace_static_explicit_search": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 866,
+    "tokens": 270,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 284,
+    "tokens": 86,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1094,
+    "tokens": 348,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 282,
+    "tokens": 87,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 769,
+    "tokens": 255,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 465,
+    "tokens": 160,
+    "hit": false
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1059,
+    "tokens": 352,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 983,
+    "tokens": 334,
+    "hit": false
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1029,
+    "tokens": 344,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 554,
+    "tokens": 175,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 570,
+    "tokens": 183,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1050,
+    "tokens": 347,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 529,
+    "tokens": 171,
+    "hit": true
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 270,
+    "tokens": 87,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 1092,
+    "tokens": 356,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 728,
+    "tokens": 238,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 571,
+    "tokens": 184,
+    "hit": false
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 916,
+    "tokens": 322,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 853,
+    "tokens": 306,
+    "injected": true
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 477,
+    "tokens": 162,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 240,
+    "tokens": 77,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1118,
+    "tokens": 354,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 246,
+    "tokens": 81,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 769,
+    "tokens": 255,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 291,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 463,
+    "tokens": 159,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 237,
+    "tokens": 81,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 571,
+    "tokens": 187,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1038,
+    "tokens": 343,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1021,
+    "tokens": 344,
+    "hit": false
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 569,
+    "tokens": 180,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 595,
+    "tokens": 186,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 533,
+    "tokens": 174,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 571,
+    "tokens": 182,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 1010,
+    "tokens": 336,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 1067,
+    "tokens": 355,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 273,
+    "tokens": 86,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 233,
+    "tokens": 76,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1021,
+    "tokens": 344,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ],
+  "no_memory": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ],
+  "notes_decisions": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 1576,
+    "tokens": 318,
+    "hit": true
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 1576,
+    "tokens": 318,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": false,
+    "stale_shown": false
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 1483,
+    "tokens": 289,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 1483,
+    "tokens": 289,
+    "injected": true
+   }
+  ],
+  "full_history_file": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 5531,
+    "tokens": 1196,
+    "hit": true
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 5531,
+    "tokens": 1196,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 5320,
+    "tokens": 1146,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 5320,
+    "tokens": 1146,
+    "injected": true
+   }
+  ],
+  "bm25": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 573,
+    "tokens": 120,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 230,
+    "tokens": 46,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 602,
+    "tokens": 121,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 118,
+    "tokens": 24,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 606,
+    "tokens": 125,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 92,
+    "tokens": 20,
+    "hit": false
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 355,
+    "tokens": 70,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 315,
+    "tokens": 69,
+    "hit": false
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 82,
+    "tokens": 18,
+    "hit": false
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 296,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 599,
+    "tokens": 130,
+    "hit": true
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 348,
+    "tokens": 79,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 314,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 894,
+    "tokens": 195,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 577,
+    "tokens": 126,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 310,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 86,
+    "tokens": 16,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 328,
+    "tokens": 73,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 717,
+    "tokens": 155,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 936,
+    "tokens": 200,
+    "hit": false
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 742,
+    "tokens": 166,
+    "hit": false
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 108,
+    "tokens": 23,
+    "injected": true
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 392,
+    "tokens": 91,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 488,
+    "tokens": 100,
+    "injected": true
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 117,
+    "tokens": 28,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 83,
+    "tokens": 18,
+    "injected": true
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 225,
+    "tokens": 50,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 328,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 1061,
+    "tokens": 218,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 234,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 487,
+    "tokens": 103,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 328,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 186,
+    "tokens": 40,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 166,
+    "tokens": 34,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 517,
+    "tokens": 105,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 189,
+    "tokens": 45,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 742,
+    "tokens": 154,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 428,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1257,
+    "tokens": 277,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 447,
+    "tokens": 96,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 480,
+    "tokens": 101,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 655,
+    "tokens": 141,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 508,
+    "tokens": 109,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 1087,
+    "tokens": 225,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 803,
+    "tokens": 161,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 303,
+    "tokens": 71,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 373,
+    "tokens": 82,
+    "hit": false
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 705,
+    "tokens": 154,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 287,
+    "tokens": 56,
+    "hit": false
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 138,
+    "tokens": 30,
+    "injected": true
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 253,
+    "tokens": 58,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 523,
+    "tokens": 118,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 127,
+    "tokens": 26,
+    "injected": true
+   }
+  ],
+  "bm25_top3": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 454,
+    "tokens": 92,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 230,
+    "tokens": 46,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 336,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 118,
+    "tokens": 24,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 341,
+    "tokens": 79,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 92,
+    "tokens": 20,
+    "hit": false
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 355,
+    "tokens": 70,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 315,
+    "tokens": 69,
+    "hit": false
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 82,
+    "tokens": 18,
+    "hit": false
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 296,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 302,
+    "tokens": 67,
+    "hit": false
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 348,
+    "tokens": 79,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 314,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 421,
+    "tokens": 92,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 379,
+    "tokens": 83,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 310,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 86,
+    "tokens": 16,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 328,
+    "tokens": 73,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 275,
+    "tokens": 53,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 368,
+    "tokens": 79,
+    "hit": false
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 467,
+    "tokens": 106,
+    "hit": false
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 108,
+    "tokens": 23,
+    "injected": true
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 259,
+    "tokens": 64,
+    "injected": true
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 357,
+    "tokens": 78,
+    "injected": true
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 117,
+    "tokens": 28,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 83,
+    "tokens": 18,
+    "injected": true
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 225,
+    "tokens": 50,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 328,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 281,
+    "tokens": 53,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 234,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 335,
+    "tokens": 71,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 328,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 186,
+    "tokens": 40,
+    "hit": false
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 166,
+    "tokens": 34,
+    "hit": false
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 209,
+    "tokens": 43,
+    "hit": false
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 189,
+    "tokens": 45,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 385,
+    "tokens": 78,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 428,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 401,
+    "tokens": 83,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 447,
+    "tokens": 96,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 480,
+    "tokens": 101,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 465,
+    "tokens": 103,
+    "hit": true
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 508,
+    "tokens": 109,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 429,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 388,
+    "tokens": 79,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 303,
+    "tokens": 71,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 373,
+    "tokens": 82,
+    "hit": false
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 347,
+    "tokens": 75,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 287,
+    "tokens": 56,
+    "hit": false
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 138,
+    "tokens": 30,
+    "injected": true
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 253,
+    "tokens": 58,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 333,
+    "tokens": 75,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 127,
+    "tokens": 26,
+    "injected": true
+   }
+  ],
+  "minilm_only": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 707,
+    "tokens": 155,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 120,
+    "tokens": 23,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 602,
+    "tokens": 121,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 206,
+    "tokens": 40,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 223,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 238,
+    "tokens": 48,
+    "hit": true
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 108,
+    "tokens": 23,
+    "hit": true
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 35,
+    "tokens": 9,
+    "hit": false
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 296,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 327,
+    "tokens": 72,
+    "hit": true
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 707,
+    "tokens": 155,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 171,
+    "tokens": 33,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 187,
+    "tokens": 41,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 286,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 244,
+    "tokens": 54,
+    "hit": true
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 404,
+    "tokens": 83,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 323,
+    "tokens": 71,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 129,
+    "tokens": 22,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 206,
+    "tokens": 46,
+    "hit": false
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 117,
+    "tokens": 28,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 92,
+    "tokens": 20,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 367,
+    "tokens": 76,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 624,
+    "tokens": 127,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 357,
+    "tokens": 72,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 90,
+    "tokens": 18,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 280,
+    "tokens": 55,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 322,
+    "tokens": 65,
+    "hit": true
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 114,
+    "tokens": 22,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 213,
+    "tokens": 42,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 305,
+    "tokens": 62,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 212,
+    "tokens": 44,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 238,
+    "tokens": 51,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 428,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 1039,
+    "tokens": 229,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 880,
+    "tokens": 187,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 679,
+    "tokens": 144,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 212,
+    "tokens": 44,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 186,
+    "tokens": 40,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 942,
+    "tokens": 198,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 365,
+    "tokens": 85,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 113,
+    "tokens": 24,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 324,
+    "tokens": 71,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 105,
+    "tokens": 23,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 57,
+    "tokens": 12,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 333,
+    "tokens": 75,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ],
+  "minilm_only_top3": [
+   {
+    "id": "H01",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 440,
+    "tokens": 93,
+    "hit": true
+   },
+   {
+    "id": "H02",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 120,
+    "tokens": 23,
+    "hit": true
+   },
+   {
+    "id": "H03",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 336,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H04",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 206,
+    "tokens": 40,
+    "hit": true
+   },
+   {
+    "id": "H05",
+    "project": "hivewatch",
+    "category": "decision_direct",
+    "chars": 223,
+    "tokens": 50,
+    "hit": true
+   },
+   {
+    "id": "H06",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 238,
+    "tokens": 48,
+    "hit": true
+   },
+   {
+    "id": "H07",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 108,
+    "tokens": 23,
+    "hit": true
+   },
+   {
+    "id": "H08",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H09",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H10",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H11",
+    "project": "hivewatch",
+    "category": "decision_reworded",
+    "chars": 35,
+    "tokens": 9,
+    "hit": false
+   },
+   {
+    "id": "H12",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 296,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "H13",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 327,
+    "tokens": 72,
+    "hit": true
+   },
+   {
+    "id": "H14",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 384,
+    "tokens": 90,
+    "hit": true
+   },
+   {
+    "id": "H15",
+    "project": "hivewatch",
+    "category": "conversation_fact",
+    "chars": 171,
+    "tokens": 33,
+    "hit": true
+   },
+   {
+    "id": "H16",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 187,
+    "tokens": 41,
+    "hit": false
+   },
+   {
+    "id": "H17",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 286,
+    "tokens": 63,
+    "hit": true
+   },
+   {
+    "id": "H18",
+    "project": "hivewatch",
+    "category": "continuation",
+    "chars": 244,
+    "tokens": 54,
+    "hit": true
+   },
+   {
+    "id": "H19",
+    "project": "hivewatch",
+    "category": "superseded_recorded",
+    "chars": 404,
+    "tokens": 83,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H20",
+    "project": "hivewatch",
+    "category": "superseded_chat",
+    "chars": 323,
+    "tokens": 71,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "H21",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 129,
+    "tokens": 22,
+    "hit": true
+   },
+   {
+    "id": "H22",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 206,
+    "tokens": 46,
+    "hit": false
+   },
+   {
+    "id": "H23",
+    "project": "hivewatch",
+    "category": "coding_request",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "H24",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H25",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H26",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H27",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H28",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H29",
+    "project": "hivewatch",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H30",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H31",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 117,
+    "tokens": 28,
+    "injected": true
+   },
+   {
+    "id": "H32",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "H33",
+    "project": "hivewatch",
+    "category": "negative_near",
+    "chars": 92,
+    "tokens": 20,
+    "injected": true
+   },
+   {
+    "id": "F01",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 367,
+    "tokens": 76,
+    "hit": true
+   },
+   {
+    "id": "F02",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 355,
+    "tokens": 68,
+    "hit": true
+   },
+   {
+    "id": "F03",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 357,
+    "tokens": 72,
+    "hit": true
+   },
+   {
+    "id": "F04",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 90,
+    "tokens": 18,
+    "hit": true
+   },
+   {
+    "id": "F05",
+    "project": "folioscan",
+    "category": "decision_direct",
+    "chars": 280,
+    "tokens": 55,
+    "hit": true
+   },
+   {
+    "id": "F06",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 322,
+    "tokens": 65,
+    "hit": true
+   },
+   {
+    "id": "F07",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 114,
+    "tokens": 22,
+    "hit": true
+   },
+   {
+    "id": "F08",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 213,
+    "tokens": 42,
+    "hit": true
+   },
+   {
+    "id": "F09",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 230,
+    "tokens": 47,
+    "hit": true
+   },
+   {
+    "id": "F10",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 212,
+    "tokens": 44,
+    "hit": false
+   },
+   {
+    "id": "F11",
+    "project": "folioscan",
+    "category": "decision_reworded",
+    "chars": 238,
+    "tokens": 51,
+    "hit": true
+   },
+   {
+    "id": "F12",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 428,
+    "tokens": 89,
+    "hit": true
+   },
+   {
+    "id": "F13",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 366,
+    "tokens": 79,
+    "hit": true
+   },
+   {
+    "id": "F14",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 333,
+    "tokens": 75,
+    "hit": true
+   },
+   {
+    "id": "F15",
+    "project": "folioscan",
+    "category": "conversation_fact",
+    "chars": 381,
+    "tokens": 81,
+    "hit": true
+   },
+   {
+    "id": "F16",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 212,
+    "tokens": 44,
+    "hit": false
+   },
+   {
+    "id": "F17",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 0,
+    "tokens": 0,
+    "hit": false
+   },
+   {
+    "id": "F18",
+    "project": "folioscan",
+    "category": "continuation",
+    "chars": 186,
+    "tokens": 40,
+    "hit": false
+   },
+   {
+    "id": "F19",
+    "project": "folioscan",
+    "category": "superseded_recorded",
+    "chars": 355,
+    "tokens": 68,
+    "hit": true,
+    "stale_shown": false
+   },
+   {
+    "id": "F20",
+    "project": "folioscan",
+    "category": "superseded_chat",
+    "chars": 365,
+    "tokens": 85,
+    "hit": true,
+    "stale_shown": true
+   },
+   {
+    "id": "F21",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 113,
+    "tokens": 24,
+    "hit": true
+   },
+   {
+    "id": "F22",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 324,
+    "tokens": 71,
+    "hit": true
+   },
+   {
+    "id": "F23",
+    "project": "folioscan",
+    "category": "coding_request",
+    "chars": 105,
+    "tokens": 23,
+    "hit": true
+   },
+   {
+    "id": "F24",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F25",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F26",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F27",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F28",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 57,
+    "tokens": 12,
+    "injected": true
+   },
+   {
+    "id": "F29",
+    "project": "folioscan",
+    "category": "negative_offtopic",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F30",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 333,
+    "tokens": 75,
+    "injected": true
+   },
+   {
+    "id": "F31",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F32",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   },
+   {
+    "id": "F33",
+    "project": "folioscan",
+    "category": "negative_near",
+    "chars": 0,
+    "tokens": 0,
+    "injected": false
+   }
+  ]
+ }
+}

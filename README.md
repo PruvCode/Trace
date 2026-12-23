@@ -17,7 +17,7 @@
 
 A new coding session starts empty. You explain the same decisions again, or the agent reads files and old notes to work them out.
 
-TRACE saves your chats and decisions in a local database inside the project. When you send a request, it adds the few earlier items that match. A chat in Claude Code can use what you settled in Codex.
+TRACE saves your chats and decisions in a local database inside the project. When you send a request, it adds your recorded decisions and the few earlier messages that match. A chat in Claude Code can use what you settled in Codex.
 
 ## Demo
 
@@ -113,7 +113,22 @@ TRACE can also look up code. After `trace index`, try `trace lookup NAME`, `trac
 
 We run these tests ourselves and publish the methods, weak results and limits. See the [benchmark guide](https://github.com/PruvCode/Trace/blob/main/docs/benchmarks/README.md).
 
-<!-- BENCHMARK -->
+In our newest test we asked 81 questions about three invented projects. A hit means the needed fact was in the text added to the prompt.
+
+| | Facts found | Text added, median |
+| --- | --: | --: |
+| TRACE with MiniLM | 69 of 81 | 472 tokens |
+| TRACE default | 66 of 81 | 456 tokens |
+| Plain MiniLM search | 65 of 81 | 63 tokens |
+| Plain keyword search | 62 of 81 | 145 tokens |
+| Decisions in a notes file | 43 of 81 | 281 tokens |
+| Whole history in a file | 81 of 81 | 1,386 tokens |
+
+These gaps are small, except for the notes file, which holds no chat. We fixed TRACE using these questions, so its two rows are not independent. On a second set, TRACE found 37 of 46, or 40 with MiniLM.
+
+In a coding pilot on an earlier build, a small local model solved 0 of 12 tasks without memory and 8 of 12 with TRACE. A plain notes file also reached 8. We have not shown that TRACE lowers a real bill.
+
+TRACE is weak at picking up unfinished work, and it adds your recorded decisions even to unrelated requests. [Full report and raw data](https://github.com/PruvCode/Trace/blob/main/launch-readiness/BENCHMARK_REPORT.md)
 
 ## How it works
 
@@ -149,7 +164,8 @@ To exclude a folder from automatic setup, add an empty `.trace-off` file. [Secur
 ## Known limitations
 
 - TRACE can miss the right memory or add something unneeded. Check important facts against the code.
-- Added memory also uses tokens. Savings depend on your project and are not guaranteed.
+- Added memory also uses tokens, and so do the descriptions of TRACE's tools. In our OpenCode demo the first request grew by about 1,500 tokens. Savings depend on your project and are not guaranteed.
+- Recorded decisions with no file attached are sent once per chat, even when the request is about something else.
 - For short, stable rules, a notes file your agent always reads is often enough.
 - Antigravity delivery uses a field its maker has marked as deprecated. Other versions may not work.
 - Codex uses the main checkout's hooks inside linked Git worktrees. Set up TRACE in the main checkout and in each worktree.
