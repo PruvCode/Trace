@@ -52,6 +52,18 @@ def production_bootstrap(run, cmd):
             time.sleep(10)
 
 
+def production_install(run, *cmd, **options):
+    # Each installer reads PyPI's index by itself, so one can still miss a release that another found.
+    for attempt in range(7):
+        try:
+            return run(*cmd, **options)
+        except RuntimeError:
+            if attempt == 6:
+                raise
+            print("Waiting before installing again with", cmd[0], flush=True)
+            time.sleep(10)
+
+
 def verify(root, candidate, mode):
     manifest = json.loads((candidate / "PACKAGE_MANIFEST.json").read_bytes())
     version = manifest["version"]
@@ -150,11 +162,14 @@ def verify(root, candidate, mode):
         venv = root / "pip-profile"
         run(interpreter, "-m", "venv", venv)
         folder = venv / ("Scripts" if os.name == "nt" else "bin")
-        run("pip", "install", "trace-recall", extra={"PATH": str(folder) + os.pathsep + env["PATH"]})
+        exact = f"trace-recall=={version}"
+        fresh = {"PIP_NO_CACHE_DIR": "1"}
+        production_install(run, "pip", "install", exact,
+                           extra={"PATH": str(folder) + os.pathsep + env["PATH"], **fresh})
         check(binary(folder))
-        run("pipx", "install", "trace-recall")
+        production_install(run, "pipx", "install", exact, extra=fresh)
         check(binary(profile / "pipx-bin"))
-        run("uv", "tool", "install", "trace-recall")
+        production_install(run, "uv", "tool", "install", "--refresh", exact)
         check(binary(profile / "uv-bin"))
         print("pip, pipx and uv tool installations passed")
 
