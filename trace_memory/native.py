@@ -228,14 +228,34 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
 
 
+def _codex_worktree(project: Path, raw: object) -> Path:
+    """Codex runs the main checkout's hooks inside linked worktrees. Return the worktree's own project if enrolled."""
+    from memory import worktrees
+
+    if not isinstance(raw, str) or not Path(raw).is_absolute():
+        return project
+    path = Path(raw).resolve()
+    if path.is_relative_to(project) and not any(
+            os.path.lexists(p / ".git") for p in (path, *path.parents) if p != project and p.is_relative_to(project)):
+        return project
+    for candidate in (path, *path.parents):
+        if receipt_path(candidate, "codex").is_file():
+            return candidate if worktrees.main_checkout(candidate) == project else project
+        if os.path.lexists(candidate / ".git"):
+            break
+    return project
+
+
 def _hook(host: str, project: Path, event: str) -> dict:
-    if not hook_enabled(project, host):
-        return {}
     raw = sys.stdin.buffer.read(MAX_PAYLOAD_BYTES + 1)
     try:
         payload = json.loads(raw) if len(raw) <= MAX_PAYLOAD_BYTES else None
     except (UnicodeError, json.JSONDecodeError, RecursionError):
         payload = None
+    if host == "codex" and isinstance(payload, dict):
+        project = _codex_worktree(project, payload.get("cwd"))
+    if not hook_enabled(project, host):
+        return {}
     if not isinstance(payload, dict):
         _diagnostic(project, host, "failed", "invalid_payload")
         print("TRACE native capture unavailable (invalid_payload)", file=sys.stderr)

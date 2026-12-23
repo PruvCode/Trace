@@ -1,4 +1,5 @@
 """Agents in different Git worktrees share conversations only after the main checkout opts in."""
+import io
 import json
 import subprocess
 from contextlib import closing
@@ -6,7 +7,7 @@ from contextlib import closing
 import pytest
 
 from memory import dialogue, message_context, semantic, store, task_library, worktrees
-from trace_memory import native, project
+from trace_memory import integrations, native, project
 from trace_memory.cli import main as cli
 
 QUESTION = "Which queue did we pick for background jobs?"
@@ -168,3 +169,41 @@ def test_automatic_setup_keeps_branches_separate(repo):
     (repo / "main" / ".agent-memory" / "initial-scope").write_text("key")
     with pytest.raises(project.TraceUserError, match="automatic setup"):
         worktrees.set_sharing(repo / "main", True)
+
+
+def test_codex_hooks_of_the_main_checkout_serve_an_enrolled_worktree(tmp_path, monkeypatch):
+    tmp_path = tmp_path.resolve()
+    main, tree, plain = tmp_path / "main", tmp_path / "tree", tmp_path / "plain"
+    main.mkdir()
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q"], cwd=main, check=True)
+    subprocess.run([*git, "commit", "-qm", "x", "--allow-empty"], cwd=main, check=True)
+    for path in (tree, plain):
+        subprocess.run([*git, "worktree", "add", "-q", "-b", path.name, str(path)], cwd=main, check=True)
+    for path in (main, tree):
+        project.init_project(path)
+        receipt = integrations.receipt_path(path, "codex")
+        receipt.parent.mkdir(exist_ok=True)
+        receipt.write_text(json.dumps({"host": "codex", "project": str(path), "phase": "installed"}))
+    project.init_project(plain)
+
+    def prompt(cwd, text):
+        raw = json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "s", "turn_id": text[:9],
+                          "cwd": str(cwd), "prompt": text}).encode()
+        stdin = type("In", (), {"buffer": io.BytesIO(raw)})()
+        monkeypatch.setattr("sys.stdin", stdin)
+        native._hook("codex", main, "UserPromptSubmit")
+
+    def saved(path):
+        with store.connect(project.db_path(path)) as conn:
+            return [row[0] for row in conn.execute("SELECT content FROM transcript_messages WHERE role = 'user'")]
+
+    prompt(tree, "Work in the tree.")
+    prompt(plain, "Nobody enrolled this worktree.")
+    prompt(main, "Work in main.")
+    native.service(main, "codex", "stop")
+    prompt(tree, "Main is paused.")
+    native.service(tree, "codex", "stop")
+    prompt(tree, "The tree is paused.")
+    assert saved(tree) == ["Work in the tree.", "Main is paused."]
+    assert saved(main) == ["Work in main."] and saved(plain) == []
