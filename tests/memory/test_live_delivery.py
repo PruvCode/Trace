@@ -111,6 +111,13 @@ def test_asking_to_continue_still_brings_the_latest_work(root):
     assert "export button" in turn(root, "Continue where we left off", 1)
 
 
+def test_a_recent_message_that_matches_is_sent_next_to_the_decisions(root):
+    decide(root, "Invoices are rounded to two decimals.")
+    remember(root, "older", "The mooring surcharge moves out of the code next.")
+    told = turn(root, "Continue moving the mooring surcharge out of the code", 1)
+    assert "two decimals" in told and "mooring surcharge moves" in told
+
+
 def test_the_same_message_is_not_in_both_the_brief_and_the_history(root):
     rule = "The billing service must use Postgres."
     remember(root, "older", rule)

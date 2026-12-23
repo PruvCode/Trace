@@ -73,7 +73,7 @@ _FINDING_DETAIL_KEYS = ("detail", "result", "rationale")
 
 _PICKS_UP = re.compile(
     r"\b(continue|resume|keep going|carry on|pick(?:ing)? (?:\w+ )?up|left off|where (?:were|are) we|what(?:'s| is) next"
-    r"|next steps?|finish|unfinished|last (?:time|session|chat)|previous(?:ly)?|earlier|yesterday|before|so far)\b", re.I)
+    r"|next steps?|finish|unfinished|last (?:time|session|chat)|previous(?:ly)?|earlier|yesterday|so far)\b", re.I)
 
 
 def _truncate(text: str, limit: int) -> tuple[str, bool]:
@@ -895,11 +895,11 @@ def get_session_start_context(
                     messages, prior_sessions = _tail_messages(conn, exclude_session_id, tail_limit, retired=retired)
                     if relevant:
                         max_chars = min(max_chars, MAX_TASK_CHARS)
+                        stats["relevant_items"] = len(relevant)  # Before dropping those that are also recent.
                         seen = {m["text"] for m in messages}
                         relevant = [m for m in relevant if m["text"] not in seen]
                         # _select keeps the END of the list first, so relevant hits win.
                         messages += list(reversed(relevant))
-                        stats["relevant_items"] = len(relevant)
         finally:
             conn.close()
     except Exception:
