@@ -220,7 +220,7 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
         semantic.index_conversations_later(shared or db)
     if stopped:
         return {}
-    context = dialogue.recall(db, session, prompt)
+    context = dialogue.deliver(db, session, prompt)
     if not context:
         return {}
     if host == "antigravity":

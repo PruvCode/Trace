@@ -183,7 +183,7 @@ def evidence(root, db, text, session):
     import re
 
     query = redact.redact_text(text)[:2000]
-    block = dialogue.recall(db, session, query)
+    block = dialogue.deliver(db, session, query)
     eng = query_intelligence.analyze(query)
     route, _ = context_manager.assess_activation(eng, has_relevant_memory=bool(block))
     if route == "BYPASS":
