@@ -1,6 +1,6 @@
 # Security and privacy report
 
-Date: 2026-12-23. Code: branch `launch-readiness`, up to `fa2b8d0`. Checks ran on one Apple silicon Mac.
+Date: 2026-12-23. Code: branch `launch-readiness`, up to `6f9e576`. Checks ran on one Apple silicon Mac.
 
 ## Result
 
