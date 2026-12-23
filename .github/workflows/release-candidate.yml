@@ -42,7 +42,7 @@ jobs:
         include:
           # Apple silicon machines are scarce, and GitHub cancels a job that waits 15 minutes for one.
           # One machine checks every Python version, so a release waits for one instead of three.
-          - os: macos-15
+          - os: macos-latest
             python: all
             versions: |
               3.11
