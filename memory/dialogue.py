@@ -7,21 +7,91 @@ import json
 import sqlite3
 import time
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 
 from memory import redact, store, synthetic, transcript
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 3_000
+MAX_TURN_LOG_BYTES = 64 * 1024 * 1024
 
 
-def capture(db: Path, host: str, session: str, role: str, content: str, turn: str | None) -> bool:
+def _source_id(host: str, session: str, role: str, turn: str) -> str:
+    identity = json.dumps([session, role, turn], ensure_ascii=True)
+    return f"{host}:hook:{hashlib.sha256(identity.encode()).hexdigest()}"
+
+
+def _session_log(host: str, session: str, payload: dict) -> Path | None:
+    raw = payload.get("transcript_path")
+    if host != "claude" or not isinstance(raw, str) or not Path(raw).is_absolute():
+        return None
+    path = Path(raw)
+    return path if path.name == f"{session.removeprefix('claude:')}.jsonl" and path.is_file() else None
+
+
+def open_turn(db: Path, host: str, session: str, turn: str | None, payload: dict) -> None:
+    """Note where the host's log stands, so the end of the turn reads only what the turn added."""
+    log = _session_log(host, session, payload)
+    if turn is None or log is None:
+        return
+    with closing(store.connect(db)) as conn, conn:
+        store.ensure_capture_schema(conn)
+        conn.execute("DELETE FROM monitor_cursors WHERE project_name = ?", (session,))
+        store.set_monitor_cursors(conn, session, {turn: log.stat().st_size})
+
+
+def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payload: dict) -> bool:
+    """Save what the user sent while Claude Code was working.
+
+    No prompt hook fires for those messages; only the host's own log has them. A turn that
+    began while capture was paused was never opened, so nothing in it is read.
+    """
+    log = _session_log(host, session, payload)
+    if turn is None or log is None:
+        return False
+    with closing(store.connect(db)) as conn:
+        store.ensure_capture_schema(conn)
+        start = store.get_all_monitor_cursors(conn, session).get(turn)
+        opened = conn.execute("SELECT 1 FROM transcript_messages WHERE source_id = ?",
+                              (_source_id(host, session, "user", turn),)).fetchone()
+    if start is None:
+        return False
+    saved = False
+    try:
+        handle = log.open("rb")
+    except OSError:
+        return False  # The reply is still saved when the log cannot be read.
+    with handle:
+        handle.seek(max(start, log.stat().st_size - MAX_TURN_LOG_BYTES))
+        for line in handle:
+            if b'"queued_command"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+                item = row["attachment"]
+                if (item["type"] != "queued_command" or item["commandMode"] != "prompt"
+                        or item["origin"]["kind"] != "human" or row.get("isSidechain")):
+                    continue
+                text, key, sent = item["prompt"], row["uuid"], row["timestamp"]
+                if isinstance(text, list):
+                    text = "\n".join(part["text"] for part in text if part.get("type") == "text")
+                sent = datetime.fromisoformat(sent).astimezone(timezone.utc).isoformat(timespec="seconds")
+            except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+                continue  # A line cut short, or one that only quotes the marker.
+            if isinstance(text, str) and isinstance(key, str):
+                saved |= capture(db, host, session, "user", text, key, sent=sent, mid_turn=opened is not None)
+    return saved
+
+
+def capture(db: Path, host: str, session: str, role: str, content: str, turn: str | None,
+            *, sent: str | None = None, mid_turn: bool = False) -> bool:
     if not content.strip() or synthetic.is_synthetic_memory_text(content):
         return False
     clean = redact.redact_text(content)
     # Shortcut: replay is content-deduplicated when the host supplies no stable turn ID.
-    identity = json.dumps([session, role, turn or clean], ensure_ascii=True)
-    source_id = f"{host}:hook:{hashlib.sha256(identity.encode()).hexdigest()}"
+    source_id = _source_id(host, session, role, turn or clean)
+    metadata = {"agent": host, "source": "native_hook", **({"mid_turn": True} if mid_turn else {})}
     for attempt in range(3):
         try:
             with closing(store.connect(db)) as conn, conn:
@@ -34,8 +104,8 @@ def capture(db: Path, host: str, session: str, role: str, content: str, turn: st
                 )
                 transcript.record_message(
                     conn, autocommit=False, session_id=session, role=role,
-                    content=clean[:MAX_MESSAGE_CHARS], metadata={"agent": host, "source": "native_hook"},
-                    source_id=source_id,
+                    content=clean[:MAX_MESSAGE_CHARS], metadata=metadata,
+                    source_id=source_id, timestamp=sent,
                 )
             return True
         except sqlite3.OperationalError as exc:

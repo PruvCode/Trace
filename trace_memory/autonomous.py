@@ -271,6 +271,7 @@ def handle(host, payload):
         turn = native._identifier(payload.get("turn_id") or payload.get("prompt_id"))
         if scope(payload["cwd"], host) != selected or key != identity(root):
             return {}
+        (dialogue.capture_mid_turn if stopped else dialogue.open_turn)(db, host, session, turn, payload)
         dialogue.capture(db, host, session, "assistant" if stopped else "user", text, turn)
     finally:
         lock.release()
