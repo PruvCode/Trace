@@ -8,7 +8,7 @@ Prepared 2026-12-23 from the repository, the live HN pages and each alternative'
 
 | Item | Why it matters |
 | --- | --- |
-| **PyPI still serves 0.1.4.** 0.1.5 is tagged but not published, and the audit fixes are on this branch only. | Anyone who tries TRACE today gets the version where recall stops after a chat's first turn, linked Codex worktrees save nothing, and `trace init` can leave the database readable by other accounts. Release first. |
+| **PyPI serves 0.1.5.** The audit fixes are in 0.1.6, which is not published. | Anyone who tries TRACE today gets the version where recall stops after a chat's first turn, linked Codex worktrees save nothing, and `trace init` can leave the database readable by other accounts. Release first. |
 | **`trace doctor` fails on macOS as written.** `/usr/bin/trace` is Apple's tool. | It is the first check in the current README. Use the full path that setup prints. |
 | **Code scanning shows 93 or more open alerts** in the baseline audit, one marked critical. Each group has since been read; see [SECURITY_REPORT.md](SECURITY_REPORT.md). | None is a confirmed open vulnerability. They are still open on GitHub, so expect the question. |
 | **Internal work logs are public** in `docs/autopilot` and `docs/engineering-audit`. | They show AI agents doing and auditing much of the work. They also hold older, less favourable results. Readers will find them. Decide what you want to say first. |

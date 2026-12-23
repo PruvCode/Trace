@@ -6,8 +6,8 @@
 
 | Gate | State | Evidence |
 |---|---|---|
-| Published install works on tested systems | INCOMPLETE | 0.1.4 on PyPI works. 0.1.5 waits for a GitHub Mac. 0.1.6 does not exist yet. [INSTALLATION_MATRIX.md](INSTALLATION_MATRIX.md) |
-| No new test failures | PASS locally | 1,203 passed (basic install) and 1,222 passed (with word vectors) at `6f9e576`. CI has not seen this branch |
+| Published install works on tested systems | INCOMPLETE | 0.1.5 is on PyPI and passed a fresh install. 0.1.6 does not exist yet. [INSTALLATION_MATRIX.md](INSTALLATION_MATRIX.md) |
+| No new test failures | PASS locally | 1,204 passed (basic install) and 1,223 passed (with word vectors) on the 0.1.6 commit. CI has not seen this branch |
 | No confirmed critical vulnerability open | PASS | [SECURITY_REPORT.md](SECURITY_REPORT.md) |
 | Integration claims match behaviour | PASS for Codex, Claude Code and OpenCode | [INTEGRATION_VERIFICATION.md](INTEGRATION_VERIFICATION.md) |
 | Antigravity checked live | INCOMPLETE | Not run in this round |
@@ -23,7 +23,7 @@
 
 Each step marked **owner** needs the owner's yes.
 
-1. Wait until 0.1.5 is on PyPI. Its publish run is already going.
+1. Done: 0.1.5 is on PyPI.
 2. **Owner:** push `launch-readiness` and open a pull request. Wait for CI on Linux, Windows and macOS.
 3. Done: `CHANGELOG.md` and `trace_memory/__init__.py` say 0.1.6.
 4. **Owner:** merge when green.

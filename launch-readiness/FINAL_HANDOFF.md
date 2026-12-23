@@ -6,8 +6,8 @@ Date: 2026-12-23. Branch: `launch-readiness`, from `c9cc9f1` (the 0.1.5 release 
 
 The code on this branch is ready for a release. The launch is not, until these are done:
 
-1. 0.1.5 is on PyPI. It waits for a GitHub Mac.
-2. This branch passes CI and ships as **0.1.6**. People who install today get 0.1.4, which has the problems listed below.
+1. Done: 0.1.5 is on PyPI, with a GitHub release.
+2. This branch passes CI and ships as **0.1.6**. People who install today get 0.1.5, which has the problems listed below.
 3. The website is corrected ([WEBSITE_CHANGES.md](WEBSITE_CHANGES.md)). It says MIT on one page; the licence is Apache 2.0.
 
 Lead with what the evidence supports: automatic memory across agents, on your machine, with project separation. Do **not** claim TRACE beats plain search, or that it lowers a bill. The tests do not show either.
@@ -38,20 +38,20 @@ Lead with what the evidence supports: automatic memory across agents, on your ma
 
 | Test | Result |
 |---|---|
-| Full suite, basic install | 1,203 passed, 42 skipped |
-| Full suite, with word vectors | 1,222 passed, 23 skipped |
+| Full suite, basic install | 1,204 passed, 42 skipped |
+| Full suite, with word vectors | 1,223 passed, 23 skipped |
 | Live Codex 0.163.0 and Claude Code 2.1.295, 11 checks each | All passed on `570fe69` |
 | Live OpenCode 2.2.5 and Codex with Claude Code together | Passed on `570fe69` |
 | Live Codex 0.180.0, Claude Code 2.1.357, OpenCode 2.4.3 | Passed earlier on this branch. OpenCode fails check 11 |
 | Memory questions | See [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md) |
 | Demo with a real hosted model | 6 of 6 |
-| New one-Mac release check, run on this Mac | Python 3.11 passed. 3.12 and 3.13 had not finished when this was written. An earlier try timed out on a slow download |
+| New one-Mac release check, run on this Mac | Python 3.11 passed. 3.12 stopped on the 5 minute download limit, on a slow connection. 3.13 did not run |
 
 `6f9e576` came after the live checks. It only stops memory for greetings.
 
 ## Why CI was red
 
-No test failed. GitHub cancels a job that waits 15 minutes for a machine. `main` failed for that reason and is green after a re-run. The 0.1.5 publish needs a `macos-15` machine for Python 3.11, and has missed it repeatedly. The same check passed on this Mac.
+No test failed. GitHub cancels a job that waits 15 minutes for a machine. `main` failed for that reason and is green after a re-run. The 0.1.5 publish needed a `macos-15` machine for Python 3.11 and missed it seven times. It got one on attempt 8 and published. The check after publishing then installed 0.1.4, because PyPI's index was behind; it passed on attempt 9. That check now asks for the exact version and waits.
 
 ## Not verified
 
