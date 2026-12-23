@@ -11,10 +11,10 @@ TRACE Memory Explorer adds an interactive, multilayer engineering knowledge grap
 uvx --from trace-recall trace bootstrap
 
 # Initialize TRACE in your project (if not already initialized)
-trace init /path/to/your/project
+uvx --from trace-recall trace init /path/to/your/project
 
 # Export the unified graph + install/upgrade the Obsidian plugin (vault must be OUTSIDE the project)
-trace obsidian --project /path/to/your/project \
+uvx --from trace-recall trace obsidian --project /path/to/your/project \
                --vault /path/to/obsidian-vault \
                --graph \
                --include-history \

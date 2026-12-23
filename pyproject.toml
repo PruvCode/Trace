@@ -14,7 +14,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 license-files = ["LICENSE", "LICENSE-MIT", "NOTICE"]
-description = "Local project memory and code search for AI coding agents across sessions."
+description = "Open-source memory layer for AI coding agents that reduces unnecessary context consumption across coding sessions."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
@@ -38,9 +38,11 @@ dependencies = [
 ]
 
 [project.urls]
+Homepage = "https://tracememoryai.vercel.app/"
 Repository = "https://github.com/PruvCode/Trace"
 Issues = "https://github.com/PruvCode/Trace/issues"
 Documentation = "https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md"
+Changelog = "https://github.com/PruvCode/Trace/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 provider = ["openai>=1.0"]

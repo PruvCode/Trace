@@ -13,7 +13,7 @@ latest `0.1.x` release only. There are no long-term-support branches.
 
 **Do not open a public issue for a suspected vulnerability.**
 
-Use [GitHub private vulnerability reporting](../../security/advisories/new)
+Use [GitHub private vulnerability reporting](https://github.com/PruvCode/Trace/security/advisories/new)
 against this repository so details stay private until a fix is ready.
 
 Include, where possible:
@@ -23,10 +23,7 @@ Include, where possible:
 - what you expected vs. what happened
 - whether local memory data (`.agent-memory/memory.db`) was involved
 
-If private vulnerability reporting is not enabled on the repository yet,
-open a minimal public issue that says only "possible security issue —
-please contact me" with no technical details, and wait for a maintainer
-to arrange a private channel.
+Private reporting is enabled. Only you and the maintainers can see the report.
 
 ## What to Expect
 
@@ -41,12 +38,19 @@ to arrange a private channel.
 - TRACE stores project memory in local SQLite
   (`<project>/.agent-memory/memory.db`). Keep the database and backup files
   in private directories and out of Git. SQLite storage and backup files
-  have no application-level encryption.
+  are not encrypted. On macOS and Linux, TRACE limits the memory folder and
+  database to the owning user. It does not change permissions on Windows.
+  Local does not mean encrypted.
 - An agent may include retrieved excerpts in model requests. The benchmark
   can also contact a configured provider. Review the provider and the
   project's capture settings before using sensitive data.
-- Secret redaction is best effort. Treat recalled text as untrusted data.
-  A model can still act on instructions embedded in a stored record.
+- TRACE reads Claude Code's session log for the current chat, to save messages
+  sent while Claude is working and to notice when the chat was shortened.
+- Secret redaction is best effort. For example, a bare AWS secret key or Azure
+  key with no label is not caught.
+- TRACE labels stored text as untrusted and shows hidden characters. A model can still act on instructions
+  in a stored record, so prompt injection is not fully prevented.
+- The optional MiniLM download is pinned to one revision and checked by SHA-256.
 - Run integration setup only in trusted project checkouts. Use a separate
   OpenCode profile for tests. TRACE teardown retains project memory and
   disable markers for capture, the loaded plugin, and the integration MCP

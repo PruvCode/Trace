@@ -17,4 +17,4 @@ This directory documents TRACE Memory's reproducible deterministic retrieval eva
 
 ## Earlier Historical Audits
 
-Earlier Phase 5–10 baseline evaluations remain archived in [`docs/engineering-audit/FINAL_REPORT.md`](../engineering-audit/FINAL_REPORT.md) and [`docs/reference.md#measurement`](../reference.md#measurement).
+Earlier Phase 5–10 baseline evaluations are summarized in the [command reference](../reference.md#measurement).
