@@ -1,6 +1,6 @@
 # TRACE changelog
 
-## Unreleased
+## [v0.1.6](https://github.com/PruvCode/Trace/releases/tag/v0.1.6) · Beta
 
 - Codex and Claude Code now get memory for new topics later in the same chat, not only at the start.
 - In Codex, Claude Code and OpenCode, do not send a chat the same memory twice. If Claude Code shortens the chat, TRACE can send it again.
