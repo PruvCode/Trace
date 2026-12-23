@@ -18,6 +18,7 @@ FTS5 is an implementation detail of this backend; callers only see dicts.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import stat
@@ -197,9 +198,25 @@ def require_local_storage(root: Path, db: Path) -> Path:
     return db
 
 
+def _keep_private(db_path: Path) -> None:
+    """Conversations are stored unencrypted, so no other account on the machine may read them."""
+    if os.name == "nt" or db_path.parent.name != ".agent-memory":
+        return
+    try:
+        if not db_path.exists():
+            os.close(os.open(db_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        for path, mode in ((db_path.parent, 0o700), (db_path, 0o600)):
+            info = path.lstat()  # Databases made by older versions followed the umask.
+            if info.st_mode & 0o077 and info.st_uid == os.getuid() and not stat.S_ISLNK(info.st_mode):
+                path.chmod(mode)
+    except OSError:
+        pass  # Another process created it first, or SQLite reports the storage problem.
+
+
 def connect(db_path: Path) -> sqlite3.Connection:
     """Open the workspace-local database (parents created on demand)."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    _keep_private(db_path)
     conn = sqlite3.connect(str(db_path), timeout=30.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 5000")
