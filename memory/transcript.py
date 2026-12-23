@@ -23,6 +23,9 @@ from memory import synthetic
 ROLES = frozenset({"user", "assistant", "system", "tool"})
 DECISION_WORDS = ("approved", "agreed", "decided", "decision", "must", "never", "requires")
 
+# A message sent while the agent was working belongs to the turn already running.
+_STARTS_TURN = "role = 'user' AND json_extract(metadata, '$.mid_turn') IS NULL"
+
 _ACTIVE_EVIDENCE = """NOT EXISTS (
     SELECT 1 FROM event_evidence retired
     WHERE retired.transcript_id = tm.id AND retired.event_id IN (SELECT value FROM json_each(?))
@@ -312,7 +315,7 @@ def _turn_messages(conn, clauses, params, session, head) -> list[TranscriptMessa
     rows = conn.execute(
         f"SELECT tm.* FROM transcript_messages tm WHERE {' AND '.join([*clauses, 'tm.session_id = ?'])}"
         " AND tm.id >= ? AND tm.id < coalesce((SELECT min(id) FROM transcript_messages WHERE session_id = ?"
-        " AND role = 'user' AND id > ?), 9223372036854775807) ORDER BY tm.id",
+        f" AND {_STARTS_TURN} AND id > ?), 9223372036854775807) ORDER BY tm.id",
         (*params, session, head, session, head)).fetchall()
     # Rows saved before notices were removed at capture still carry them.
     return [replace(m, content=synthetic.without_host_notices(m.content)) if m.role == "user" else m
@@ -323,7 +326,7 @@ def _replacements(conn, clauses, params) -> Iterator[list[TranscriptMessage]]:
     """Recent turns that announce a replacement, newest first."""
     rows = conn.execute(
         "SELECT tm.session_id, coalesce((SELECT max(id) FROM transcript_messages WHERE session_id = tm.session_id"
-        " AND role = 'user' AND id <= tm.id), tm.id), tm.content FROM transcript_messages tm"
+        f" AND {_STARTS_TURN} AND id <= tm.id), tm.id), tm.content FROM transcript_messages tm"
         " JOIN transcript_messages_fts ON transcript_messages_fts.rowid = tm.id"
         f" WHERE {' AND '.join([*clauses, 'transcript_messages_fts MATCH ?'])}"
         " ORDER BY transcript_messages_fts.rowid DESC LIMIT 200",
@@ -340,12 +343,12 @@ def _similar_turns(conn, query, clauses, params) -> dict[tuple[str, int], float]
     from memory import semantic
 
     # shortcut: compares the newest 4,000 messages; store vectors per turn if older ones must match by meaning.
-    rows = conn.execute(f"SELECT tm.id, tm.session_id, tm.role, tm.content FROM transcript_messages tm"
+    rows = conn.execute(f"SELECT tm.id, tm.session_id, {_STARTS_TURN}, tm.content FROM transcript_messages tm"
                         f" WHERE {' AND '.join(clauses)} ORDER BY tm.id DESC LIMIT 4000", params).fetchall()[::-1]
     scores = semantic.message_scores(conn, query, [(row[0], row[3]) for row in rows])
     heads, best = {}, {}
-    for message_id, session, role, _ in rows:
-        if role == "user" or session not in heads:
+    for message_id, session, starts_turn, _ in rows:
+        if starts_turn or session not in heads:
             heads[session] = message_id
         head = (session, heads[session])
         best[head] = max(best.get(head, 0.0), scores.get(message_id, 0.0))
@@ -372,8 +375,8 @@ def search_turns(conn: sqlite3.Connection, query: str, limit: int = 3, **scope) 
     for term, match in terms.items():
         # shortcut: a very common word is read from its newest 2,000 hits; persist turn ids if that misses.
         heads = {tuple(row) for row in conn.execute(
-            "SELECT tm.session_id, coalesce((SELECT max(ask.id) FROM transcript_messages ask WHERE ask.session_id ="
-            " tm.session_id AND ask.role = 'user' AND ask.id <= tm.id), tm.id) FROM transcript_messages tm"
+            "SELECT tm.session_id, coalesce((SELECT max(id) FROM transcript_messages WHERE session_id ="
+            f" tm.session_id AND {_STARTS_TURN} AND id <= tm.id), tm.id) FROM transcript_messages tm"
             " JOIN transcript_messages_fts ON transcript_messages_fts.rowid = tm.id"
             f" WHERE {where} ORDER BY transcript_messages_fts.rowid DESC LIMIT 2000", (*params, f"content : ({match})"))}
         weights[term] = math.log(1 + (max(total, len(heads)) - len(heads) + 0.5) / (len(heads) + 0.5))

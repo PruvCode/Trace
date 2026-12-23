@@ -3,6 +3,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 import pytest
 
@@ -270,3 +271,26 @@ def test_unknown_hook_client_cannot_select_receipt_path(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["trace", "../other"])
     auto.main()
     assert json.loads(capsys.readouterr().out) == {}
+
+
+def test_a_message_sent_mid_turn_is_saved(setup, monkeypatch):
+    root, _ = setup
+    repo = root / "repo"
+    repo.mkdir()
+    log = root.parent / "s.jsonl"
+    log.write_text("", encoding="utf-8")
+    monkeypatch.setattr(auto, "evidence", lambda *a, **k: "")
+    original = auto.subprocess.Popen
+    monkeypatch.setattr(auto.subprocess, "Popen", lambda args, **kwargs:
+                        None if "trace_memory.autonomous" in args else original(args, **kwargs))
+    event = dict(cwd=str(repo), session_id="s", prompt_id="t1", transcript_path=str(log))
+    auto.handle("claude", dict(event, hook_event_name="UserPromptSubmit", prompt="Record the demo."))
+    log.write_text(json.dumps({
+        "uuid": "u1", "timestamp": "2026-12-22T17:15:53.787Z",
+        "attachment": {"type": "queued_command", "commandMode": "prompt", "origin": {"kind": "human"},
+                       "prompt": "Use a larger data set."}}) + "\n", encoding="utf-8")
+    auto.handle("claude", dict(event, hook_event_name="Stop", last_assistant_message="Recorded."))
+    with closing(sqlite3.connect(auto.database(repo, auto.identity(repo)))) as conn:
+        assert [row[0] for row in conn.execute(
+            "SELECT content FROM transcript_messages WHERE role <> 'system' ORDER BY id")] == [
+                "Record the demo.", "Use a larger data set.", "Recorded."]

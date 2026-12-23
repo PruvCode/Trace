@@ -199,6 +199,8 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
     role = "assistant" if stopped else "user"
     content = _text(payload.get("last_assistant_message")) if stopped else prompt
     try:
+        # Before the reply, so the conversation stays in order.
+        (dialogue.capture_mid_turn if stopped else dialogue.open_turn)(db, host, session, turn, payload)
         if dialogue.capture(db, host, session, role, content, turn):
             _diagnostic(project, host, "saved")
     except sqlite3.Error as exc:

@@ -4,6 +4,8 @@
 
 - Do not save Claude Code's background-task notifications and system reminders as the user's
   words, and leave them out of the recall query. Recall skips the ones saved earlier.
+- Save messages sent to Claude Code while it is still working. No hook fires for them, so TRACE
+  reads them from the session log Claude Code names, only the part the current turn added.
 - List a recorded decision or finding first when it covers most of the question, ahead of long
   replies that only mention the same words.
 - Mark an older turn as replaced only when the sentence announcing a replacement is about the
