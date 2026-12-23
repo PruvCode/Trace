@@ -56,13 +56,24 @@ def _record(**fields: object) -> str:
     return _INVISIBLE.sub(lambda m: json.dumps(m.group(), ensure_ascii=True)[1:-1], line)
 
 
-def is_synthetic_memory_text(content: object) -> bool:
-    """Report whether text is TRACE-generated synthetic memory.
+# Claude Code delivers these through the prompt, ahead of anything the user typed.
+_HOST_NOTICES = re.compile(r"\A(?:\s*<(system-reminder|task-notification)>.*?</\1>)+\s*", re.S)
 
-    Non-string input never matches. Only the exact stable label prefix
-    matches, so genuine conversation content is unaffected.
+
+def without_host_notices(content: str) -> str:
+    """The user's own words, without the notices their agent put in front of them."""
+    return _HOST_NOTICES.sub("", content, count=1)
+
+
+def is_synthetic_memory_text(content: object) -> bool:
+    """Report whether text is TRACE's own memory block or only automated host notices.
+
+    Non-string input never matches. Only the exact stable label prefix or a
+    message made up entirely of notices matches, so genuine conversation
+    content is unaffected.
     """
-    return isinstance(content, str) and content.startswith(SYNTHETIC_LABEL)
+    return isinstance(content, str) and (
+        content.startswith(SYNTHETIC_LABEL) or bool(content.strip()) and not without_host_notices(content))
 
 
 def _decision_record(item: dict) -> str:
@@ -170,7 +181,7 @@ def render_brief_block(brief_text: str) -> str:
     clean = (brief_text or "").strip()
     if not clean:
         return ""
-    if is_synthetic_memory_text(clean):
+    if clean.startswith(SYNTHETIC_LABEL):
         return clean
     return "\n".join([BRIEF_TITLE, clean, BRIEF_FOOTER])
 
@@ -180,6 +191,6 @@ def render_rules_block(notes_text: str) -> str:
     clean = (notes_text or "").strip()
     if not clean:
         return ""
-    if is_synthetic_memory_text(clean):
+    if clean.startswith(SYNTHETIC_LABEL):
         return clean
     return "\n".join([RULES_TITLE, clean, SYNTHETIC_FOOTER])

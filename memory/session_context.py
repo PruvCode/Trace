@@ -171,6 +171,16 @@ def _query_terms(text: str, limit: int = 16) -> list[str]:
 
 _usable_message = transcript_mod.is_usable
 
+# A recorded finding that contains more than this share of a question's words leads the conversation about it.
+_FINDING_COVERAGE = 0.5
+_LEADING_FINDINGS = 3
+
+
+def _asks(msg: transcript_mod.TranscriptMessage) -> bool:
+    text = msg.content.strip()
+    return msg.role == "user" and (
+        text.endswith("?") or text.split(maxsplit=1)[0].casefold() in store_mod._QUESTION_OPENERS)
+
 
 def search_context(
     conn: sqlite3.Connection, query: str, limit: int = 10, *, semantic: bool | None = None,
@@ -233,7 +243,8 @@ def search_context(
             )
 
         sufficient = any(
-            credible(event.search_tier, f"{event.symbol or ''} {_finding_text(event.payload)}") for event in events
+            credible(event.search_tier, text) or transcript_mod.query_coverage(parsed.text, text) > _FINDING_COVERAGE
+            for event in events for text in [f"{event.symbol or ''} {_finding_text(event.payload)}"]
         ) or any(
             credible(msg.search_tier, msg.content)
             for msg in messages
@@ -315,7 +326,17 @@ def search_context(
         turns = transcript_mod.search_turns(
             conn, parsed.text, unassigned_only=True, exclude_superseded=list(episodic_mod.superseded_map(conn)))
         if turns:
+            # A finding is short and was kept on purpose, so one that covers most of the question beats a long
+            # turn that merely mentions its words. A short statement that covers more still comes first.
+            stated = max((transcript_mod.query_coverage(parsed.text, msg.content) for turn in turns for msg in turn.messages
+                          if not turn.replaced_by and len(msg.content) <= MAX_ITEM_CHARS and not _asks(msg)), default=0)
             candidates = [row for row in candidates if row[3]["kind"] == "event"]
+            covered = {row[3]["id"]: transcript_mod.query_coverage(
+                parsed.text, f"{row[3]['symbol'] or ''} {row[3]['content']}") for row in candidates}
+            leading = sorted((key for key, share in covered.items() if share > _FINDING_COVERAGE and share >= stated),
+                             key=covered.get, reverse=True)[:_LEADING_FINDINGS]
+            candidates = [(0, row[1], leading.index(row[3]["id"]), row[3]) if row[3]["id"] in leading else row
+                          for row in candidates]
             for order, turn in enumerate(turns):
                 replaced = {"replaced_by": turn.replaced_by} if turn.replaced_by else {}
                 # A recorded finding outranks an echo of this question and a turn that only sounds similar.

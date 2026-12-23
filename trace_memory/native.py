@@ -169,7 +169,7 @@ def _workspace_matches(project: Path, raw: object, *, exact: bool = False) -> bo
 
 
 def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
-    from memory import dialogue
+    from memory import dialogue, synthetic
 
     if host == "antigravity":
         roots = payload.get("workspacePaths")
@@ -185,7 +185,7 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
                 or payload.get("agent_id") or payload.get("agent_type")):
             return {}
         session = _identifier(payload.get("session_id"))
-        prompt = _text(payload.get("prompt"))
+        prompt = synthetic.without_host_notices(_text(payload.get("prompt")))
         turn = _identifier(payload.get("turn_id" if host == "codex" else "prompt_id"))
     if session is None:
         return {}
