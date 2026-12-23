@@ -375,6 +375,9 @@ def test_opencode_v2_plugin_repeated_context_hook_never_stacks_and_marks_reapply
         encoding="utf-8",
     )
     proc = subprocess.run([node, str(runner)], capture_output=True, text=True, check=True)
+    # The plugin's helper starts the real capture monitor outside this process.
+    from memory.opencode_service import get_service
+    get_service(tmp_path).stop()
     counts = json.loads(proc.stdout.strip().splitlines()[-1])
     assert counts["c1"] == 2 and counts["c2"] == 2  # never >1 brief message
     rlog = [json.loads(l) for l in (tmp_path / ".agent-memory" / "retrieval.log").read_text().splitlines() if l.strip()]

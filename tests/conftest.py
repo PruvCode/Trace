@@ -128,3 +128,22 @@ def seeded_deps(repo_root: Path):
     deps_dir = repo_root / "fixtures" / "deps_repo"
     head = ensure_seeded_deps(deps_dir)
     return deps_dir, head
+
+
+@pytest.fixture(autouse=True)
+def _stop_capture_monitors(monkeypatch):
+    """Setup starts a real background monitor. End the ones a test leaves behind."""
+    from memory.opencode_service import OpenCodeCaptureService as Service
+
+    started, spawn = [], Service._spawn
+
+    def tracked(self):
+        started.append(spawn(self))
+        return started[-1]
+
+    monkeypatch.setattr(Service, "_spawn", tracked)
+    yield
+    for process in started:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=10)
