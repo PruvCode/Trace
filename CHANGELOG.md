@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add `trace decisions`, which lists decisions found in saved conversations. Nothing is recorded
+  until you run `trace decisions accept ID`; `reject` hides a suggestion for good.
+- Tell agents to record decisions as they are settled. The tool description used to say that
+  decisions were already captured, so agents skipped it.
 - Do not save Claude Code's background-task notifications and system reminders as the user's
   words, and leave them out of the recall query. Recall skips the ones saved earlier.
 - Save messages sent to Claude Code while it is still working. No hook fires for them, so TRACE

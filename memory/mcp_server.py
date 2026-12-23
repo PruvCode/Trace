@@ -268,10 +268,11 @@ def record_event(
     evidence: list[dict] | None = None,
     message: str | None = None,
 ) -> dict:
-    """Record an agent finding with message text. The repo defaults to the current project.
+    """Record a decision or finding with message text. The repo defaults to the current project.
 
-    User requirements and decisions are already captured automatically from transcripts;
-    call only for new agent findings not already stated by the user.
+    TRACE saves the conversation but does not turn it into decisions. When one is settled, record it:
+    a choice the user made or approved, a constraint they set, a cause you found, an approach that failed.
+    Say what was decided and why in one or two sentences. Skip progress updates.
     status: hypothesis or observed ("verified" is reserved for CLI/test outcomes).
     supersedes: event ids replaced. acceptance: text checks. file: linked source file.
     task_id: project task id. evidence: [{type: "transcript", message_id: 1}] or git ref.

@@ -243,6 +243,19 @@ plugin that passes the first prompt to the retrieval helper over standard input.
 Restart OpenCode to load the plugin. If the TRACE monitor was already running
 when you upgraded, run `trace service restart` to load the new capture code.
 
+## Reviewing suggested decisions
+
+```bash
+trace decisions
+trace decisions accept ID --message "Optional clearer wording"
+trace decisions reject ID
+```
+
+TRACE looks for plain statements such as "let's use Postgres" or "don't retry POST requests" in
+saved conversations. It works offline with fixed patterns, so it misses some decisions and suggests
+some that are not. Nothing is recorded until you accept it. An accepted decision links to the message
+it came from. Long pasted documents, quotes, code and private task conversations are skipped.
+
 ## Task context and evidence
 
 Use `trace task bind-session TASK_ID SESSION_ID` to give a captured OpenCode

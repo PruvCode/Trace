@@ -488,6 +488,15 @@ def get_recent_conversation(
     return [_row_to_message(row) for row in reversed(rows)]
 
 
+def newest_messages(conn: sqlite3.Connection, limit: int) -> list[TranscriptMessage]:
+    """Newest usable user and assistant messages outside private tasks, without host notices."""
+    clauses, params = _scope(conn, conversation_only=True, unassigned_only=True)
+    rows = conn.execute(f"SELECT tm.* FROM transcript_messages tm WHERE {' AND '.join(clauses)}"
+                        " ORDER BY tm.id DESC LIMIT ?", (*params, limit)).fetchall()
+    return [replace(m, content=synthetic.without_host_notices(m.content)) if m.role == "user" else m
+            for m in map(_row_to_message, rows) if is_usable(conn, m)]
+
+
 def session_parent(conn: sqlite3.Connection, session_id: str) -> str | None:
     """Parent session id recorded at capture time (subagent sessions), if any."""
     row = conn.execute(
