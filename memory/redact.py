@@ -129,6 +129,10 @@ _PATTERNS: tuple = (
     (re.compile(r"(?<![A-Za-z0-9_\-.])SG\.[A-Za-z0-9_\-]{16,128}\.[A-Za-z0-9_\-]{16,128}"), _R),  # SendGrid
     (re.compile(r"\b(?:gsk|xai)[_-][A-Za-z0-9]{20,512}"), _R),                 # Groq, xAI
     (re.compile(r"\b(?:shpat_|shpss_|whsec_|dop_v1_|dckr_pat_|glsa_|pplx-|ya29\.)[A-Za-z0-9_\-.]{16,512}"), _R),
+    (re.compile(r"\b(?:xapp-|sbp_|sb_secret_|lin_api_|ntn_|r8_|tvly-|nfp_|figd_|PMAK-|ATATT3|sq0(?:atp|csp)-|dp\.pt\.|"
+                r"vcp_|cfat_)[A-Za-z0-9_\-=.]{16,512}"), _R),  # Slack app, Supabase, Linear, Notion, Replicate, Tavily and others
+    (re.compile(r"\b(?:dapi|SK|key-)[0-9a-f]{32}\b"), _R),                    # Databricks, Twilio, Mailgun
+    (re.compile(r"(?<![A-Za-z0-9_\-.])[MNO][A-Za-z0-9_\-]{23,27}\.[A-Za-z0-9_\-]{6}\.[A-Za-z0-9_\-]{27,40}(?![A-Za-z0-9_\-.])"), _R),  # Discord bot
     (re.compile(r"\bAGE-SECRET-KEY-1[0-9A-Z]{20,128}"), _R),
     (re.compile(r"\b\d{8,10}:[A-Za-z0-9_\-]{35}\b"), _R),                      # Telegram bot
     (re.compile(r"(?<![A-Za-z0-9_\-])eyJ[A-Za-z0-9_\-]{10,4096}\.eyJ[A-Za-z0-9_\-]{10,4096}\.[A-Za-z0-9_\-]{10,4096}"), "***REDACTED JWT***"),
@@ -150,6 +154,8 @@ _PATTERNS: tuple = (
     # Prose: "the password is hunter2", "the service credential is cred_2026_b".
     (re.compile(r"\b(password|passwd|passphrase|api key|secret key|access key|private key)(\s{1,8}(?:is|was)\s{1,8})['\"`]?([^\s'\"`,;.]{1,4096})", re.I), _strong_prose),
     (re.compile(r"\b(credentials?|token|secret)(\s{1,8}(?:is|was)\s{1,8})['\"`]?([^\s'\"`,;]{1,4096})", re.I), _weak_prose),
+    # "use password Xk29fj", "ALTER USER a PASSWORD 'Xk29fj'", netrc files.
+    (re.compile(r"\b(password|passwd|passphrase)(\s{1,8}['\"`]?)([^\s'\"`,;]{1,4096})", re.I), _weak_prose),
     # Personal identifiers.
     (re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "***REDACTED ID***"),
     (re.compile(r"\b\d(?:[ -]?\d){12,18}\b"), _card),
