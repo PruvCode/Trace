@@ -21,9 +21,13 @@ TRACE saves your chats and decisions in a local database inside the project. Whe
 
 ## Demo
 
-<!-- demo image: docs/assets/demo.gif -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/PruvCode/Trace/main/docs/assets/demo.gif" alt="An agent records a retry policy. A new session then writes the same values without being told." width="760">
+</p>
 
-After setup, record a decision. Then see what a new Claude Code chat would receive:
+This is a real run with waits shortened: OpenCode with a free hosted model. It worked in 6 of 6 recorded tries. [How it was made](https://github.com/PruvCode/Trace/blob/main/launch-readiness/DEMO_SCRIPT.md)
+
+To try it yourself, run setup and record a decision. Then see what a new Claude Code chat would receive:
 
 ```console
 $ uvx --from trace-recall trace record --type decision --message "Retry payments three times with an idempotency key. Rejected a retry queue: it can charge twice."
