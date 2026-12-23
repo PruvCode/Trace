@@ -82,18 +82,28 @@ def decide(root, text, **extra):
         episodic.record_event(conn, type="decision", source="agent", repo="repo", payload={"message": text}, **extra)
 
 
-@pytest.mark.parametrize("request_text", ["hello", "Write a haiku about autumn leaves.", "thanks, that looks good"])
-def test_an_unrelated_first_request_gets_no_memory(root, request_text):
+@pytest.mark.parametrize("request_text", ["hello", "Thanks, that looks good!", "ok great, go ahead"])
+def test_small_talk_gets_no_memory(root, request_text):
     decide(root, "Invoices are rounded to two decimals.")
     remember(root, "older", "Use tabs in the Makefile.")
     assert turn(root, request_text, 1) == "{}"
 
 
-def test_a_project_wide_decision_reaches_a_request_that_names_its_topic(root):
+def test_an_unrelated_request_gets_project_decisions_once_and_no_recent_chat(root):
     decide(root, "Invoices are rounded to two decimals.")
-    decide(root, "The deploy script needs a dry run first.")
-    told = turn(root, "Add a currency column to the invoices page", 1)
-    assert "two decimals" in told and "dry run" not in told
+    remember(root, "older", "The release train leaves on Thursday.")
+    told = turn(root, "Write a haiku about autumn leaves.", 1)
+    assert "two decimals" in told and "Thursday" not in told
+    assert turn(root, "Write another haiku about snow.", 2) == "{}"
+
+
+def test_when_space_is_short_the_decision_closest_in_meaning_goes_first(root, monkeypatch):
+    from memory import semantic
+
+    for number in range(20):
+        decide(root, f"Rule {number}: " + "padding words that fill the available space " * 3)
+    monkeypatch.setattr(semantic, "text_scores", lambda _query, texts: [float("Rule 3:" in text) for text in texts])
+    assert "Rule 3:" in turn(root, "Colour of the sky", 1)
 
 
 def test_asking_to_continue_still_brings_the_latest_work(root):

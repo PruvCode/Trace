@@ -375,18 +375,19 @@ def build_brief(
             items.append(((9, 0, -ev.id), "unverified", f"#{ev.id}", text, f"event:{ev.id}"))
             continue
         ov = _overlap(query, f"{text} {ev.file or ''} {ev.symbol or ''}")
-        if query and (ev.file or ev.symbol) and ov == 0:
-            continue
+        if query:
+            if (ev.file or ev.symbol) and ov == 0:
+                continue
+            if anchored_query and ov == 0:
+                continue
         decision_candidates.append((ev, text, status, ov))
 
-    # A project-wide decision belongs in the brief when it shares words with the request or means something close to it.
+    # Space is short, so project-wide decisions that share no words with the request go in by closest meaning.
     close = {}
     if query:
         unmatched = [(ev.id, text) for ev, text, _status, ov in decision_candidates if not ov]
         scores = semantic.text_scores(query, [text for _id, text in unmatched])
-        close = {event_id: score for (event_id, _text), score in zip(unmatched, scores)
-                 if score >= semantic.MIN_SIMILARITY["event"]}
-        decision_candidates = [c for c in decision_candidates if c[3] or c[0].id in close]
+        close = {event_id: score for (event_id, _text), score in zip(unmatched, scores)}
     for ev, text, _status, _ov in decision_candidates:
         active_decisions_for_conflict.append((ev.id, ev.file, ev.symbol, ev.task_id, text))
 
