@@ -43,6 +43,25 @@ For an offline install, verify the wheel against the
 [local dependencies](install-troubleshooting.md). Use the real wheel path in
 `uvx --no-config --no-build --from "/path/to/reviewed.whl" trace bootstrap`.
 
+### Which projects are covered
+
+Setup covers one project: the folder where you ran it. Other projects are not saved or recalled, and an agent
+there cannot know TRACE exists.
+
+To cover new projects too, run `trace bootstrap` in a terminal without options, choose `auto`, and name the
+folders you trust. This works for Claude Code and Codex on macOS and Linux. New projects inside those folders
+then need no setup. Memory for each project stays separate. Projects you already set up keep their own hooks.
+
+| Where the agent runs | Covered |
+| --- | --- |
+| Claude Code in a terminal, an IDE or the Claude Desktop Code tab, on this computer | Yes, in covered folders |
+| Claude Desktop session started without a folder | Only with `auto`, if you accept that question. Its memory is deleted with the session's folder. |
+| Linked Git worktree | With `auto`, or after setup in that worktree. Memory is separate unless you [share it](#agents-in-parallel-worktrees). |
+| Cloud and remote sessions, Claude Cowork | No. They cannot reach memory on this computer. |
+
+A Claude Code chat belongs to the folder it started in, even when the agent later works in another folder.
+`trace doctor` shows whether automatic memory covers a folder and whether Claude Code's hooks are turned off.
+
 ## Host support
 
 | Host | Capture and recall | Native configuration and verification |
@@ -199,6 +218,23 @@ TRACE saved and what reached the model request, not how well a model uses it.
 | Memory already in the chat is not sent again | Passed | Passed | Passed |
 
 In OpenCode, resumed chats do not get new automatic memory either. Its MCP tools can still search.
+
+### Workspace checks on 2026-12-24
+
+These used the same method, with `python -m research.phase6.workspace_checks`, on the unreleased version after 0.1.6.
+
+| Check | Codex CLI 0.180.0-alpha.5 | Claude Code 2.1.355 | OpenCode 2.4.3 |
+|---|---|---|---|
+| The agent is told about TRACE without being asked | Passed | Passed | Passed |
+| A question that names TRACE Memory gets its status | Passed | Passed | Only when it starts the chat |
+| A chat stays in its project after the agent changes folder | Passed | Passed | Passed |
+| `auto`: a new project saves and recalls without setup | Passed | Passed | Not available |
+| `auto`: projects and scratch folders stay separate, and project setup wins | Passed | Passed | Not available |
+| `auto`: uncovered folders save nothing, and revoking stops saving and recall | Passed | Passed | Not available |
+
+With `auto`, Codex learns about TRACE from the memory it receives or when a request names TRACE Memory. Project setup
+also introduces TRACE through its MCP server. Approve that server in the host, or its tools and introduction are missing.
+Antigravity was not checked, because its CLI needs a signed-in Google account.
 
 ### Earlier checks and other clients
 

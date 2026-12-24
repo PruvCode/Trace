@@ -446,6 +446,24 @@ def _opencode(project: Path, remove: bool) -> dict:
     return {"status": status, **result}
 
 
+def _hooks_disabled(project: Path) -> str | None:
+    """Name the Claude Code setting that keeps TRACE's hooks from running."""
+    user = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    managed = {"darwin": "/Library/Application Support/ClaudeCode", "win32": "C:/Program Files/ClaudeCode"}
+    policy = Path(managed.get(sys.platform, "/etc/claude-code")) / "managed-settings.json"
+    found = None
+    for path in (user / "settings.json", project / ".claude/settings.json", project / ".claude/settings.local.json", policy):
+        try:
+            data = _object(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if path == policy and data.get("allowManagedHooksOnly") is True:
+            return f"allowManagedHooksOnly in {path}"
+        if isinstance(data.get("disableAllHooks"), bool):  # The last file that sets it wins.
+            found = f"disableAllHooks in {path}" if data["disableAllHooks"] else None
+    return found
+
+
 def _doctor(project: Path, host: str) -> dict:
     binary = agent_binary(host)
     if host == "opencode":
@@ -460,7 +478,13 @@ def _doctor(project: Path, host: str) -> dict:
                 "capture_disabled": (integration_marker(project).parent / DISABLED_FILE).exists()}
     receipt = _receipt(project, host)
     if not receipt:
-        return {"status": "absent", "binary": binary}
+        from memory import worktrees
+
+        main = worktrees.main_checkout(project)
+        hint = {"detail": f"This is a linked worktree of {main}, which has its own TRACE setup. Run `trace bootstrap` here "
+                          "too. `trace worktrees on` shares conversations between them."
+                } if main and receipt_path(main, host).is_file() else {}
+        return {"status": "absent", "binary": binary, **hint}
     if receipt["phase"] == "pending":
         return {"status": "pending", "binary": binary}
     entries = receipt["entries"]
@@ -473,9 +497,14 @@ def _doctor(project: Path, host: str) -> dict:
         status = "memory-missing"
     else:
         status = "drift" if drift else "configured"
+    blocked = _hooks_disabled(project) if host == "claude" else None
+    state = privacy_state(project, host)
+    if blocked and status == "configured":
+        status = "hooks-disabled"
+        state.update(capture="off in Claude Code", recall="off in Claude Code", detail=f"Claude Code hooks are off: {blocked}.")
     return {"status": status, "binary": binary, "files": list(_paths(host)), "approval": "check in host",
             "runtime": str(executable), "runtime_current": entries == _entries(host, project),
-            **privacy_state(project, host)}
+            **state}
 
 
 def integration_status(project: Path, host: str) -> dict:
@@ -534,6 +563,19 @@ def cli(args) -> int:
         except (OSError, ValueError, projects.TraceUserError) as exc:
             results["memory"] = {"status": "error", "detail": str(exc)}
 
+        from trace_memory import autonomous
+
+        for host in hosts:
+            if host in ("claude", "codex"):
+                try:
+                    state = autonomous.coverage(project, host)
+                    blocked = _hooks_disabled(project) if host == "claude" and state["status"] != "off" else None
+                    if blocked:
+                        state = {"status": "hooks-disabled", "detail": f"Claude Code hooks are off: {blocked}."}
+                except (OSError, ValueError, KeyError, TypeError, projects.TraceUserError) as exc:
+                    state = {"status": "error", "detail": str(exc)}
+                results[f"automatic_{host}"] = state
+
     def process():
         for host in hosts:
             try:
@@ -556,7 +598,7 @@ def cli(args) -> int:
     else:
         with _lock(project):
             process()
-    problems = {"error", "pending", "drift", "runtime-missing", "memory-missing"}
+    problems = {"error", "pending", "drift", "runtime-missing", "memory-missing", "hooks-disabled", "hooks-missing"}
     failed = any(result["status"] in problems for result in results.values())
     if action in ("doctor", "install"):
         hint = projects.gitignore_hint(project)

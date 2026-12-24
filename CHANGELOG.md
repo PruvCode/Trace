@@ -1,5 +1,18 @@
 # TRACE changelog
 
+## Unreleased
+
+- Tell the agent when TRACE is running. The MCP server now introduces itself, automatic memory announces itself
+  when a Claude Code chat starts or is shortened, and a question that names TRACE Memory gets its real status.
+  In OpenCode the status comes only when the question starts the chat.
+- Keep a Claude Code chat in the project it started in. Messages sent after the agent moved to a nested checkout or
+  another folder were lost, or with automatic memory were saved in the other project.
+- Keep Claude Desktop sessions started without a folder apart when automatic memory covers their parent folder.
+  Automatic setup now offers to cover these sessions.
+- `trace doctor` reports whether automatic memory covers the folder, and finds missing hooks, Claude Code hooks that
+  are turned off, and linked worktrees without their own setup.
+- Setup now recommends `auto` on macOS and Linux. It still needs your typed choice. Windows setup no longer lists it, because it does not work there.
+
 ## [v0.1.6](https://github.com/PruvCode/Trace/releases/tag/v0.1.6) · Beta
 
 - Codex and Claude Code now get memory for new topics later in the same chat, not only at the start.

@@ -19,11 +19,32 @@ from memory.task_library import local_git
 from trace_memory import enrollment as en, native
 
 
-def scope(cwd, host):
+def switched_off(path, config, host):
+    """Whether the user kept this folder out of automatic memory."""
+    return any(path.is_relative_to(p) for p in config["excluded"]) or any(
+        (p / flag).exists() for p in (path, *path.parents) for flag in (".trace-off", f".trace-off-{host}"))
+
+
+def session_folder(cwd, host):
+    """A chat belongs to the folder it started in, so moving elsewhere must not save it in another project."""
+    start = native.start_folder(host)
+    if start and any(native.receipt_path(p, host).exists() for p in (Path(start), *Path(start).parents)):
+        return start  # That project's own hooks save this chat.
+    if start is None or scope(start, host) is None or not isinstance(cwd, str) or not Path(cwd).is_absolute():
+        return cwd
+    config = en.integrations._object(en.integrations._read(en.HOME, en.POLICY) or "{}")
+    try:
+        path = local_directory(cwd)
+    except (ValueError, OSError):
+        return start if Path(cwd) == Path(cwd).parent else cwd  # Only the filesystem root is known to be harmless.
+    return cwd if switched_off(path, config, host) else start
+
+
+def scope(cwd, host, python=None):
     if not en.POLICY.is_file() or not isinstance(cwd, str) or not Path(cwd).is_absolute():
         return
     config = en.integrations._object(en.integrations._read(en.HOME, en.POLICY) or "{}")
-    if host not in config.get("hosts", []) or config["python"] != sys.executable:
+    if host not in config.get("hosts", []) or config["python"] != (python or sys.executable):
         return
     try:
         path = local_directory(cwd)
@@ -41,6 +62,12 @@ def scope(cwd, host):
     if any((p / flag).exists() for p in chain for flag in (".trace-off", f".trace-off-{host}")):
         return
     root = next((p for p in chain if (p / ".git").exists() or (p / ".trace-root").is_file()), None)
+    scratch = en.scratch_folder()
+    if root is None and path.is_relative_to(scratch) and len(path.relative_to(scratch).parts) >= 3:
+        session = scratch.joinpath(*path.relative_to(scratch).parts[:3])
+        root = session if session in chain[:-1] else None
+    elif root is None and path.is_relative_to(scratch) and path != base:
+        return  # An account or organization folder holds many unrelated sessions.
     if root is None and config.get("single"):
         root = base
     if root is None:
@@ -225,18 +252,64 @@ def evidence(root, db, text, session):
     return combined if len(combined) <= dialogue.MAX_CONTEXT_CHARS else block
 
 
+def unavailable(cwd, host):
+    """Why automatic memory does not run here, or nothing when project setup already covers the folder."""
+    config = en.integrations._object(en.integrations._read(en.HOME, en.POLICY) or "{}")
+    if host not in config.get("hosts", []) or not isinstance(cwd, str) or not Path(cwd).is_absolute():
+        return ""
+    path = Path(cwd).resolve()
+    if any(native.receipt_path(p, host).exists() for p in (path, *path.parents)):
+        return ""
+    if switched_off(path, config, host):
+        return "the user turned it off for this folder, so nothing is saved or recalled."
+    if any(path.is_relative_to(p) for p in config["roots"]):
+        return "this folder cannot hold project memory, so nothing is saved or recalled. `trace doctor` checks the setup."
+    return ("this folder is outside the folders the user approved, so nothing is saved or recalled. "
+            "Only the user can add it, by running `trace bootstrap` in a terminal.")
+
+
+def coverage(project, host):
+    """Automatic memory for ``trace doctor``: is it on, are its hooks still there and does it cover this folder?"""
+    if not en.POLICY.is_file():
+        return {"status": "off", "detail": en.NEW_PROJECTS}
+    config = en.integrations._object(en.integrations._read(en.HOME, en.POLICY) or "{}")
+    if host not in config.get("hosts", []):
+        return {"status": "off", "detail": en.NEW_PROJECTS}
+    hooks = en.integrations._object(en.integrations._read(en.HOME, en._settings(host)) or "{}").get("hooks", {})
+    entry = en._entry(config["commands"][host])
+    missing = [event for event in en.events(host) if entry not in hooks.get(event, [])]
+    if missing or not Path(config["python"]).is_file():
+        return {"status": "hooks-missing" if missing else "runtime-missing", "missing": missing,
+                "detail": "Run `trace bootstrap` in a terminal and choose auto to repair this."}
+    selected = scope(str(project), host, config["python"])
+    if selected:
+        return {"status": "covers-this-folder", "workspace": str(selected[0])}
+    reason = unavailable(str(project), host)
+    return {"status": "not-covered" if reason else "project-setup", **({"detail": reason} if reason else {})}
+
+
+def _reply(event, text):
+    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}} if text else {}
+
+
 def handle(host, payload):
     event = payload.get("hook_event_name")
     session = native._identifier(payload.get("session_id"))
-    if not session or event not in en.EVENTS or payload.get("agent_id") or payload.get("agent_type"):
+    if not session or event not in en.events(host) or payload.get("agent_id") or payload.get("agent_type"):
         return {}
+    payload = {**payload, "cwd": session_folder(payload.get("cwd"), host)}
+    if event == en.START:
+        selected = scope(payload["cwd"], host)
+        return _reply(event, dialogue.availability(active_path(selected[0]), f"{host}:{session}")) if selected else {}
     stopped = event == "Stop"
     text = native._text(payload.get("last_assistant_message" if stopped else "prompt"))
     if not text.strip() or payload.get("stop_hook_active"):
         return {}
     selected = scope(payload.get("cwd"), host)
+    named = not stopped and dialogue.names_trace(text)
     if not selected:
-        return {}
+        reason = unavailable(payload["cwd"], host) if named else ""
+        return _reply(event, dialogue.availability(None, reason=reason)) if reason else {}
     root, config = selected
     if not stopped and text.strip().casefold() == "disable trace automatic memory":
         en.revoke()
@@ -305,22 +378,20 @@ def handle(host, payload):
             )
         ),
     )
-    if (
-        not block
-        or len(block) > dialogue.MAX_CONTEXT_CHARS
-        or scope(payload["cwd"], host) != selected
-        or identity(root) != key
-    ):
+    if scope(payload["cwd"], host) != selected or identity(root) != key:
         return {}
+    notice = dialogue.availability(db, session) if named else ""
+    if not block or len(block) > dialogue.MAX_CONTEXT_CHARS:
+        return _reply(event, notice)
     epoch = os.environ["TRACE_MODEL_ID"] or "unknown"
     card = {"code": block}
     with closing(store.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         fresh, _ = context_manager.filter_delta(conn, root, session, epoch, [card])
         if not fresh:
-            return {}
+            return _reply(event, notice)
         context_manager.record_delivered(conn, root, session, epoch, fresh)
-    return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": block}}
+    return _reply(event, f"{block}\n\n{notice}".strip())
 
 
 def main():

@@ -65,7 +65,15 @@ class TraceServer(MCPServer):
         return result
 
 
-server = TraceServer("trace-reference-memory")
+# Hosts show this to the agent in every session, so it knows what these tools and the memory blocks are.
+INSTRUCTIONS = (
+    "TRACE Memory (trace-recall) is this project's local memory, and this session is connected to it. Where TRACE's "
+    "hooks are set up, it saves requests and replies on this computer in the background and adds relevant saved "
+    "context to requests by itself, in blocks marked TRACE. Nobody has to ask for that or call a tool. Use these tools "
+    "to look up earlier decisions, conversations or code beyond what was added. If asked whether TRACE is in use, say "
+    "it is connected, and say separately whether you called its tools. It works alongside the agent's own memory "
+    "files and does not replace them.")
+server = TraceServer("trace-reference-memory", instructions=INSTRUCTIONS)
 LOCAL_READ = {"readOnlyHint": True, "openWorldHint": False}
 
 

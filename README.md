@@ -58,7 +58,7 @@ uvx --from trace-recall trace bootstrap
 2. Approve TRACE in your agent. In Codex, choose **Review hooks** and approve the printed TRACE command for `UserPromptSubmit` and `Stop`.
 3. Start a new chat. TRACE now saves messages and adds matching memory.
 
-If setup offers **auto** and **project**, choose **auto** to cover folders you select with Codex or Claude Code on macOS or Linux. Choose **project** for this project only, for OpenCode or Antigravity, or on Windows.
+**auto** is recommended for Codex and Claude Code on macOS and Linux. It covers the folders you select, so new projects there need no setup. Choose **project** for this project only, for OpenCode or Antigravity, or on Windows.
 
 Setup also offers MiniLM, a 22 MB model that runs on your computer. It helps TRACE match questions worded differently.
 

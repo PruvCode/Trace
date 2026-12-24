@@ -370,6 +370,7 @@ def cli(args):
             print(f"Verify from this project with {command} doctor")
             print(f"Other MCP hosts: {command} mcp")
             print("Review host permissions and start a fresh session.")
+            print(enrollment.NEW_PROJECTS)
     return int("error" in report)
 
 
