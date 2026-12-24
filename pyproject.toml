@@ -19,7 +19,7 @@ readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
-    "pyyaml>=6.0",
+    "pyyaml>=6.0.5",
     # Phase 2 structural memory: official MCP SDK (v2 API: MCPServer),
     # Tree-sitter grammars provide local structural indexing.
     "mcp>=2.2",
