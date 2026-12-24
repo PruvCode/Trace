@@ -152,6 +152,16 @@ def _text(value: object) -> str:
     return value if isinstance(value, str) else ""
 
 
+def start_folder(host: str) -> str | None:
+    """The folder a Claude Code session belongs to. The hook's cwd instead follows every folder change in the chat."""
+    folder = os.environ.get("CLAUDE_PROJECT_DIR") if host == "claude" else None
+    return folder if folder and Path(folder).is_absolute() and Path(folder).is_dir() else None
+
+
+def _in_project(project: Path, host: str, raw: object) -> bool:
+    return _workspace_matches(project, raw) or _workspace_matches(project, start_folder(host))
+
+
 def _workspace_matches(project: Path, raw: object, *, exact: bool = False) -> bool:
     if not isinstance(raw, str) or not Path(raw).is_absolute():
         return False
@@ -181,7 +191,7 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
         turn = None
     else:
         if (host not in HOOK_HOSTS or event not in ("UserPromptSubmit", "Stop")
-                or payload.get("hook_event_name") != event or not _workspace_matches(project, payload.get("cwd"))
+                or payload.get("hook_event_name") != event or not _in_project(project, host, payload.get("cwd"))
                 or payload.get("agent_id") or payload.get("agent_type")):
             return {}
         session = _identifier(payload.get("session_id"))
@@ -222,6 +232,8 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
         return {}
     # An Antigravity hook message is ephemeral: it is not kept in the chat, so every request needs the memory.
     context = (dialogue.recall if host == "antigravity" else dialogue.deliver)(db, session, prompt)
+    if dialogue.names_trace(prompt):
+        context = f"{context}\n\n{dialogue.availability(db, session)}".strip()
     if not context:
         return {}
     if host == "antigravity":
@@ -247,6 +259,18 @@ def _codex_worktree(project: Path, raw: object) -> Path:
     return project
 
 
+def _paused_notice(host: str, project: Path, payload: object) -> dict:
+    """Say that TRACE is paused when the user asks about it. Nothing is read or saved."""
+    from memory import dialogue
+
+    if (host == "antigravity" or not isinstance(payload, dict) or payload.get("hook_event_name") != "UserPromptSubmit"
+            or not active(project, host) or not dialogue.names_trace(_text(payload.get("prompt")))):
+        return {}
+    notice = dialogue.availability(None, reason="it is paused here, so nothing is saved or recalled. "
+                                                f"`trace service start --agent {host}` resumes it.")
+    return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": notice}}
+
+
 def _hook(host: str, project: Path, event: str) -> dict:
     raw = sys.stdin.buffer.read(MAX_PAYLOAD_BYTES + 1)
     try:
@@ -256,7 +280,7 @@ def _hook(host: str, project: Path, event: str) -> dict:
     if host == "codex" and isinstance(payload, dict):
         project = _codex_worktree(project, payload.get("cwd"))
     if not hook_enabled(project, host):
-        return {}
+        return _paused_notice(host, project, payload)
     if not isinstance(payload, dict):
         _diagnostic(project, host, "failed", "invalid_payload")
         print("TRACE native capture unavailable (invalid_payload)", file=sys.stderr)

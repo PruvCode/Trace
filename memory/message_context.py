@@ -451,8 +451,18 @@ def main(argv: list[str] | None = None) -> int:
     if capture:
         stats["capture"] = capture.get("status")
     sys.stderr.write(json.dumps(stats, sort_keys=True) + "\n")
-    if result["text"]:
-        sys.stdout.write(result["text"] + "\n")
+    text = result["text"] or ""
+    if query:
+        from memory import dialogue
+
+        if dialogue.names_trace(query):
+            try:
+                status = dialogue.availability(Path(args.db), used=bool(text))
+                text = f"{text}\n\n{status}".strip()
+            except (OSError, sqlite3.Error):
+                pass  # Memory still arrives without its status.
+    if text:
+        sys.stdout.write(text + "\n")
     return 0
 
 

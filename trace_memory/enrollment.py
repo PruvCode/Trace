@@ -20,16 +20,34 @@ POLICY = BASE / "automation.json"
 MODEL = BASE / "models" / "minilm-1110a24"
 HOSTS = {"codex": ("CODEX_HOME", ".codex", "hooks.json"), "claude": ("CLAUDE_CONFIG_DIR", ".claude", "settings.json")}
 EVENTS = ("UserPromptSubmit", "Stop")
+START = "SessionStart"  # Claude Code only: tells each new, resumed or shortened chat that memory is on.
+NEW_PROJECTS = ("Only folders where setup ran are covered. To cover new projects in folders you choose, "
+                "run `trace bootstrap` in a terminal without options and choose auto.")
+
+
+def events(host):
+    return (*EVENTS, START) if host == "claude" else EVENTS
+
+
+def scratch_folder():
+    """Where Claude Desktop keeps sessions started without a folder, as <account>/<organization>/<session>."""
+    return HOME / "Library" / "Application Support" / "Claude" / "scratch-workspaces"
 
 
 def configure(project):
+    automatic = os.name != "nt"
     print(
         "Enable automatic TRACE for Codex and Claude Code? User hooks will initialize projects under "
         "approved folders, index visible code, save prompts and replies locally without encryption, "
         "and send selected past context to your coding agent and its provider. Redaction is best effort. "
-        "To revoke, type Disable TRACE automatic memory in an enrolled chat. Other clients keep project setup."
+        "To revoke, type Disable TRACE automatic memory in an enrolled chat. Other clients keep project setup.\n"
+        "Recommended: auto. New projects in the folders you choose then need no setup. Projects you already set up "
+        "keep their own settings."
+        if automatic else
+        "Automatic setup for new projects needs macOS or Linux. On Windows, set up each project."
     )
-    choice = input("Choose auto, project, off (revoke), or cancel [cancel]: ").strip().lower()
+    choice = input("Choose auto (recommended), project (only this one), off (revoke), or cancel [cancel]: "
+                   if automatic else "Choose project (only this one), or cancel [cancel]: ").strip().lower()
     if choice == "project":
         return None
     if choice == "off":
@@ -47,6 +65,14 @@ def configure(project):
         "Type a project path itself for a single Git repo. A .trace-off file disables a subtree."
     )
     roots = input(f"Folders [{project}]: ").strip() or str(project)
+    scratch = scratch_folder()
+    if "claude" in clients and scratch.is_dir():
+        answer = input("Also cover Claude Desktop sessions started without a folder? Each keeps its own memory, "
+                       "which is deleted with the session. [y/N] ").strip().lower()
+        if answer not in ("", "yes", "no", "y", "n"):
+            raise ValueError("Invalid scope choice")
+        if answer in ("y", "yes"):
+            roots += f",{scratch}"
     excluded = input("Excluded paths [none]: ")
     single = input("Treat selected non-Git folders as single workspaces instead of containers? [y/N] ").strip().lower()
     if single not in ("", "yes", "no", "y", "n"):
@@ -143,7 +169,7 @@ def revoke():
         raw = integrations._read(HOME, path)
         doc = integrations._object(raw or "{}")
         hooks = doc.get("hooks", {})
-        found = [event for event in EVENTS if _entry(command) in hooks.get(event, [])]
+        found = [event for event in events(host) if _entry(command) in hooks.get(event, [])]
         for event in found:
             hooks[event] = [group for group in hooks[event] if group != _entry(command)]
             if not hooks[event]:
@@ -175,7 +201,7 @@ def install(config):
             doc = integrations._object(raw or "{}")
             command = hook_command(sys.executable, host)
             config["commands"][host] = command
-            for event in EVENTS:
+            for event in events(host):
                 groups = doc.setdefault("hooks", {}).setdefault(event, [])
                 old = previous.get("commands", {}).get(host)
                 for cmd in {old, command} - {None}:

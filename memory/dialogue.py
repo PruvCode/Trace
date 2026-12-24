@@ -15,6 +15,8 @@ from memory import message_context, redact, store, synthetic, transcript
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 3_000
+_NAMED = re.compile(r"\btrace[\s_-]*(?:memory|recall)\b", re.I)
+_STATUS = f"{synthetic.SYNTHETIC_LABEL} - STATUS]"
 MAX_TURN_LOG_BYTES = 64 * 1024 * 1024
 _BRIEF_LINE = re.compile(r"^- (?:\[[^\]\n]*?(?:#(\d+))?\] )?(.*)$", re.M)
 
@@ -169,6 +171,29 @@ def _render(brief_block: str, result: dict) -> str:
 
 def recall(db: Path, session: str, query: str) -> str:
     return "" if message_context.small_talk(query) else _render(*_assemble(db, session, query))
+
+
+def names_trace(text: str) -> bool:
+    """Whether a request asks about this product, not about tracing in general."""
+    return bool(_NAMED.search(text))
+
+
+def availability(db: Path | None, session: str = "", *, reason: str = "", used: bool = False) -> str:
+    """Facts for an agent that would otherwise say TRACE is not in use, or that it is when it is not."""
+    if reason:
+        return f"{_STATUS} TRACE Memory is installed on this computer but not running for this session: {reason}"
+    count, last = 0, None
+    if db is not None and db.is_file():
+        with closing(store.connect(db)) as conn:
+            store.ensure_capture_schema(conn)
+            count, last = conn.execute(
+                "SELECT count(*), max(timestamp) FROM transcript_messages WHERE role IN ('user','assistant')").fetchone()
+            used = used or bool(session and store.get_all_monitor_cursors(conn, _delivered_scope(session)))
+    saved = f"{count} messages are saved, the latest at {last}." if count else "No messages are saved yet."
+    given = "has already added saved context to this chat" if used else "has not needed to add saved context to this chat yet"
+    return (f"{_STATUS} TRACE Memory is active for this project. In the background it saves requests and replies "
+            f"on this computer and adds relevant saved context to requests. {saved} It {given}. "
+            "If asked whether TRACE is in use, answer from these facts.")
 
 
 def _delivered_scope(session: str) -> str:
