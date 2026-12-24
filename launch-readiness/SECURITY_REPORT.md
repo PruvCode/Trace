@@ -4,7 +4,7 @@ Date: 2026-12-23. Code: branch `launch-readiness`, up to `6f9e576`. Checks ran o
 
 ## Result
 
-No confirmed critical vulnerability is open in the shipped code. Seven issues were found and fixed on this branch. **None of these fixes is in 0.1.4 or 0.1.5.** They need a new release.
+No confirmed critical vulnerability is open in the shipped code. Seven issues were found and fixed. The fixes are in 0.1.6 and later. **None of them is in 0.1.4 or 0.1.5.**
 
 ## Fixed
 
@@ -37,7 +37,11 @@ No confirmed critical vulnerability is open in the shipped code. Seven issues we
 
 ## Scanner alerts
 
-About 93 code-scanning alerts were open. Each group was read. None was dismissed on GitHub, because that is the owner's decision. Path alerts are about paths the local user types, or paths that are checked first. The rest are style or unused-code notes.
+About 93 code-scanning alerts were open. Each group was read. None was dismissed on GitHub, because that is the owner's decision.
+
+On 2026-12-24 `main` had 152 open alerts: 20 critical, 131 high and 1 medium. The 20 critical ones are all "command line injection". Four are in shipped code (`memory/opencode_service.py`, `memory/rule_checks.py`). They start Python with an argument list and no shell, so text cannot add a command. The rest are in tests, research and packaging scripts. This was a reading of those four, not an outside review.
+
+From the first reading: Path alerts are about paths the local user types, or paths that are checked first. The rest are style or unused-code notes.
 
 ## Limits that stay
 

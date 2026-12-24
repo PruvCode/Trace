@@ -1,5 +1,7 @@
 # Final handoff
 
+> Written for 0.1.6, which is now published. For the current state see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
 Date: 2026-12-23. Branch: `launch-readiness`, from `c9cc9f1` (the 0.1.5 release commit). This file was written before the branch was merged. Nothing on it was published then.
 
 ## Verdict: CONDITIONALLY READY

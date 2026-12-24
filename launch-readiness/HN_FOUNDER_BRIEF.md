@@ -2,16 +2,17 @@
 
 **This is not text to post.** It holds facts and talking points. Write the title, the post and every comment yourself, in your own words. Do not paste from this file, and do not ask an AI to write or polish what you post. Hacker News asks for this directly (see section 1).
 
-Prepared 2026-12-23 from the repository, the live HN pages and each alternative's own public pages. Short answers with file references are in [TECHNICAL_FAQ.md](TECHNICAL_FAQ.md).
+Prepared 2026-12-23 and updated 2026-12-24 for 0.1.7, from the repository, the live HN pages and each alternative's own public pages. Short answers with file references are in [TECHNICAL_FAQ.md](TECHNICAL_FAQ.md).
 
 ## 0. Settle these before posting
 
 | Item | Why it matters |
 | --- | --- |
-| **PyPI serves 0.1.5.** The audit fixes are in 0.1.6, which is not published. | Anyone who tries TRACE today gets the version where recall stops after a chat's first turn, linked Codex worktrees save nothing, and `trace init` can leave the database readable by other accounts. Release first. |
-| **`trace doctor` fails on macOS as written.** `/usr/bin/trace` is Apple's tool. | It is the first check in the current README. Use the full path that setup prints. |
-| **Code scanning shows 93 or more open alerts** in the baseline audit, one marked critical. Each group has since been read; see [SECURITY_REPORT.md](SECURITY_REPORT.md). | None is a confirmed open vulnerability. They are still open on GitHub, so expect the question. |
-| **Internal work logs are public** in `docs/autopilot` and `docs/engineering-audit`. | They show AI agents doing and auditing much of the work. They also hold older, less favourable results. Readers will find them. Decide what you want to say first. |
+| **0.1.7 is prepared, not published.** PyPI serves 0.1.6. | In 0.1.6 an agent can say TRACE is not in use while TRACE saves every message. Messages are also lost, or with `auto` saved in the wrong project, after the agent changes folder. Release first. |
+| **Nobody outside the project has tested it in a recorded trial.** | Run the [five-person beta](BETA_TEST_PROTOCOL.md) first. The bugs fixed in 0.1.7 came from real use, not from the test suite. |
+| **Plain `trace` on macOS runs Apple's tool.** | The README gives the full command. People will still type the short one. |
+| **Code scanning shows 152 open alerts on `main`** (2026-12-24). 20 are marked critical and 131 high. | GitHub shows them to people with write access, not to the public. The four critical ones in shipped code start a program with a fixed argument list and no shell. The other 16 are in tests, research and packaging scripts. See [SECURITY_REPORT.md](SECURITY_REPORT.md). |
+| **Internal work logs are public** in `docs/autopilot` and `docs/engineering-audit`. | They show AI agents doing and auditing much of the work, and hold older, less favourable results. See "AI-assisted development" below. |
 
 ## 1. What the HN rules say
 
@@ -76,7 +77,7 @@ Read on **2026-12-23**: [Guidelines](https://news.ycombinator.com/newsguidelines
 
 **What is different, stated narrowly**
 
-- One project memory shared by Codex, Claude Code and OpenCode. Live checks covered recall from Codex to Claude Code and back.
+- One project memory shared by Codex, Claude Code and OpenCode. Live checks on 2026-12-24 covered all six directions between them.
 - The original words are kept, up to a length limit. They are not replaced by an AI summary.
 - Saving memory uses no model tokens. Adding memory to a request does.
 - Decisions, conversations and code links sit in one local file.
@@ -85,8 +86,18 @@ Read on **2026-12-23**: [Guidelines](https://news.ycombinator.com/newsguidelines
 **Project facts**
 
 - Beta, 0.1.x, one maintainer, Apache 2.0. No paid support.
-- The repository was public with 19 stars and 4 forks on 2026-12-23.
-- This repository's history starts on 2026-09-20. The first PyPI release was 0.1.2, on 2026-12-17.
+- The repository was public with 20 stars and 4 forks on 2026-12-24.
+- This repository's history starts on 2026-09-20. The first PyPI release was 0.1.2, on 2026-12-17. Five versions came out in the week after, 0.1.2 to 0.1.6. Expect a question about that pace.
+
+**AI-assisted development**
+
+Say this early and plainly. Do not wait to be asked.
+
+- AI coding agents, including Codex and Claude Code, wrote and tested much of the code, the documentation and these launch files. The maintainer directed the work and approved the releases.
+- Recent commits carry only the maintainer's name, including commits an agent prepared. **The Git history understates how much AI was used.** Do not point to it as proof of human authorship.
+- Four commits on `main` have the author name "Codex", and 21 files of public work logs name AI agents.
+- The tests and benchmarks were also written with AI help. No outside person has reviewed the code or repeated the results.
+- Only you can say how much you wrote and how you reviewed the rest. Do not give a percentage you cannot support.
 
 ## 3. Why it was built
 
@@ -108,7 +119,7 @@ The repository does not record a personal reason. This is what it does show:
 7. Is there a business plan? Who will maintain this in a year?
 8. Does anyone else use it regularly?
 
-Question 5 is very likely to come up. The logs name AI agents as authors and auditors, and four commits have the author name "Codex". Answer it plainly.
+Question 5 is very likely to come up. The facts are under "AI-assisted development" in section 2. Answer it plainly.
 
 ## 4. Evidence, with honest framing
 
@@ -122,7 +133,7 @@ Full results: [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md).
 - TRACE added recorded decisions to 18 of 21 unrelated requests.
 - What it does that search alone does not: saves automatically across agents, handles replaced decisions, keeps projects apart (no leaks in the tests), and reads code structure.
 
-### Live checks, 2026-12-23
+### Live checks, 2026-12-23 and 2026-12-24
 
 These used real agent programs with a **local stand-in model**. They show what is stored and what reaches the model request. They do **not** show that a model uses it well.
 
@@ -131,7 +142,9 @@ These used real agent programs with a **local stand-in model**. They show what i
 | Codex CLI 0.180.0 | Passed all 11 checks |
 | Claude Code 2.1.357 | Passed all 11 checks |
 | OpenCode 2.4.3 | Passed, with one gap: memory is chosen from the first message of a chat. Later topics and resumed chats get no new automatic memory. |
-| Antigravity | Not re-tested this round |
+| Antigravity | Not re-tested. Its CLI needs a signed-in account |
+
+On 2026-12-24, for 0.1.7, Codex 0.180.0-alpha.5, Claude Code 2.1.355 and OpenCode 2.4.3 also passed checks for folder changes and for memory passing between all three. Codex and Claude Code passed the `auto` checks: new projects, scratch folders, isolation and revoking. Source: [universal-agents.md](../docs/universal-agents.md).
 
 ### Published coding test
 
@@ -186,14 +199,18 @@ Raise the first five early. They matter most to someone deciding whether to inst
 10. Antigravity delivery uses a field its host marks as deprecated. It could stop working.
 11. There is no automatic clean-up. The database keeps growing.
 12. There is no team sync.
-13. Fully automatic setup is for macOS and Linux only. Windows uses setup per project.
+13. Fully automatic setup is for macOS and Linux only, and for Codex and Claude Code only. Everything else uses setup per project.
+14. Cloud sessions and Claude Cowork cannot reach local memory.
+15. With `auto`, agents get memory but no TRACE lookup tools. Those need project setup.
 
-**Bugs the audit found and fixed on this branch.** Useful if someone asks how you test:
+**Serious bugs found and fixed in 0.1.6 and 0.1.7.** Useful if someone asks how you test:
 
 - Recall stopped after a chat's first turn.
 - Codex saved nothing in linked Git worktrees.
 - `trace init` could create a database that other accounts could read.
 - About 19 provider key formats were not redacted when pasted alone.
+- The agent was not told TRACE was running, and could deny using it.
+- Messages were lost, or with `auto` saved in another project, after the agent changed folder.
 
 These are serious bugs for a memory tool. Say so plainly.
 
@@ -251,8 +268,8 @@ Use the facts. Write the words yourself.
 - The method, weak results and scripts are in the repository. Outside runs would help.
 
 **Did AI write this?**
-- Only you can answer. See section 3, question 5.
-- Checkable facts: a public test suite, CI on three systems, and public audit logs that name AI agents.
+- Yes, much of it. The facts to use are under "AI-assisted development" in section 2.
+- Checkable: a public test suite, CI on three systems, and public audit logs that name AI agents.
 
 **Is this safe to use at work?**
 - It stores conversations unencrypted and sends recalled text to your provider.
@@ -268,7 +285,7 @@ Use the facts. Write the words yourself.
 - Large projects, Windows and MiniLM were not measured in this check.
 
 **Does it save tokens?**
-- Do not promise this. It adds text to requests.
+- Do not promise this. It adds text to requests: a median of 456 tokens in the 81-question test, against 145 for keyword search and 1,386 for the whole history.
 - In the local cohort it used fewer tokens per *solved* task, mainly because it solved more. An older test used about twice as many as notes.
 
 **Does it phone home?**
