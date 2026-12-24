@@ -45,9 +45,9 @@ Documentation = "https://github.com/PruvCode/Trace/blob/main/docs/universal-agen
 Changelog = "https://github.com/PruvCode/Trace/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-provider = ["openai>=1.0"]
+provider = ["openai>=3.74.1"]
 dev = [
-    "pytest>=8.0", "openai>=1.0", "tokenizers>=0.20,<1",
+    "pytest>=8.0", "openai>=3.74.1", "tokenizers>=0.20,<1",
 ]
 semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20,<1"]
 # Meaning-based search with word vectors that ship inside the wheel: no model download.
