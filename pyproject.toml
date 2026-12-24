@@ -47,11 +47,11 @@ Changelog = "https://github.com/PruvCode/Trace/blob/main/CHANGELOG.md"
 [project.optional-dependencies]
 provider = ["openai>=1.0"]
 dev = [
-    "pytest>=8.0", "openai>=1.0", "tokenizers>=0.20,<1",
+    "pytest>=8.0", "openai>=1.0", "tokenizers>=1.0.0,<2",
 ]
-semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=0.20,<1"]
+semantic = ["numpy>=1.26", "onnxruntime>=1.20", "tokenizers>=1.0.0,<2"]
 # Meaning-based search with word vectors that ship inside the wheel: no model download.
-static = ["wordllama>=0.4,<0.5", "tokenizers>=0.20,<1"]
+static = ["wordllama>=0.4,<0.5", "tokenizers>=1.0.0,<2"]
 # Corpus pipeline (SWE-bench ingestion) only; the benchmark engine never
 # imports it. Kept optional so the deterministic test suite stays light.
 corpus = [
