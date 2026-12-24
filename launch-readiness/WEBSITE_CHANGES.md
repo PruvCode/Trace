@@ -1,5 +1,20 @@
 # Website changes
 
+> The list below was applied and deployed on 2026-12-24, except the optional items.
+
+## For 0.1.7
+
+Changed and built on 2026-12-24. Not deployed.
+
+| Page | Change |
+| --- | --- |
+| Home and search description | The same opening line as the README and PyPI. The claim that TRACE "reduces unnecessary context consumption" is gone |
+| Home, benchmark list | Says that a later test went against the "-88.6% memory text" result |
+| `/benchmarks` | "Payload Efficiency" is now "How much memory text TRACE adds", with the later result where plain search used less text |
+| `/docs.html` | Explains `auto` for new projects |
+
+## Earlier list
+
 Checked on 2026-12-23 at https://tracememoryai.vercel.app/. The website source is not in this repository, so nothing was changed there. "Current" is the text on the live page.
 
 Do these first: items 1, 2, 4, 6 and 11.

@@ -22,6 +22,20 @@ Date: 2026-12-23, Apple silicon Mac. Every check used the real program in a clea
 
 Other MCP clients get tools only. Nothing is saved or recalled automatically there.
 
+## Added for 0.1.7, 2026-12-24
+
+Codex 0.180.0-alpha.5, Claude Code 2.1.355 and OpenCode 2.4.3, with the same method.
+
+| Check | Codex | Claude Code | OpenCode | Antigravity |
+|---|---|---|---|---|
+| Memory saved by each agent reaches the other two | VERIFIED | VERIFIED | VERIFIED | INCOMPLETE |
+| A chat stays in its project after the agent changes folder | VERIFIED | VERIFIED | VERIFIED | INCOMPLETE |
+| The agent is told TRACE is running | VERIFIED | VERIFIED | VERIFIED | INCOMPLETE |
+| A question naming TRACE gets its status | VERIFIED | VERIFIED | First message only | INCOMPLETE |
+| `auto`: new projects, isolation, project setup first, revoking | VERIFIED | VERIFIED | UNSUPPORTED | UNSUPPORTED |
+
+Repeat with `python -m research.phase6.workspace_checks` and `python -m research.phase6.cross_agent_checks`.
+
 ## Why some are not green
 
 - **OpenCode.** TRACE picks memory from the first message of a chat. A later topic, or a resumed chat, gets no new automatic memory. The agent can still search with TRACE's tools.

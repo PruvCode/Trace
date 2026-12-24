@@ -1,6 +1,6 @@
 # Technical FAQ
 
-Answers for sceptical readers. Each one was checked against the code on this branch on 2026-12-23. Line numbers may move. This is reference material. Do not paste it into Hacker News; see [HN_FOUNDER_BRIEF.md](HN_FOUNDER_BRIEF.md).
+Answers for sceptical readers. Each one was checked against the code on 2026-12-23. Answers that 0.1.7 changes were updated on 2026-12-24. Line numbers may have moved. This is reference material. Do not paste it into Hacker News; see [HN_FOUNDER_BRIEF.md](HN_FOUNDER_BRIEF.md).
 
 "Project setup" means setup for one project. "Automatic setup" means the per-user mode for Claude Code and Codex on macOS and Linux.
 
@@ -16,7 +16,7 @@ Code: `memory/store.py`, `memory/dialogue.py:16`, `memory/opencode_service.py:78
 
 ### 2. Is it encrypted?
 
-No. On macOS and Linux, TRACE limits the folder and database to your account. In 0.1.4, a database made with `trace init` could be readable by other accounts. This branch fixes that. On Windows, TRACE does not change permissions. Any program running as you can read the file. Use disk encryption if you need protection at rest.
+No. On macOS and Linux, TRACE limits the folder and database to your account. In 0.1.4, a database made with `trace init` could be readable by other accounts. 0.1.6 fixed that. On Windows, TRACE does not change permissions. Any program running as you can read the file. Use disk encryption if you need protection at rest.
 
 Code: `memory/store.py:201`
 
@@ -116,6 +116,8 @@ It depends on the match. The median was about 460 tokens in our test. Recorded d
 
 Codex and Claude Code do not receive the same memory twice in one chat, unless Claude Code compacts it. New topics can add more. OpenCode adds its one block to every model request. MCP tool descriptions also use tokens. TRACE does not promise a token saving.
 
+From 0.1.7, the MCP server introduces TRACE in about 590 characters, which the host adds once. A status of about 330 characters is added when a request names TRACE Memory, and with `auto` when a Claude Code chat starts or is shortened.
+
 Code: `memory/dialogue.py:17`, `memory/session_context.py:55`, `memory/opencode_plugin.py`
 
 ## Trust and correctness
@@ -152,6 +154,8 @@ Code: `memory/suggestions.py`
 
 The live checks used real agent programs with a local stand-in model. They prove what is saved and what reaches the request. They do not prove that a model uses it well. Codex CLI 0.180.0 and Claude Code 2.1.357 passed all 11 checks. OpenCode 2.4.3 passed with the gap in question 18. Antigravity was not re-tested.
 
+Checks for 0.1.7 on 2026-12-24 covered folder changes, `auto` in new projects, separation, revoking, and memory passing between Codex, Claude Code and OpenCode in all six directions.
+
 The coding test is small, self-run, and used one 8B model with opt-in settings.
 
 A newer test asked 81 memory questions and ran 12 small coding tasks. Plain search did about as well as TRACE. See [BENCHMARK_REPORT.md](BENCHMARK_REPORT.md).
@@ -183,7 +187,7 @@ Code: `memory/opencode_plugin.py:150`, `memory/opencode_plugin.py:298`, `trace_m
 
 Each worktree has its own database. With project setup, `trace worktrees on` copies conversations to the main checkout so other worktrees can recall them. It is off by default. Recorded decisions and code indexes are not copied. Chats assigned to a task stay private. Automatic setup cannot share, because it separates branches.
 
-Codex saved nothing in linked worktrees before this branch. That is fixed here but not in 0.1.4.
+Codex saved nothing in linked worktrees before this branch. 0.1.6 fixed that. With `auto`, worktrees need no setup of their own.
 
 Code: `memory/worktrees.py`, `trace_memory/native.py:231`
 
@@ -227,7 +231,7 @@ Close your agents first.
 3. Delete `.trace-service/` if it remains.
 4. Remove the runtime under `~/.trace-memory/` when no project uses it.
 
-**If you used automatic setup:** turn it off first (run setup and choose `off`, or type `Disable TRACE automatic memory` in an enrolled chat). On this branch that also removes TRACE's hook entries from your user-level Claude Code and Codex settings. Up to 0.1.5 the entries stay and do nothing; remove them by hand before you delete the runtime. Backups, exports and the agents' own logs are separate.
+**If you used automatic setup:** turn it off first (run setup and choose `off`, or type `Disable TRACE automatic memory` in an enrolled chat). Since 0.1.6 that also removes TRACE's hook entries from your user-level Claude Code and Codex settings. Up to 0.1.5 the entries stay and do nothing; remove them by hand before you delete the runtime. Backups, exports and the agents' own logs are separate.
 
 In a test with a disposable project, steps 1 and 2 removed the Claude Code settings files that TRACE had created, and the database. Empty `.claude/` and leftover `.trace-service/` folders remained.
 
@@ -238,3 +242,23 @@ Code: `trace_memory/integrations.py`, `trace_memory/project.py:901`, `trace_memo
 Apache 2.0. Versions released earlier under MIT keep those terms. The MIT notice is included.
 
 Files: `LICENSE`, `LICENSE-MIT`, `NOTICE`, `pyproject.toml`
+
+### 26. How does the agent know TRACE is there?
+
+From 0.1.7, the MCP server introduces TRACE when the agent starts. With `auto`, Claude Code also gets a short notice at the start of a chat, and Codex learns of it from the memory it receives. A request that names TRACE Memory gets its real status, including "not running for this session" in a folder that is not covered. In OpenCode that works only for the first message of a chat.
+
+In a folder that nobody set up or approved, TRACE is not running. The agent cannot know about it there unless `auto` is on and your request names it. Before 0.1.7 an agent could deny using TRACE while it was saving every message.
+
+Code: `memory/mcp_server.py`, `memory/dialogue.py`, `trace_memory/autonomous.py`
+
+### 27. What does `auto` cover, and how do I turn it off?
+
+Only the folders you type during setup, for Codex and Claude Code on macOS and Linux. Pressing Enter cancels. Each project keeps its own database. A project with its own setup keeps using that. If you already used `auto` before 0.1.7, run setup again to get the new notice.
+
+To turn it off, run setup and choose `off`, or send "Disable TRACE automatic memory" in a covered chat. Saving and recall stop. Saved memory stays until you delete it.
+
+Code: `trace_memory/enrollment.py`, `trace_memory/autonomous.py`
+
+### 28. Was AI used to build it?
+
+Yes. AI coding agents, including Codex and Claude Code, wrote and tested much of the code, documentation and tests, directed by one maintainer. Recent commits carry only the maintainer's name, so the Git history understates this. Public work logs are in `docs/autopilot` and `docs/engineering-audit`. No outside person has reviewed the code or repeated the benchmarks.

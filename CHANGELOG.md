@@ -1,6 +1,6 @@
 # TRACE changelog
 
-## Unreleased
+## [v0.1.7](https://github.com/PruvCode/Trace/releases/tag/v0.1.7) · Beta
 
 - Tell the agent when TRACE is running. The MCP server now introduces itself, automatic memory announces itself
   when a Claude Code chat starts or is shortened, and a question that names TRACE Memory gets its real status.
@@ -12,6 +12,10 @@
 - `trace doctor` reports whether automatic memory covers the folder, and finds missing hooks, Claude Code hooks that
   are turned off, and linked worktrees without their own setup.
 - Setup now recommends `auto` on macOS and Linux. It still needs your typed choice. Windows setup no longer lists it, because it does not work there.
+- Check folder paths sent by the host before using them.
+- Describe TRACE by what it does, and stop saying that it reduces context consumption. Our tests do not show a general saving.
+
+If you already use `auto`, run setup again and choose it once more to get the notice at the start of a chat.
 
 ## [v0.1.6](https://github.com/PruvCode/Trace/releases/tag/v0.1.6) · Beta
 

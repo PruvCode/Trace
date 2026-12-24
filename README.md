@@ -9,7 +9,7 @@
   <a href="https://github.com/PruvCode/Trace/actions/workflows/ci.yml"><img src="https://github.com/PruvCode/Trace/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
 </p>
 
-**TRACE is an open-source memory layer for AI coding agents that reduces unnecessary context consumption across coding sessions.**
+**One local project memory shared across Claude Code, Codex and OpenCode. Conversations and engineering decisions carry over between sessions without manually maintained notes.**
 
 [Install](#installation) · [Agents](#supported-agents) · [Example](#before-and-after) · [Benchmarks](#benchmarks) · [Privacy](#privacy-and-security) · [Limits](#known-limitations) · [Website](https://tracememoryai.vercel.app/)
 
@@ -70,7 +70,7 @@ uvx --from trace-recall trace doctor
 
 Type the full command. Setup does not add TRACE to your `PATH`, and on macOS plain `trace` runs a different Apple tool. The full path that setup prints works too.
 
-[Release checks](https://github.com/PruvCode/Trace/actions/runs/51238099829) cover macOS, Linux (x64 and ARM64) and Windows x64. [Upgrade, remove or install another way](#upgrade-or-remove).
+[Release checks](https://github.com/PruvCode/Trace/actions/runs/51378520937) cover macOS, Linux (x64 and ARM64) and Windows x64. [Upgrade, remove or install another way](#upgrade-or-remove).
 
 ## Supported agents
 
@@ -85,6 +85,8 @@ Type the full command. Setup does not add TRACE to your `PATH`, and on macOS pla
 | Last checked | 0.180.0 | 2.1.357 | 2.4.3 | App 2.34.0, older check | Tools only |
 
 We ran Codex, Claude Code and OpenCode on macOS on 2026-12-23. These were the real programs with a local stand-in model. The checks show what was saved and what reached the model request. They do not show how well a model uses it.
+
+On 2026-12-24 we also checked that each of the three receives what the other two saved in the same project, and that chats stay in their project when the agent changes folder.
 
 OpenCode picks memory from the first message of a chat. Later topics and resumed chats do not get new memory automatically, but its tools can still search.
 
@@ -124,7 +126,7 @@ In our newest test we asked 81 questions about three invented projects. A hit me
 | Decisions in a notes file | 43 of 81 | 281 tokens |
 | Whole history in a file | 81 of 81 | 1,386 tokens |
 
-These gaps are small, except for the notes file, which holds no chat. We fixed TRACE using these questions, so its two rows are not independent. On a second set, TRACE found 37 of 46, or 40 with MiniLM.
+TRACE adds more text than plain search and less than the whole history. The gaps in facts found are small, except for the notes file, which holds no chat. We fixed TRACE using these questions, so its two rows are not independent. On a second set, TRACE found 37 of 46, or 40 with MiniLM.
 
 In a coding pilot on an earlier build, a small local model solved 0 of 12 tasks without memory and 8 of 12 with TRACE. A plain notes file also reached 8. We have not shown that TRACE lowers a real bill.
 
@@ -164,7 +166,7 @@ To exclude a folder from automatic setup, add an empty `.trace-off` file. [Secur
 ## Known limitations
 
 - TRACE can miss the right memory or add something unneeded. Check important facts against the code.
-- Added memory also uses tokens, and so do the descriptions of TRACE's tools. In our OpenCode demo the first request grew by about 1,500 tokens. Savings depend on your project and are not guaranteed.
+- Added memory also uses tokens, and so do the descriptions of TRACE's tools. In our OpenCode demo the first request grew by about 1,500 tokens. We do not promise that TRACE lowers token use or cost.
 - Recorded decisions with no file attached are sent once per chat, even when the request is about something else.
 - For short, stable rules, a notes file your agent always reads is often enough.
 - Antigravity delivery uses a field its maker has marked as deprecated. Other versions may not work.

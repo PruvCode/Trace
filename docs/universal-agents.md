@@ -197,7 +197,7 @@ as a build artifact for each platform.
 
 ## Compatibility matrix
 
-[Release checks](https://github.com/PruvCode/Trace/actions/runs/51238099829) install the package
+[Release checks](https://github.com/PruvCode/Trace/actions/runs/51378520937) install the package
 with Python 3.11–3.13 on Linux x64 and ARM64, macOS Intel and Apple silicon, and Windows x64.
 Python 3.14 installed in one separate check, but it is not in the test matrix.
 
@@ -221,7 +221,7 @@ In OpenCode, resumed chats do not get new automatic memory either. Its MCP tools
 
 ### Workspace checks on 2026-12-24
 
-These used the same method, with `python -m research.phase6.workspace_checks`, on the unreleased version after 0.1.6.
+These used the same method, with `python -m research.phase6.workspace_checks`, on version 0.1.7.
 
 | Check | Codex CLI 0.180.0-alpha.5 | Claude Code 2.1.355 | OpenCode 2.4.3 |
 |---|---|---|---|
@@ -235,6 +235,9 @@ These used the same method, with `python -m research.phase6.workspace_checks`, o
 With `auto`, Codex learns about TRACE from the memory it receives or when a request names TRACE Memory. Project setup
 also introduces TRACE through its MCP server. Approve that server in the host, or its tools and introduction are missing.
 Antigravity was not checked, because its CLI needs a signed-in Google account.
+
+`python -m research.phase6.cross_agent_checks` sets up Codex, Claude Code and OpenCode in one project. A message saved by
+each one reached a new chat in the other two.
 
 ### Earlier checks and other clients
 

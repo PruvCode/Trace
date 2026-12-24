@@ -14,7 +14,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
 ]
 license-files = ["LICENSE", "LICENSE-MIT", "NOTICE"]
-description = "Open-source memory layer for AI coding agents that reduces unnecessary context consumption across coding sessions."
+description = "One local project memory shared across Claude Code, Codex and OpenCode. Conversations and engineering decisions carry over between sessions without manually maintained notes."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"

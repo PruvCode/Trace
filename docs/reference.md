@@ -506,7 +506,7 @@ no memory (83% vs 38% pooled), but **TRACE did not beat a plain AGENTS.md
 notes file** (83% vs 83%, inconclusive at this sample size) and used about
 twice the input tokens. A later held-out test on longer histories, cut short by
 a usage limit (30 valid runs on four tasks), found notes and current TRACE tied
-(8/8 and 7/7) with TRACE using about 14% fewer input tokens. The later six-task controlled comparison measured 0/6 without
+(8/8 and 7/7) with TRACE using about 14% fewer input tokens. The two tests disagree, so neither supports a general claim. The later six-task controlled comparison measured 0/6 without
 memory or notes, 4/6 with a supplied handoff, 3/6 with audited TRACE, and
 2/6 with enhanced TRACE. Enhanced TRACE surfaced the prior decision in
 all six tasks. This is a small synthetic sample with one local model.

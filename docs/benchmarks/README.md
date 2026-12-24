@@ -1,6 +1,6 @@
 # TRACE Benchmarks
 
-This directory documents TRACE Memory's reproducible deterministic retrieval evaluations and multi-session coding-agent economic comparisons.
+This directory documents TRACE Memory's reproducible deterministic retrieval evaluations and multi-session coding-agent comparisons, including token counts. They do not show a general token or cost saving.
 
 ## Reports & Data
 
