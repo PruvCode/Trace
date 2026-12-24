@@ -33,7 +33,11 @@ def session_folder(cwd, host):
     if start is None or scope(start, host) is None or not isinstance(cwd, str) or not Path(cwd).is_absolute():
         return cwd
     config = en.integrations._object(en.integrations._read(en.HOME, en.POLICY) or "{}")
-    return cwd if switched_off(Path(cwd).resolve(), config, host) else start
+    try:
+        path = local_directory(cwd)
+    except (ValueError, OSError):
+        return start if Path(cwd) == Path(cwd).parent else cwd  # Only the filesystem root is known to be harmless.
+    return cwd if switched_off(path, config, host) else start
 
 
 def scope(cwd, host, python=None):

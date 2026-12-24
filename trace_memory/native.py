@@ -154,8 +154,16 @@ def _text(value: object) -> str:
 
 def start_folder(host: str) -> str | None:
     """The folder a Claude Code session belongs to. The hook's cwd instead follows every folder change in the chat."""
+    from memory.local_directory import local_directory
+
     folder = os.environ.get("CLAUDE_PROJECT_DIR") if host == "claude" else None
-    return folder if folder and Path(folder).is_absolute() and Path(folder).is_dir() else None
+    if not folder or not Path(folder).is_absolute():
+        return None
+    try:
+        path = local_directory(folder)
+    except (ValueError, OSError):
+        return None
+    return str(path) if path.is_dir() else None
 
 
 def _in_project(project: Path, host: str, raw: object) -> bool:

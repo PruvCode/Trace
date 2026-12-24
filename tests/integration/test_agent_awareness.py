@@ -142,6 +142,19 @@ def test_an_automatic_chat_is_not_filed_under_another_project(isolated, monkeypa
     assert messages(first)[-1] == "Moved into an approved project"
 
 
+def test_unsafe_folders_from_the_host_are_not_trusted(isolated, monkeypatch):
+    base = isolated / "projects"
+    app = folder(base / "app")
+    automatic(isolated, base)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(app))
+    assert auto.session_folder(app.anchor, "claude") == str(app)  # Moving to the disk root keeps the chat's project.
+    sideways = f"{app}/../private"
+    assert auto.session_folder(sideways, "claude") == sideways and auto.scope(sideways, "claude") is None
+    for start in (app.anchor, sideways, "app", ""):
+        monkeypatch.setenv("CLAUDE_PROJECT_DIR", start)
+        assert native.start_folder("claude") is None
+
+
 def test_claude_desktop_scratch_sessions_never_share_memory(isolated):
     top = en.scratch_folder()
     one, two = (folder(top / "account" / "org" / name, git=False) for name in ("scratch-a", "scratch-b"))
@@ -165,6 +178,7 @@ def test_setup_recommends_auto_only_where_it_works_and_never_assumes_consent(iso
     assert not en.POLICY.exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Automatic setup requires POSIX")
 @pytest.mark.parametrize("answer", ["y", ""])
 def test_setup_offers_scratch_sessions_and_defaults_to_no(isolated, monkeypatch, answer):
     root = folder(isolated / "projects")
