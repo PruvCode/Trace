@@ -5,7 +5,14 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main, "release/**"]
+    # Release branches get pull_request CI and explicit candidate validation.
+    # Avoid a third identical test matrix on the release branch push.
+    branches: [main]
+
+# Only supersede older revisions of this PR. Never cancel a caller's release.
+concurrency:
+  group: trace-ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -4,7 +4,7 @@ name: Retry lost runners
 # Such a job ran no steps and says nothing about the code. Any other failure is left alone.
 on:
   workflow_run:
-    workflows: [CI, Publish TRACE]
+    workflows: [CI, Publish TRACE, Validate TRACE candidate]
     types: [completed]
 
 permissions: {}
@@ -30,6 +30,12 @@ jobs:
             --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
           test -n "$failed" || { echo "No failed job."; exit 0; }
           for job in $failed; do
+            # Never retry a test failure, even if another job lost its runner.
+            if ! gh api "repos/$REPO/actions/jobs/$job" \
+              --jq '((.runner_name // "") == "" and (.steps | length) == 0)' | grep -qx true; then
+              echo "Job $job had a runner or executed steps. Not retrying."
+              exit 0
+            fi
             gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' > notes.txt
             if ! grep -q "was not acquired by Runner" notes.txt; then
               echo "Job $job failed for another reason. Not retrying."
