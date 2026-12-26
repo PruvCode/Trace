@@ -115,7 +115,7 @@ def test_mcp_safe_errors_recording_schema_and_annotations(tmp_path):
 
     async def mcp(client):
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-        writes = {"record_event", "record_transcript_message"}
+        writes = {"record_event", "review_decisions", "record_transcript_message"}
         assert {name for name, tool in tools.items()
                 if tool.annotations and tool.annotations.read_only_hint} == tools.keys() - writes
         schema = tools["record_event"].input_schema

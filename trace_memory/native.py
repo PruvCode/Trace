@@ -187,7 +187,7 @@ def _workspace_matches(project: Path, raw: object, *, exact: bool = False) -> bo
 
 
 def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
-    from memory import dialogue, synthetic
+    from memory import decisions, dialogue, synthetic
 
     if host == "antigravity":
         roots = payload.get("workspacePaths")
@@ -225,6 +225,8 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
             elif (turn or payload.get("invocationNum")) and dialogue.is_saved(db, host, session, role, content, turn):
                 return {}  # The hook runs before every model call. This message already got its memory.
         # Before the reply, so the conversation stays in order.
+        if not stopped:
+            decisions.before_turn(db, session)
         (dialogue.capture_mid_turn if stopped else dialogue.open_turn)(db, host, session, turn, payload)
         if dialogue.capture(db, host, session, role, content, turn):
             _diagnostic(project, host, "saved")
@@ -236,6 +238,8 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
         return {}
     from memory import semantic, worktrees
 
+    if stopped:
+        decisions.after_turn(db, project, session)
     try:
         shared = worktrees.share(project, db, host, session)
     except (OSError, ValueError, sqlite3.Error, TraceUserError) as exc:
@@ -247,6 +251,8 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
     context = dialogue.deliver(db, session, prompt)
     if dialogue.names_trace(prompt):
         context = f"{context}\n\n{dialogue.availability(db, session)}".strip()
+    if prompt.strip():  # Not when only a host notice woke the agent.
+        context = f"{context}\n\n{dialogue.notices(db, session, prompt)}".strip()
     if not context:
         return {}
     if host == "antigravity":
