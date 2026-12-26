@@ -3,7 +3,9 @@
 Runs `agy` with its own home folder, a dummy API key and a loopback model, so it needs no Google account.
 A pass shows what TRACE stored and what reached the model request. It does not show what a real model would answer.
 
-    python -m research.phase6.antigravity_checks --python VENV/bin/python --output NEW_FOLDER [--agy PATH]
+    VENV/bin/python -m research.phase6.antigravity_checks --output NEW_FOLDER
+
+It tests the trace-recall installed in the Python that runs it, with the installed `agy`.
 """
 
 from __future__ import annotations
@@ -62,8 +64,9 @@ class Model(BaseHTTPRequestHandler):
 
 
 class Antigravity:
-    def __init__(self, root: Path, python: str, agy: str):
-        self.home, self.project, self.python, self.agy = root / "home", root / "project", python, agy
+    def __init__(self, root: Path):
+        self.home, self.project = root / "home", root / "project"
+        self.agy = shutil.which("agy") or str(Path.home() / ".gemini/bin/agy")
         settings = self.home / ".gemini/antigravity-cli/settings.json"
         settings.parent.mkdir(parents=True)
         self.project.mkdir()
@@ -82,7 +85,7 @@ class Antigravity:
         return done.stdout
 
     def trace(self, *args):
-        return self.run(self.python, "-I", "-m", "trace_memory.cli", *args)
+        return self.run(sys.executable, "-I", "-m", "trace_memory.cli", *args)
 
     def ask(self, prompt, resume=False):
         """What each model request of this turn held."""
@@ -129,12 +132,10 @@ def checks(host: Antigravity) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--python", default=sys.executable, help="interpreter that has trace-recall installed")
     parser.add_argument("--output", type=Path, required=True, help="a folder that does not exist yet")
-    parser.add_argument("--agy", default=shutil.which("agy") or str(Path.home() / ".gemini/bin/agy"))
     args = parser.parse_args()
     args.output.mkdir(parents=True)
-    host = Antigravity(args.output.resolve(), args.python, args.agy)
+    host = Antigravity(args.output.resolve())
     version = host.run(host.agy, "--version").strip()
     results = checks(host)
     (args.output / "result.json").write_text(json.dumps({"antigravity_cli": version, "checks": results}, indent=2) + "\n")
