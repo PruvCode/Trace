@@ -13,6 +13,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 from memory import episodic, store, task_library
+from memory.dialogue import INTRODUCTION
 from trace_memory import integrations
 from trace_memory.cli import main
 from trace_memory.native import MAX_PAYLOAD_BYTES, receipt_path
@@ -91,7 +92,8 @@ def test_cross_agent_capture_recall_and_stdio(project, tmp_path, capsys):
     token = "ghp_" + "z" * 36
     agent_id = "same-id"
     coder = envelope(project, "codex", submit, agent_id, f"Plan the lighthouse deployment. api_key={token}")
-    assert not invoke(project, "codex", submit, coder, env=env)
+    first = invoke(project, "codex", submit, coder, env=env)
+    assert first["hookSpecificOutput"]["additionalContext"] == INTRODUCTION
     assert not invoke(project, "codex", submit, coder)
     response = envelope(project, "codex", "Stop", agent_id, "Lighthouse deployment uses a COBALT_702 gate. →")
     assert invoke(project, "codex", "Stop", response) == {}
@@ -174,7 +176,8 @@ def test_workspace_and_payload_boundaries(project, tmp_path):
 def test_native_session_can_recall_its_bound_task(project):
     assert cli("install", project, "codex") == 0
     event = "UserPromptSubmit"
-    assert invoke(project, "codex", event, envelope(project, "codex", event, "task-session", "Initialize")) == {}
+    assert invoke(project, "codex", event, envelope(project, "codex", event, "task-session", "Initialize"))[
+        "hookSpecificOutput"]["additionalContext"] == INTRODUCTION
     with closing(store.connect(db_path(project))) as conn:
         task = task_library.create_task(conn, "Release readiness")["id"]
         task_library.bind_session(conn, task, "codex:task-session")

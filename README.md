@@ -102,7 +102,7 @@ The next day you open Claude Code and type: *"Fix the payment retry code"*.
 | --- | --- |
 | The new chat gets only your request. You repeat the rule, or the agent guesses. | The new chat gets your request and this line: `[user requirement] Let's use three attempts with one idempotency key per order. Don't use a retry queue, it can charge twice.` |
 
-Chats are saved automatically. To keep a decision as its own record, ask your agent to record it, or review the ones TRACE finds:
+Chats are saved automatically, and so are decisions that were plainly stated, with the files and commits that changed. They stay unconfirmed until you review them. Before more than five wait, TRACE has the agent ask you which to keep. You can also [review them](https://github.com/PruvCode/Trace/blob/main/docs/reference.md#automatic-decisions-and-reviews) yourself:
 
 ```sh
 uvx --from trace-recall trace decisions

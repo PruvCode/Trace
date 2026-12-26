@@ -153,10 +153,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--project", default=".", help="project directory (default: current directory)")
     p.set_defaults(func=cmd_worktrees)
 
-    p = sub.add_parser("decisions", help="review decisions suggested from saved conversations")
+    p = sub.add_parser("decisions", help="review decisions saved or suggested from your conversations")
     p.add_argument("action", nargs="?", choices=("list", "accept", "reject"), default="list")
-    p.add_argument("ids", nargs="*", metavar="ID", help="suggestions to accept or reject")
+    p.add_argument("ids", nargs="*", metavar="ID", help="decisions or suggestions to accept or reject")
     p.add_argument("--message", help="better wording for the one suggestion you accept")
+    p.add_argument("--reply", help="for agents: the user's own answer. The decision is then confirmed, not verified")
     p.add_argument("--project", default=".", help="project directory (default: current directory)")
     _limit_arg(p)
     p.set_defaults(func=cmd_decisions)
@@ -464,7 +465,7 @@ def cmd_worktrees(args) -> int:
 def cmd_decisions(args) -> int:
     from contextlib import closing
 
-    from memory import store, suggestions
+    from memory import decisions, store, suggestions
 
     project = project_mod.resolve_project(args.project)
     if (args.action == "list") == bool(args.ids) or args.message and (args.action != "accept" or len(args.ids) != 1):
@@ -473,10 +474,21 @@ def cmd_decisions(args) -> int:
             "Run 'trace decisions', then 'trace decisions accept ID' or 'trace decisions reject ID'.")
     with closing(store.connect(project_mod.require_db(project))) as conn:
         if args.action == "list":
-            return _print_rows(suggestions.pending(conn)[:args.limit], "no decisions to review")
+            store.ensure_capture_schema(conn)
+            rows = [{"id": str(event.id), "text": decisions.decision_text(event.payload), "saved": "unconfirmed",
+                     **{key: event.payload[key] for key in ("said_by", "changed") if key in event.payload},
+                     "timestamp": event.timestamp} for event in decisions.waiting(conn)]
+            return _print_rows([*rows, *suggestions.pending(conn)][:args.limit], "no decisions to review")
         for key in args.ids:
             try:
-                if args.action == "accept":
+                if key.isdigit() and len(key) < 8:  # A saved decision. Suggestion IDs have eight characters.
+                    number, accepted = int(key), args.action == "accept"
+                    done = decisions.review(conn, project, () if args.message or not accepted else [number],
+                                            () if accepted else [number],
+                                            {number: args.message} if args.message else None, reply=args.reply,
+                                            by_user=not args.reply)
+                    print(f"{done[0]['result']} decision {done[0]['decision']}")
+                elif args.action == "accept":
                     print(f"recorded decision {suggestions.accept(conn, project, key, args.message)}")
                 else:
                     suggestions.reject(conn, key)

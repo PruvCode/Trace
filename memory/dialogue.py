@@ -11,7 +11,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from memory import message_context, redact, store, synthetic, transcript
+from memory import choices, message_context, redact, store, synthetic, transcript
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 3_000
@@ -21,6 +21,7 @@ MAX_TURN_LOG_BYTES = 64 * 1024 * 1024
 _ANTIGRAVITY_LOGS = ("transcript_full.jsonl", "transcript.jsonl")
 # How each host's log records that it replaced older messages with a summary.
 _COMPACTED = re.compile(rb'"compact_boundary"|"type":\s*"CHECKPOINT"')
+_INTRODUCED = "introduction"
 _BRIEF_LINE = re.compile(r"^- (?:\[[^\]\n]*?(?:#(\d+))?\] )?(.*)$", re.M)
 
 
@@ -116,9 +117,9 @@ def _compacted(log: Path, start: int) -> bool:
 
 
 def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payload: dict) -> bool:
-    """Save what the user sent while Claude Code was working.
+    """Save what the user sent, or answered in a question window, while Claude Code was working.
 
-    No prompt hook fires for those messages; only the host's own log has them. A turn that
+    No prompt hook fires for those; only the host's own log has them. A turn that
     began while capture was paused was never opened, so nothing in it is read.
     """
     log = _session_log(host, session, payload) if host == "claude" else None
@@ -139,10 +140,16 @@ def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payloa
     with handle:
         handle.seek(max(start, log.stat().st_size - MAX_TURN_LOG_BYTES))
         for line in handle:
-            if b'"queued_command"' not in line:
+            if b'"queued_command"' not in line and b'"answers"' not in line:
                 continue
+            answers = None
             try:
                 row = json.loads(line)
+                if "toolUseResult" in row:
+                    answers = [] if row.get("isSidechain") else choices.from_question_tool(row["toolUseResult"])
+                    row["attachment"] = {"type": "queued_command", "commandMode": "prompt", "origin": {"kind": "human"},
+                                         "prompt": "\n".join(answer.text for answer in answers)}
+                    answers = [{**answer.as_record(), "settles": choices.settles_design(answer)} for answer in answers]
                 item = row["attachment"]
                 if (item["type"] != "queued_command" or item["commandMode"] != "prompt"
                         or item["origin"]["kind"] != "human" or row.get("isSidechain")):
@@ -154,18 +161,19 @@ def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payloa
             except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
                 continue  # A line cut short, or one that only quotes the marker.
             if isinstance(text, str) and isinstance(key, str):
-                saved |= capture(db, host, session, "user", text, key, sent=sent, mid_turn=opened is not None)
+                saved |= capture(db, host, session, "user", text, key, sent=sent, mid_turn=opened is not None, answers=answers)
     return saved
 
 
 def capture(db: Path, host: str, session: str, role: str, content: str, turn: str | None,
-            *, sent: str | None = None, mid_turn: bool = False) -> bool:
+            *, sent: str | None = None, mid_turn: bool = False, answers: list[dict] | None = None) -> bool:
     if not content.strip() or synthetic.is_synthetic_memory_text(content):
         return False
     clean = redact.redact_text(content)
     # Shortcut: replay is content-deduplicated when the host supplies no stable turn ID.
     source_id = _source_id(host, session, role, turn or clean)
-    metadata = {"agent": host, "source": "native_hook", **({"mid_turn": True} if mid_turn else {})}
+    metadata = {"agent": host, "source": "native_hook", **({"mid_turn": True} if mid_turn else {}),
+                **({"answers": redact.redact_value(answers)} if answers else {})}
     for attempt in range(3):
         try:
             with closing(store.connect(db)) as conn, conn:
@@ -207,9 +215,17 @@ def _assemble(db: Path, session: str, query: str) -> tuple[str, dict]:
         db, shared, exclude_session_id=session, query=clean_query,
         max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=project_root, notes_first=True,
     )
-    # The brief may already quote a matching message.
-    result = {**result, "items": [item for item in result["items"]
-                                  if " ".join(str(item["text"]).split()) not in brief_block]}
+    # The brief may already quote a matching message, or the decision that is nearly all it says.
+    quoted = [text for _number, text in _BRIEF_LINE.findall(brief_block)]
+
+    def is_new(text: str) -> bool:
+        text = " ".join(text.split())
+        said = [line for line in quoted if line and line in text]
+        for line in said:
+            text = text.replace(line, " ")
+        return text not in brief_block and (not said or len(transcript.informative_words(text)) > 3)
+
+    result = {**result, "items": [item for item in result["items"] if is_new(str(item["text"]))]}
     if (not brief_block and not result.get("notes") and not result["stats"].get("relevant_items")
             and session and message_context.has_redundant_continuation(shared or db, session)):
         result = {**result, "items": []}  # Recent but unrelated messages only help a chat that is starting.
@@ -245,7 +261,8 @@ def availability(db: Path | None, session: str = "", *, reason: str = "", used: 
             store.ensure_capture_schema(conn)
             count, last = conn.execute(
                 "SELECT count(*), max(timestamp) FROM transcript_messages WHERE role IN ('user','assistant')").fetchone()
-            used = used or bool(session and store.get_all_monitor_cursors(conn, _delivered_scope(session)))
+            keys = store.get_all_monitor_cursors(conn, _delivered_scope(session)) if session else {}
+            used = used or any(sent and key != _INTRODUCED and not key.startswith("review:") for key, sent in keys.items())
     saved = f"{count} messages are saved, the latest at {last}." if count else "No messages are saved yet."
     given = "has already added saved context to this chat" if used else "has not needed to add saved context to this chat yet"
     return (f"{_STATUS} TRACE Memory is active for this project. In the background it saves requests and replies "
@@ -253,8 +270,47 @@ def availability(db: Path | None, session: str = "", *, reason: str = "", used: 
             "If asked whether TRACE is in use, answer from these facts.")
 
 
+# A hook reaches the agent even when the host has not approved the MCP server that would introduce TRACE.
+INTRODUCTION = (
+    f"{synthetic.SYNTHETIC_LABEL} - INTRODUCTION] TRACE Memory runs in this project. It saves this chat on this computer and "
+    "adds matching context from earlier chats and other agents to requests, in blocks marked TRACE. If you have its tools "
+    "(server trace-memory), use them without being asked: search TRACE before working out again why something was done, and "
+    "save a decision with record_event (type decision) once it is settled, by the user or by you while working. Say what was "
+    "decided and why in full, never just \"option 2\". TRACE attaches the message and the changed files, and tells you when the user should review.")
+
+
+def notices(db: Path, session: str, prompt: str = "", *, introduce: bool = True, once: bool = True) -> str:
+    """What the agent should know besides memory: that TRACE is here, and whether a review is due.
+
+    Each is said once per chat. OpenCode does not keep what was added, so it needs both every time (once=False).
+    """
+    from memory import decisions
+
+    told = _delivered_scope(session)
+    with closing(store.connect(db)) as conn:
+        store.ensure_capture_schema(conn)
+        review = decisions.review_key(conn, session)
+        due = {_INTRODUCED: INTRODUCTION if introduce else "", review: decisions.request(conn, session) if review else ""}
+        seen = store.get_all_monitor_cursors(conn, told) if once else {}
+        fresh = {key: text for key, text in due.items() if text and key not in seen}
+        if once and fresh:
+            store.set_monitor_cursors(conn, told, dict.fromkeys(fresh, 1))
+        unclear = decisions.unclear_answer(conn, session, prompt)
+    return "\n\n".join(filter(None, [*fresh.values(), unclear]))
+
+
 def _delivered_scope(session: str) -> str:
     return f"delivered:{session}"
+
+
+def _key(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:24]
+
+
+def already_in_chat(conn: sqlite3.Connection, session: str, saved: dict[int, str]) -> None:
+    """Do not send decisions back to the chat they were just made in."""
+    store.set_monitor_cursors(conn, _delivered_scope(session),
+                              {_key(f"{number}|{' '.join(text.split())}"): 0 for number, text in saved.items()})
 
 
 def deliver(db: Path, session: str, query: str) -> str:
@@ -263,14 +319,11 @@ def deliver(db: Path, session: str, query: str) -> str:
         return ""
     brief_block, result = _assemble(db, session, query)
 
-    def key(text: str) -> str:
-        return hashlib.sha256(text.encode()).hexdigest()[:24]
-
     def item_key(item: dict) -> str:
-        return key(f"{item.get('event_id')}|{item['text']}")
+        return _key(f"{item.get('event_id')}|{item['text']}")
 
     def brief_keys() -> list[str]:  # The same fact has the same key in the brief and in the history.
-        return [key(f"{number or None}|{text}") for number, text in _BRIEF_LINE.findall(brief_block)]
+        return [_key(f"{number or None}|{text}") for number, text in _BRIEF_LINE.findall(brief_block)]
 
     with closing(store.connect(db)) as conn:
         store.ensure_capture_schema(conn)
@@ -279,7 +332,7 @@ def deliver(db: Path, session: str, query: str) -> str:
         brief_block = ""
     skip = {*seen, *brief_keys()}
     if result.get("notes"):
-        if key(result["notes"]) in seen:
+        if _key(result["notes"]) in seen:
             result = {**result, "notes": "", "items": []}
     else:
         result = {**result, "items": [item for item in result["items"] if item_key(item) not in skip]}
@@ -288,7 +341,7 @@ def deliver(db: Path, session: str, query: str) -> str:
         return ""
     sent = brief_keys()
     if block != brief_block:
-        sent += [key(result["notes"])] if result.get("notes") else [item_key(item) for item in result["items"]]
+        sent += [_key(result["notes"])] if result.get("notes") else [item_key(item) for item in result["items"]]
     try:
         with closing(store.connect(db)) as conn:
             store.set_monitor_cursors(conn, _delivered_scope(session), dict.fromkeys(sent, 1))

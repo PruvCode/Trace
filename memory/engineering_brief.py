@@ -371,7 +371,8 @@ def build_brief(
         if not text:
             continue
         status = (ev.payload or {}).get("status") or "observed"
-        if status == "hypothesis":
+        # TRACE found these in an agent's reply by itself. They become constraints once the user confirms them.
+        if status == "hypothesis" or ev.payload.get("review") == "waiting" and ev.payload.get("said_by") == "assistant":
             items.append(((9, 0, -ev.id), "unverified", f"#{ev.id}", text, f"event:{ev.id}"))
             continue
         ov = _overlap(query, f"{text} {ev.file or ''} {ev.symbol or ''}")
@@ -418,8 +419,10 @@ def build_brief(
         if ckey in seen_canonical:
             continue
         seen_canonical.add(ckey)
-        rank = 2 if status == "verified" else 3
-        items.append(((rank, -ov, -close.get(ev.id, 0.0), -ev.id), "constraints", f"decision #{ev.id}", text,
+        review = ev.payload.get("review")
+        rank = 2 if status == "verified" or review == "confirmed" else 3
+        label = f"unconfirmed decision #{ev.id}" if review == "waiting" else f"decision #{ev.id}"
+        items.append(((rank, -ov, -close.get(ev.id, 0.0), -ev.id), "constraints", label, text,
                       f"event:{ev.id}"))
         if ev.file and root is not None:
             try:

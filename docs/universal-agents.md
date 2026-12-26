@@ -119,7 +119,7 @@ For OpenCode integrations, optional environment variables or
 `.agent-memory/context_delivery.json` can tune schema overhead and adaptive
 formatting while keeping conservative defaults unchanged:
 
-- `TRACE_OPENCODE_TOOL_CATALOG`: `core` (default 4-tool set: `record_event`, `search_events`, `search_transcripts`, `get_transcript_session`), `minimal` (`expand_memory` read-only expansion tool), `none` (omit TRACE MCP registration when using automatic plugin briefs alone).
+- `TRACE_OPENCODE_TOOL_CATALOG`: `core` (default 5-tool set: `record_event`, `review_decisions`, `search_events`, `search_transcripts`, `get_transcript_session`), `minimal` (`expand_memory` read-only expansion tool), `none` (omit TRACE MCP registration when using automatic plugin briefs alone).
 - `TRACE_CONTEXT_DELIVERY_MODE`: `legacy` (default) or `adaptive` (enables necessity gating, model-adaptive representation selection `R0`–`R5`, and content-hash/epoch delivery tracking).
 - `TRACE_CONTEXT_BUDGET`: soft reference-token budget for adaptive rendering (default `256`; mandatory constraints never silently dropped).
 
@@ -248,12 +248,26 @@ These used the same method, with `python -m research.phase6.workspace_checks`, o
 | `auto`: projects and scratch folders stay separate, and project setup wins | Passed | Passed | Not available |
 | `auto`: uncovered folders save nothing, and revoking stops saving and recall | Passed | Passed | Not available |
 
-With `auto`, Codex learns about TRACE from the memory it receives or when a request names TRACE Memory. Project setup
-also introduces TRACE through its MCP server. Approve that server in the host, or its tools and introduction are missing.
+Every chat is introduced to TRACE with its first message, also when that is only a greeting. This does not need the MCP
+server, but the tools do, so approve that server in the host. `auto` does not add the tools.
 Antigravity was not part of these checks. See [its own](#antigravity-verification).
 
 `python -m research.phase6.cross_agent_checks` sets up Codex, Claude Code and OpenCode in one project. A message saved by
 each one reached a new chat in the other two.
+
+### Decision checks on 2026-12-26
+
+These used the same method, with `python -m research.phase6.decision_checks`, on the unreleased version after 0.1.7.
+
+| Check | Codex CLI 0.180.0-alpha.5.1 | Claude Code 2.1.358 | OpenCode 2.4.3 |
+|---|---|---|---|
+| A greeting introduces TRACE | Passed | Passed | Passed |
+| Five plainly stated decisions are saved without asking | Passed | Passed | Passed |
+| The changed file and function are attached | Passed | Passed | Passed |
+| The agent is told to ask the user, and not again after the review | Passed | Passed | Passed |
+| "Option 2" for several questions is saved with each question | Passed | Passed | Not checked |
+| An unclear "option 2" is handed to the agent | Passed | Passed | Not available |
+| Silent after uninstall | Passed | Passed | Passed |
 
 ### Earlier checks and other clients
 
