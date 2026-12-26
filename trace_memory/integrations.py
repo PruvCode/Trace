@@ -108,7 +108,7 @@ def _hook(host: str, event: str, project: Path) -> dict:
         quoted = ["'" + re.sub(r"['\u2018-\u201b]", lambda match: match[0] * 2, part) + "'"
                   for part in (command, *args)]
         return {**handler, "command": "& " + " ".join(quoted)}
-    # Antigravity documents a shell string, but does not document which Windows shell it uses.
+    # Antigravity runs a shell string: cmd now, but older versions did not document which shell.
     # Forward slashes and double quotes work with both cmd and bash. Reject shell expansions.
     command, *args = (part.replace("\\", "/") for part in (command, *args))
     if any(re.search(r'[%!$"`\\\r\n]', part) for part in (command, *args)):
@@ -125,7 +125,7 @@ def _paths(host: str) -> tuple[str, str]:
 
 
 def _entries(host: str, project: Path) -> dict:
-    events = ("PreInvocation",) if host == "antigravity" else ("UserPromptSubmit", "Stop")
+    events = ("PreInvocation" if host == "antigravity" else "UserPromptSubmit", "Stop")
     hooks = {event: [_hook(host, event, project)] for event in events}
     if host != "antigravity":
         hooks = {event: {"hooks": handlers} for event, handlers in hooks.items()}

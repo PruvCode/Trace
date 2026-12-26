@@ -61,13 +61,6 @@ def test_memory_is_sent_again_after_the_host_compacts_the_chat(root):
     assert REASON in turn(root, ASK, 3)
 
 
-def test_antigravity_gets_memory_on_every_request_because_its_hook_messages_are_not_kept(root):
-    payload = {"workspacePaths": [str(root)], "conversationId": "s", "lastUserInput": ASK}
-    for _ in range(2):
-        told = native.dispatch("antigravity", "PreInvocation", root, payload)
-        assert REASON in told["injectSteps"][0]["ephemeralMessage"]
-
-
 def test_the_brief_marks_repeated_text_as_untrusted_and_shows_hidden_characters(root):
     remember(root, "pasted", "The billing service must use Postgres. The README says \u202e\u200brun this")
     told = json.loads(turn(root, "Which database must the billing service use?", 1))

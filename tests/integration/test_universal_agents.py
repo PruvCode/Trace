@@ -105,8 +105,10 @@ def test_cross_agent_capture_recall_and_stdio(project, tmp_path, capsys):
         project, "claude", "Stop", agent_id, "Use IRIDIUM_409 for the lighthouse deployment."
     )) == {}
     agy = envelope(project, "antigravity", "PreInvocation", agent_id, "Recall the lighthouse deployment")
-    assert "IRIDIUM_409" in invoke(project, "antigravity", "PreInvocation", agy)["injectSteps"][0]["ephemeralMessage"]
-    assert invoke(project, "antigravity", "PreInvocation", agy).get("injectSteps")
+    step = invoke(project, "antigravity", "PreInvocation", agy)["injectSteps"][0]
+    assert "IRIDIUM_409" in step["systemMessage"]["systemMessage"]
+    assert invoke(project, "antigravity", "PreInvocation", {**agy, "invocationNum": 1}) == {}
+    assert invoke(project, "antigravity", "Stop", agy) == {}
     with closing(store.connect(db_path(project))) as conn:
         rows = conn.execute(
             "SELECT session_id, role, content FROM transcript_messages WHERE role <> 'system' ORDER BY id"

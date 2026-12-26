@@ -77,12 +77,12 @@ Type the full command. Setup does not add TRACE to your `PATH`, and on macOS pla
 | | Codex | Claude Code | OpenCode | Antigravity | Other MCP clients |
 | --- | --- | --- | --- | --- | --- |
 | Saves your messages | Yes | Yes | Yes | Yes | No |
-| Saves the agent's replies | Yes | Yes | Yes | No | No |
-| Adds memory to a new chat | Yes | Yes | Yes | Yes, on the checked version | No |
-| Adds memory for new topics later in a chat | Yes | Yes | No | Not checked | No |
-| Does not send the same memory twice | Yes | Yes | Yes | No, sent with every request | Not automatic |
+| Saves the agent's replies | Yes | Yes | Yes | Yes, after 0.1.7 | No |
+| Adds memory to a new chat | Yes | Yes | Yes | Yes | No |
+| Adds memory for new topics later in a chat | Yes | Yes | No | Yes | No |
+| Does not send the same memory twice | Yes | Yes | Yes | Yes, after 0.1.7 | Not automatic |
 | Search and record through MCP tools | Yes | Yes | Yes | Yes | Yes |
-| Last checked | 0.180.0 | 2.1.357 | 2.4.3 | App 2.34.0, older check | Tools only |
+| Last checked | 0.180.0 | 2.1.357 | 2.4.3 | CLI 1.6.4 | Tools only |
 
 We ran Codex, Claude Code and OpenCode on macOS on 2026-12-23. These were the real programs with a local stand-in model. The checks show what was saved and what reached the model request. They do not show how well a model uses it.
 
@@ -90,7 +90,7 @@ On 2026-12-24 we also checked that each of the three receives what the other two
 
 OpenCode picks memory from the first message of a chat. Later topics and resumed chats do not get new memory automatically, but its tools can still search.
 
-Antigravity was not part of that round. Its result comes from an earlier signed-in check on Windows. [Host details](https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md)
+We checked the Antigravity CLI the same way on 2026-12-26, on the code that follows 0.1.7. Version 0.1.7 itself does not save its replies and sends memory with every request. We have not repeated the check in the Antigravity desktop app or IDE. [Host details](https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md)
 
 ## Before and after
 
@@ -169,7 +169,7 @@ To exclude a folder from automatic setup, add an empty `.trace-off` file. [Secur
 - Added memory also uses tokens, and so do the descriptions of TRACE's tools. In our OpenCode demo the first request grew by about 1,500 tokens. We do not promise that TRACE lowers token use or cost.
 - Recorded decisions with no file attached are sent once per chat, even when the request is about something else.
 - For short, stable rules, a notes file your agent always reads is often enough.
-- Antigravity delivery uses a field its maker has marked as deprecated. Other versions may not work.
+- Antigravity support is checked on CLI 1.6.4 only. TRACE reads replies from its chat log, whose format could change.
 - Codex uses the main checkout's hooks inside linked Git worktrees. Set up TRACE in the main checkout and in each worktree.
 - Cloud agents that cannot reach your project folder cannot use TRACE.
 - Python 3.14 is not in our test matrix.

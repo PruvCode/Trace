@@ -24,7 +24,7 @@ instead, or use the full path that setup prints.
   signals, then uses recency to fill space. Native Codex, Claude Code and
   Antigravity hooks use up to four items and 3,000 characters of project
   context. OpenCode uses a separate budget. Unrelated newer sessions can
-  displace older context. Codex and Claude Code check every request and skip
+  displace older context. Codex, Claude Code and Antigravity check every request and skip
   memory the chat already has. OpenCode chooses memory from the first message. Use explicit search for a specific older record.
 - Recorded findings can carry a lifecycle (stored in the event payload; older
   events stay valid): `status` is `hypothesis`, `observed` or `verified`, and

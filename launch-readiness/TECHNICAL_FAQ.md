@@ -178,7 +178,7 @@ No.
 
 - **Codex and Claude Code:** TRACE checks for relevant memory on each prompt.
 - **OpenCode:** TRACE chooses memory once and reuses it for that chat. A later topic gets no new automatic memory. In the live test, a resumed chat did not either. The agent can still search through MCP tools.
-- **Antigravity:** saves prompts, not final replies. Delivery uses `ephemeralMessage`, which the host marks as deprecated.
+- **Antigravity:** 0.1.7 saves prompts, not final replies, and uses `ephemeralMessage`, which the host marks as deprecated. The code after 0.1.7 saves replies, sends memory once and uses the supported field. Checked on CLI 1.6.4, not in the desktop app.
 - **Other MCP clients:** explicit tools only. No automatic capture.
 
 Code: `memory/opencode_plugin.py:150`, `memory/opencode_plugin.py:298`, `trace_memory/native.py:227`

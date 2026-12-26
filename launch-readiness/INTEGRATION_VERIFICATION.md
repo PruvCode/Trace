@@ -39,7 +39,7 @@ Repeat with `python -m research.phase6.workspace_checks` and `python -m research
 ## Why some are not green
 
 - **OpenCode.** TRACE picks memory from the first message of a chat. A later topic, or a resumed chat, gets no new automatic memory. The agent can still search with TRACE's tools.
-- **Antigravity.** It is a desktop app and was not run in this round. An older signed-in check on Windows (App 2.34.0) saved prompts and delivered memory. It has no hook for finished replies, so answers cannot be saved. Delivery uses a field its maker marks as deprecated. Automated tests cover TRACE's side only.
+- **Antigravity.** The table is about 0.1.7. The code after it saves replies, sends memory once and uses the supported field. CLI 1.6.4 passed `python -m research.phase6.antigravity_checks` on 2026-12-26. The rest of this entry is about 0.1.7. It and was not run in this round. An older signed-in check on Windows (App 2.34.0) saved prompts and delivered memory. It did not save answers. Delivery used a field its maker marks as deprecated. Automated tests cover TRACE's side only.
 
 ## Fixed during this work
 

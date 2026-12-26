@@ -89,7 +89,7 @@ def test_native_pause_reset_and_uninstall(tmp_path, host, capsys):
     expected = project.preview_context(tmp_path, "later", "Invoice credits", agent=host)
     delivered = json.loads(hook(tmp_path, host, "later", "Invoice credits").stdout)
     if host == "antigravity":
-        assert delivered["injectSteps"][0]["ephemeralMessage"] == expected
+        assert delivered["injectSteps"][0]["systemMessage"]["systemMessage"] == expected
     else:
         assert delivered["hookSpecificOutput"]["additionalContext"] == expected
     assert "Invoice credits require an audit" in expected
