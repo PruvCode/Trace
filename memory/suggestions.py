@@ -1,6 +1,6 @@
 """Decisions a person may want to keep, found in saved conversations.
 
-Nothing here is memory until someone accepts it. Suggestions are worked out from
+memory.decisions saves the ones from finished turns, unconfirmed. The rest are worked out from
 the transcript each time they are listed, so only a rejection has to be stored.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 from memory import episodic, redact, store, transcript
 
 MAX_MESSAGES = 2000
-_SOURCE = "suggestion:"
+SOURCE = "suggestion:"
 MAX_TEXT = 300
 MAX_TYPED = 1500  # a longer user message is usually a pasted document
 
@@ -55,18 +55,18 @@ def _rejected(conn: sqlite3.Connection) -> set[str]:
     return {row[0] for row in conn.execute("SELECT key FROM rejected_suggestions")}
 
 
-def pending(conn: sqlite3.Connection) -> list[dict]:
+def pending(conn: sqlite3.Connection, messages: list[transcript.TranscriptMessage] | None = None) -> list[dict]:
     """Statements that read like decisions and are neither recorded nor rejected, newest first."""
     store.ensure_capture_schema(conn)
-    skip = _rejected(conn) | {row[0].removeprefix(_SOURCE) for row in conn.execute(
-        "SELECT source_id FROM events WHERE source_id LIKE ?", (_SOURCE + "%",))}
+    skip = _rejected(conn) | {row[0].removeprefix(SOURCE) for row in conn.execute(
+        "SELECT source_id FROM events WHERE source_id LIKE ?", (SOURCE + "%",))}
     recorded = [str(row[0]) for row in conn.execute(
         "SELECT json_extract(payload, '$.message') FROM events WHERE type = 'decision' AND json_valid(payload)") if row[0]]
     backing = {row[0] for row in conn.execute(
         "SELECT transcript_id FROM event_evidence JOIN events ON events.id = event_id"
         " WHERE type = 'decision' AND transcript_id IS NOT NULL")} if store.has_evidence_schema(conn) else set()
     found = {}
-    for message in transcript.newest_messages(conn, MAX_MESSAGES):
+    for message in transcript.newest_messages(conn, MAX_MESSAGES) if messages is None else messages:
         if message.id in backing or message.role == "user" and len(message.content) > MAX_TYPED:
             continue
         for sentence in _sentences(message.content):
@@ -92,7 +92,7 @@ def accept(conn: sqlite3.Connection, project: Path, key: str, message: str | Non
     """Record a suggestion as a decision, linked to the message it came from."""
     item = _find(conn, key)
     return episodic.record_event(
-        conn, type="decision", source="agent", repo=project.name, source_id=_SOURCE + key, project_root=project,
+        conn, type="decision", source="agent", repo=project.name, source_id=SOURCE + key, project_root=project,
         payload={"message": (message or item["text"]).strip(), "status": "verified"},
         evidence=[{"type": "transcript", "message_id": item["message_id"]}])
 

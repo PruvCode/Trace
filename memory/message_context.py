@@ -461,6 +461,14 @@ def main(argv: list[str] | None = None) -> int:
                 text = f"{text}\n\n{status}".strip()
             except (OSError, sqlite3.Error):
                 pass  # Memory still arrives without its status.
+    if args.session_id and not args.continuation and Path(args.db).is_file():
+        from memory import decisions, dialogue
+
+        try:
+            decisions.new_opencode_chat(Path(args.db), Path(args.project_dir).resolve(), args.session_id)
+            text = f"{text}\n\n{dialogue.notices(Path(args.db), args.session_id, once=False)}".strip()
+        except (OSError, ValueError, sqlite3.Error):
+            pass  # Memory still arrives without the introduction.
     if text:
         sys.stdout.write(text + "\n")
     return 0

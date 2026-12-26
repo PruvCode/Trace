@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from memory import context_engine, context_manager, dialogue, store, source_files
+from memory import context_engine, context_manager, decisions, dialogue, store, source_files
 from memory.local_directory import local_directory
 from memory.opencode_files import atomic_write_text, require_local_paths
 from memory.opencode_service import LockHandle
@@ -300,7 +300,10 @@ def handle(host, payload):
     payload = {**payload, "cwd": session_folder(payload.get("cwd"), host)}
     if event == en.START:
         selected = scope(payload["cwd"], host)
-        return _reply(event, dialogue.availability(active_path(selected[0]), f"{host}:{session}")) if selected else {}
+        if not selected:
+            return {}
+        status = dialogue.availability(active_path(selected[0]), f"{host}:{session}")
+        return _reply(event, f"{status}\n\n{dialogue.INTRODUCTION}")
     stopped = event == "Stop"
     text = native._text(payload.get("last_assistant_message" if stopped else "prompt"))
     if not text.strip() or payload.get("stop_hook_active"):
@@ -344,6 +347,8 @@ def handle(host, payload):
         turn = native._identifier(payload.get("turn_id") or payload.get("prompt_id"))
         if scope(payload["cwd"], host) != selected or key != identity(root):
             return {}
+        if not stopped:
+            decisions.before_turn(db, session)
         (dialogue.capture_mid_turn if stopped else dialogue.open_turn)(db, host, session, turn, payload)
         dialogue.capture(db, host, session, "assistant" if stopped else "user", text, turn)
     finally:
@@ -357,6 +362,7 @@ def handle(host, payload):
         start_new_session=True,
     )
     if stopped:
+        decisions.after_turn(db, root, session)
         return {}
     from memory import semantic
 
@@ -380,7 +386,9 @@ def handle(host, payload):
     )
     if scope(payload["cwd"], host) != selected or identity(root) != key:
         return {}
-    notice = dialogue.availability(db, session) if named else ""
+    # Claude Code already got the introduction when the chat started.
+    notice = "\n\n".join(filter(None, [dialogue.availability(db, session) if named else "",
+                                       dialogue.notices(db, session, introduce=host != "claude")]))
     if not block or len(block) > dialogue.MAX_CONTEXT_CHARS:
         return _reply(event, notice)
     epoch = os.environ["TRACE_MODEL_ID"] or "unknown"

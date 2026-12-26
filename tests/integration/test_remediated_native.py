@@ -11,6 +11,7 @@ from threading import Timer
 
 import pytest
 
+from memory.dialogue import INTRODUCTION
 from trace_memory import cli, project
 from trace_memory.native import HOOK_HOSTS, MAX_PAYLOAD_BYTES
 
@@ -89,9 +90,9 @@ def test_native_pause_reset_and_uninstall(tmp_path, host, capsys):
     expected = project.preview_context(tmp_path, "later", "Invoice credits", agent=host)
     delivered = json.loads(hook(tmp_path, host, "later", "Invoice credits").stdout)
     if host == "antigravity":
-        assert delivered["injectSteps"][0]["systemMessage"]["systemMessage"] == expected
+        assert delivered["injectSteps"][0]["systemMessage"]["systemMessage"] == f"{expected}\n\n{INTRODUCTION}"
     else:
-        assert delivered["hookSpecificOutput"]["additionalContext"] == expected
+        assert delivered["hookSpecificOutput"]["additionalContext"] == f"{expected}\n\n{INTRODUCTION}"
     assert "Invoice credits require an audit" in expected
 
     assert cli.main(["privacy", "--json", "--project", str(tmp_path)]) == 0

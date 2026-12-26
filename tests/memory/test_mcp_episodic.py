@@ -24,6 +24,7 @@ EXPECTED_TOOLS = [
     "lookup_code",
     "record_event",
     "record_transcript_message",
+    "review_decisions",
     "search_context",
     "search_events",
     "search_symbols",

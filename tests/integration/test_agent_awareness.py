@@ -85,7 +85,8 @@ def test_only_the_product_name_counts(text, named):
 def test_a_question_about_trace_gets_facts_and_other_requests_do_not(tmp_path, capsys):
     root = folder(tmp_path / "app")
     install(root, "claude", capsys)
-    assert send(root, "Add a health check") == ""
+    assert send(root, "Add a health check") == dialogue.INTRODUCTION
+    assert send(root, "Add another health check", turn="1b") == ""
     told = send(root, QUESTION, turn="2")
     assert "TRACE Memory is active" in told and "has not needed to add" in told
     send(root, FACT, session="old", turn="3")
@@ -203,7 +204,8 @@ def test_automatic_memory_announces_itself_and_explains_uncovered_folders(isolat
     settings = json.loads((isolated / ".claude/settings.json").read_text())
     assert len(settings["hooks"]["SessionStart"]) == 1
     for source in ("startup", "compact"):
-        assert "TRACE Memory is active" in ask(app, "", event="SessionStart", source=source)
+        told = ask(app, "", event="SessionStart", source=source)
+        assert "TRACE Memory is active" in told and dialogue.INTRODUCTION in told
     assert not (app / ".agent-memory").exists()  # Announcing it stores nothing.
     assert "TRACE Memory is active" in ask(app, QUESTION)
     assert "outside the folders the user approved" in ask(outside, QUESTION)
@@ -213,6 +215,19 @@ def test_automatic_memory_announces_itself_and_explains_uncovered_folders(isolat
         assert not (quiet / ".agent-memory").exists()
     en.revoke()
     assert "hooks" not in json.loads((isolated / ".claude/settings.json").read_text())
+
+
+def test_automatic_codex_chats_learn_about_trace_with_the_first_message(isolated):
+    app = folder(isolated / "projects" / "app")
+    en.BASE.mkdir(exist_ok=True)
+    en.install(dict(hosts=["codex"], roots=[str(app.parent)], excluded=[], semantic=False, python=sys.executable))
+
+    def told(number):
+        reply = auto.handle("codex", dict(cwd=str(app), session_id="s", hook_event_name="UserPromptSubmit",
+                                          prompt="hello", turn_id=number))
+        return reply.get("hookSpecificOutput", {}).get("additionalContext", "")
+
+    assert told("1") == dialogue.INTRODUCTION and told("2") == ""
 
 
 def doctor(root, capsys):

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from memory import episodic, store, transcript
+from memory import dialogue, episodic, store, transcript
 from trace_memory import native, project
 
 REASON = "it lacked multi-row transactions"
@@ -79,7 +79,9 @@ def decide(root, text, **extra):
 def test_small_talk_gets_no_memory(root, request_text):
     decide(root, "Invoices are rounded to two decimals.")
     remember(root, "older", "Great, that looks good. Go ahead with tabs in the Makefile, thanks. Hello world stays.")
-    assert turn(root, request_text, 1) == "{}"
+    first = json.loads(turn(root, request_text, 1))["hookSpecificOutput"]["additionalContext"]
+    assert first == dialogue.INTRODUCTION  # A new chat only learns that TRACE is here.
+    assert turn(root, request_text, 2) == "{}"
 
 
 def test_an_unrelated_request_gets_project_decisions_once_and_no_recent_chat(root):

@@ -144,7 +144,8 @@ def test_permanent_failure_is_bounded(helper_env, tmp_path):
 
 def test_clean_empty_result_is_never_retried(helper_env, tmp_path):
     """Helper ran and injected nothing: final result, exactly one spawn."""
-    db = _trace_db_with(tmp_path, empty=True)
+    db = tmp_path / "unreadable.db"
+    db.write_text("not a database", encoding="utf-8")
     report = _run_scenario(helper_env, tmp_path, db, requests=4, fail_times=0, name="empty")
     assert report["spawns"] == 1
     assert all(not e["injected"] for e in report["seen"])

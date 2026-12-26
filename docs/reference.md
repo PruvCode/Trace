@@ -248,7 +248,33 @@ plugin that passes the first prompt to the retrieval helper over standard input.
 Restart OpenCode to load the plugin. If the TRACE monitor was already running
 when you upgraded, run `trace service restart` to load the new capture code.
 
-## Reviewing suggested decisions
+## Automatic decisions and reviews
+
+You do not have to file decisions. There are two ways they get saved while you work:
+
+- The agent records one with the `record_event` tool. TRACE tells it to do so at the start of each chat.
+- When a turn ends, TRACE looks in it for plain statements such as "let's use Postgres" or "don't retry POST
+  requests". It works offline with fixed patterns, so it misses some decisions and saves some that are not.
+  What an agent stated by itself is saved only if files changed in that turn.
+
+TRACE adds the evidence it can check: the message, up to eight changed files, the functions and classes on the changed
+lines, and up to three commits. It judges by time, so another program that changed a file in the same minutes is
+included too. If two chats are active and TRACE cannot tell which one the agent's record belongs to, it adds nothing.
+
+These decisions are **unconfirmed** until you review them. At most five wait at a time. How many call for a review
+depends on the tasks finished since the last one. A task is a turn that changed the project.
+
+| Finished tasks | Decisions that call for a review |
+|---|---|
+| 0 or 1 | 5 |
+| 2 | 4 |
+| 3 | 3 |
+| 4 | 2 |
+| 5 or more | 1 |
+
+TRACE then tells the agent, once per chat, to finish your request and ask which to keep, reword or drop. It applies
+your answer with the `review_decisions` tool. A decision confirmed this way is not marked verified, because TRACE only
+has the agent's word for it. Accept it yourself with the command below to mark it verified. While five wait, no more are saved.
 
 ```bash
 trace decisions
@@ -256,10 +282,14 @@ trace decisions accept ID --message "Optional clearer wording"
 trace decisions reject ID
 ```
 
-TRACE looks for plain statements such as "let's use Postgres" or "don't retry POST requests" in
-saved conversations. It works offline with fixed patterns, so it misses some decisions and suggests
-some that are not. Nothing is recorded until you accept it. An accepted decision links to the message
-it came from. Long pasted documents, quotes, code and private task conversations are skipped.
+The list shows saved decisions first, then suggestions found in older chats. Suggestions are not recorded until you
+accept them. Nothing is deleted: a dropped decision stays in the history but is left out of recall and is not saved again.
+
+Long pasted documents, quotes, code and private task conversations are skipped. Chats from before you installed or
+updated are not read automatically. OpenCode does not report the end of a turn, so its chats are read when the next
+chat starts, and the review request comes at the start of a chat or in the result of `record_event`.
+
+Set `TRACE_AUTO_DECISIONS=0` in the environment of the agent program to turn this off.
 
 ## Task context and evidence
 

@@ -29,6 +29,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent
 
 from memory import change_impact
+from memory import decisions as decisions_mod
 from memory import entity_graph
 from memory import episodic as episodic_mod
 from memory import evidence as evidence_mod
@@ -70,7 +71,8 @@ INSTRUCTIONS = (
     "TRACE Memory (trace-recall) is this project's local memory, and this session is connected to it. Where TRACE's "
     "hooks are set up, it saves requests and replies on this computer in the background and adds relevant saved "
     "context to requests by itself, in blocks marked TRACE. Nobody has to ask for that or call a tool. Use these tools "
-    "to look up earlier decisions, conversations or code beyond what was added. If asked whether TRACE is in use, say "
+    "to look up earlier decisions, conversations or code beyond what was added, and save settled decisions yourself with "
+    "record_event. If asked whether TRACE is in use, say "
     "it is connected, and say separately whether you called its tools. It works alongside the agent's own memory "
     "files and does not replace them.")
 server = TraceServer("trace-reference-memory", instructions=INSTRUCTIONS)
@@ -96,7 +98,7 @@ def _user_errors(function):
 # Tool schemas are resent on every model request. In 80 measured OpenCode runs
 # agents called only these four often enough to justify that cost; the rest stay
 # available through `trace` commands and the default "all" set.
-CORE_TOOLS = frozenset({"record_event", "search_events", "search_transcripts", "get_transcript_session"})
+CORE_TOOLS = frozenset({"record_event", "review_decisions", "search_events", "search_transcripts", "get_transcript_session"})
 MINIMAL_TOOLS = frozenset({"expand_memory"})
 
 _DB_PATH: Path | None = None
@@ -279,9 +281,10 @@ def record_event(
 ) -> dict:
     """Record a decision or finding with message text. The repo defaults to the current project.
 
-    TRACE saves the conversation but does not turn it into decisions. When one is settled, record it:
-    a choice the user made or approved, a constraint they set, a cause you found, an approach that failed.
-    Say what was decided and why in one or two sentences. Skip progress updates.
+    Record these yourself as you work, without asking the user: a choice the user or you made, a constraint
+    they set, a cause you found, an approach that failed. Say what was decided and why in one or two sentences.
+    Skip progress updates. TRACE adds the message and the files, definitions and commits that changed to a decision.
+    If the result has review_due, follow it.
     status: hypothesis or observed ("verified" is reserved for CLI/test outcomes).
     supersedes: event ids replaced. acceptance: text checks. file: linked source file.
     task_id: project task id. evidence: [{type: "transcript", message_id: 1}] or git ref.
@@ -314,6 +317,9 @@ def record_event(
         payload["acceptance"] = acceptance
     conn = _connect(refresh=False)
     try:
+        if type == "decision":
+            store_mod.ensure_capture_schema(conn)
+            payload, evidence = decisions_mod.with_evidence(conn, root, payload, evidence, task_id)
         event_id = episodic_mod.record_event(
             conn,
             type=type,
@@ -328,9 +334,29 @@ def record_event(
             evidence=evidence,
             project_root=root,
         )
+        if payload.get("review") and decisions_mod.is_due(conn, task_id):
+            return {"id": event_id, "review_due": decisions_mod.request(conn, task_id=task_id)}
         return {"id": event_id}
     finally:
         conn.close()
+
+
+@server.tool()
+@_user_errors
+def review_decisions(user_reply: str, keep: list[int] | None = None, drop: list[int] | None = None,
+                     reword: dict[str, str] | None = None) -> list[dict]:
+    """Apply the user's answer about saved, unconfirmed decisions. Call only after the user answered.
+
+    user_reply: their answer, quoted. keep and drop: decision ids. reword: new text by decision id.
+    Leave out ids the user did not mention. They stay unconfirmed.
+    """
+    if not user_reply.strip():
+        raise ValueError("quote the user's answer in user_reply")
+    root = _project_root()
+    if root is None:
+        raise ToolError("No project is configured for decisions.")
+    with closing(_connect(refresh=False)) as conn:
+        return decisions_mod.review(conn, root, keep or (), drop or (), reword, reply=user_reply)
 
 
 @server.tool(annotations=LOCAL_READ)

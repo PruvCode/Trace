@@ -18,6 +18,7 @@ MEMORY_TOOL_NAMES = {
     "find_import_cycles",
     "search_symbols",
     "record_event",
+    "review_decisions",
     "search_events",
     "search_context",
     "get_git_history",

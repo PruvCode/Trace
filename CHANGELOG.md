@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Save decisions without being asked. When a turn ends, TRACE saves decisions that were plainly stated, with the message,
+  the files and definitions changed in that turn, and its commits. A decision an agent stated by itself counts only if
+  the project really changed. Agents are also told to record decisions while they work.
+- Ask for a review before decisions pile up. At most five wait. The more tasks were finished, the earlier TRACE tells
+  the agent to ask you which to keep, reword or drop. Until then they are marked unconfirmed.
+- Add the `review_decisions` tool, and list saved decisions in `trace decisions`.
+- Tell the agent about TRACE with the first message of every chat, also when that message is only a greeting.
 - Save Antigravity's finished replies. TRACE reads them from the chat log that Antigravity names, only for the current chat.
 - Send each memory to an Antigravity chat once instead of with every request, and again if the chat is shortened.
 - Deliver memory to Antigravity through its supported `systemMessage` field. The old field is deprecated.
