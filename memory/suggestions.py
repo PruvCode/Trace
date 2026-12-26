@@ -11,7 +11,7 @@ import re
 import sqlite3
 from pathlib import Path
 
-from memory import episodic, redact, store, transcript
+from memory import choices, episodic, redact, store, transcript
 
 MAX_MESSAGES = 2000
 SOURCE = "suggestion:"
@@ -41,7 +41,9 @@ def _sentences(content: str) -> list[str]:
 
 
 def _states_decision(role: str, text: str) -> bool:
+    # "Let's use option 2" says nothing without its question. memory.choices reads the two together.
     return (len(text) <= MAX_TEXT and len(transcript.informative_words(text)) >= 2 and not _UNSETTLED.search(text)
+            and not choices.is_reference(text)
             and bool(_DECIDED.search(text) or role == "user" and _INSTRUCTED.search(text)))
 
 
@@ -67,7 +69,7 @@ def pending(conn: sqlite3.Connection, messages: list[transcript.TranscriptMessag
         " WHERE type = 'decision' AND transcript_id IS NOT NULL")} if store.has_evidence_schema(conn) else set()
     found = {}
     for message in transcript.newest_messages(conn, MAX_MESSAGES) if messages is None else messages:
-        if message.id in backing or message.role == "user" and len(message.content) > MAX_TYPED:
+        if message.id in backing or "answers" in message.metadata or message.role == "user" and len(message.content) > MAX_TYPED:
             continue
         for sentence in _sentences(message.content):
             if not _states_decision(message.role, sentence):

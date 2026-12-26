@@ -11,7 +11,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from memory import message_context, redact, store, synthetic, transcript
+from memory import choices, message_context, redact, store, synthetic, transcript
 
 MAX_MESSAGE_CHARS = 8_000
 MAX_CONTEXT_CHARS = 3_000
@@ -117,9 +117,9 @@ def _compacted(log: Path, start: int) -> bool:
 
 
 def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payload: dict) -> bool:
-    """Save what the user sent while Claude Code was working.
+    """Save what the user sent, or answered in a question window, while Claude Code was working.
 
-    No prompt hook fires for those messages; only the host's own log has them. A turn that
+    No prompt hook fires for those; only the host's own log has them. A turn that
     began while capture was paused was never opened, so nothing in it is read.
     """
     log = _session_log(host, session, payload) if host == "claude" else None
@@ -140,10 +140,16 @@ def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payloa
     with handle:
         handle.seek(max(start, log.stat().st_size - MAX_TURN_LOG_BYTES))
         for line in handle:
-            if b'"queued_command"' not in line:
+            if b'"queued_command"' not in line and b'"answers"' not in line:
                 continue
+            answers = None
             try:
                 row = json.loads(line)
+                if "toolUseResult" in row:
+                    answers = [] if row.get("isSidechain") else choices.from_question_tool(row["toolUseResult"])
+                    row["attachment"] = {"type": "queued_command", "commandMode": "prompt", "origin": {"kind": "human"},
+                                         "prompt": "\n".join(answer.text for answer in answers)}
+                    answers = [{**answer.as_record(), "settles": choices.settles_design(answer)} for answer in answers]
                 item = row["attachment"]
                 if (item["type"] != "queued_command" or item["commandMode"] != "prompt"
                         or item["origin"]["kind"] != "human" or row.get("isSidechain")):
@@ -155,18 +161,19 @@ def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payloa
             except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
                 continue  # A line cut short, or one that only quotes the marker.
             if isinstance(text, str) and isinstance(key, str):
-                saved |= capture(db, host, session, "user", text, key, sent=sent, mid_turn=opened is not None)
+                saved |= capture(db, host, session, "user", text, key, sent=sent, mid_turn=opened is not None, answers=answers)
     return saved
 
 
 def capture(db: Path, host: str, session: str, role: str, content: str, turn: str | None,
-            *, sent: str | None = None, mid_turn: bool = False) -> bool:
+            *, sent: str | None = None, mid_turn: bool = False, answers: list[dict] | None = None) -> bool:
     if not content.strip() or synthetic.is_synthetic_memory_text(content):
         return False
     clean = redact.redact_text(content)
     # Shortcut: replay is content-deduplicated when the host supplies no stable turn ID.
     source_id = _source_id(host, session, role, turn or clean)
-    metadata = {"agent": host, "source": "native_hook", **({"mid_turn": True} if mid_turn else {})}
+    metadata = {"agent": host, "source": "native_hook", **({"mid_turn": True} if mid_turn else {}),
+                **({"answers": redact.redact_value(answers)} if answers else {})}
     for attempt in range(3):
         try:
             with closing(store.connect(db)) as conn, conn:
@@ -269,10 +276,10 @@ INTRODUCTION = (
     "adds matching context from earlier chats and other agents to requests, in blocks marked TRACE. If you have its tools "
     "(server trace-memory), use them without being asked: search TRACE before working out again why something was done, and "
     "save a decision with record_event (type decision) once it is settled, by the user or by you while working. Say what was "
-    "decided and why. TRACE attaches the message and the changed files, and tells you when the user should review.")
+    "decided and why in full, never just \"option 2\". TRACE attaches the message and the changed files, and tells you when the user should review.")
 
 
-def notices(db: Path, session: str, *, introduce: bool = True, once: bool = True) -> str:
+def notices(db: Path, session: str, prompt: str = "", *, introduce: bool = True, once: bool = True) -> str:
     """What the agent should know besides memory: that TRACE is here, and whether a review is due.
 
     Each is said once per chat. OpenCode does not keep what was added, so it needs both every time (once=False).
@@ -288,7 +295,8 @@ def notices(db: Path, session: str, *, introduce: bool = True, once: bool = True
         fresh = {key: text for key, text in due.items() if text and key not in seen}
         if once and fresh:
             store.set_monitor_cursors(conn, told, dict.fromkeys(fresh, 1))
-    return "\n\n".join(fresh.values())
+        unclear = decisions.unclear_answer(conn, session, prompt)
+    return "\n\n".join(filter(None, [*fresh.values(), unclear]))
 
 
 def _delivered_scope(session: str) -> str:

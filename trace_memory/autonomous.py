@@ -388,7 +388,7 @@ def handle(host, payload):
         return {}
     # Claude Code already got the introduction when the chat started.
     notice = "\n\n".join(filter(None, [dialogue.availability(db, session) if named else "",
-                                       dialogue.notices(db, session, introduce=host != "claude")]))
+                                       dialogue.notices(db, session, text, introduce=host != "claude")]))
     if not block or len(block) > dialogue.MAX_CONTEXT_CHARS:
         return _reply(event, notice)
     epoch = os.environ["TRACE_MODEL_ID"] or "unknown"

@@ -257,6 +257,17 @@ You do not have to file decisions. There are two ways they get saved while you w
   requests". It works offline with fixed patterns, so it misses some decisions and saves some that are not.
   What an agent stated by itself is saved only if files changed in that turn.
 
+**Short answers.** "Option 2" is read together with the agent's last message. TRACE saves the question and the full
+option, for example `Which login method? → JWT`, links both messages, and keeps the options you did not pick. When the
+agent asked several questions, each answer goes to its own one: by number ("1. option 2, 2. option 1"), by topic
+("option 2 for the database"), by name ("JWT"), or in order if there are exactly as many answers as questions. "Yes" is
+saved with the one design question it answers. In Claude Code, answers from its question window are read from the chat log.
+
+If the match is not certain, such as "option 2" after four questions, TRACE saves nothing and tells the agent to
+settle it, ask you if needed, and record the full choice. `record_event` refuses a decision that only says
+"option 2". A new answer to the same question replaces the old one unless that one is verified. This part works on numbered
+or lettered options. OpenCode has no message at that moment, so there the agent only has its instruction to record choices.
+
 TRACE adds the evidence it can check: the message, up to eight changed files, the functions and classes on the changed
 lines, and up to three commits. It judges by time, so another program that changed a file in the same minutes is
 included too. If two chats are active and TRACE cannot tell which one the agent's record belongs to, it adds nothing.

@@ -252,7 +252,7 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
     if dialogue.names_trace(prompt):
         context = f"{context}\n\n{dialogue.availability(db, session)}".strip()
     if prompt.strip():  # Not when only a host notice woke the agent.
-        context = f"{context}\n\n{dialogue.notices(db, session)}".strip()
+        context = f"{context}\n\n{dialogue.notices(db, session, prompt)}".strip()
     if not context:
         return {}
     if host == "antigravity":

@@ -17,7 +17,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from memory import episodic, git_events, redact, source_files, store, structural, suggestions, synthetic, task_library, transcript
+from memory import choices, episodic, git_events, redact, source_files, store, structural, suggestions, synthetic, task_library, transcript
 
 LIMIT = 5
 TITLE = f"{synthetic.SYNTHETIC_LABEL} - DECISION REVIEW]"
@@ -127,8 +127,8 @@ def changes(conn: sqlite3.Connection, project: Path | None, start: str, end: str
     return {key: value for key, value in found.items() if value}
 
 
-def _links(project: Path, message_id: int | None, changed: dict) -> list[dict]:
-    links = [{"type": "transcript", "message_id": message_id}] if message_id else []
+def _links(project: Path, message_ids: list[int], changed: dict) -> list[dict]:
+    links = [{"type": "transcript", "message_id": number} for number in message_ids]
     for commit in changed.get("commits", [])[:1]:
         for path in changed.get("files", []):
             link = {"type": "git", "commit": commit, "path": path}
@@ -165,6 +165,62 @@ def _turns(messages: list[transcript.TranscriptMessage]) -> list[list[transcript
     return [turn for turn in turns if turn[-1].role == "assistant"]
 
 
+def _asked(conn: sqlite3.Connection, session: str, before: int | None = None) -> tuple[str, list[int]]:
+    """What the agent said last before this point: the text a short answer refers to."""
+    rows = conn.execute("SELECT id, role, content FROM transcript_messages WHERE session_id = ? AND id < ?"
+                        " AND role IN ('user', 'assistant') ORDER BY id DESC LIMIT 20", (session, before or 2**62)).fetchall()
+    said = []
+    for row in rows:
+        if row["role"] == "user":
+            break
+        said.insert(0, row)
+    return "\n\n".join(row["content"] for row in said), [row["id"] for row in said][-1:]
+
+
+def _answers(conn: sqlite3.Connection, turn: list[transcript.TranscriptMessage]) -> tuple[list[dict], dict[int, str]]:
+    """The choices the user made in this turn, each with the question it answers, and what each message chose."""
+    found, answered = [], {}
+    current = {str(event.payload["question"]): event for event in episodic.search_events(
+        conn, type="decision", active_only=True, unassigned_only=True, newest_first=True, limit=store.MAX_LIMIT)[::-1]
+        if event.payload.get("question")}
+    for message in turn:
+        if message.role != "user":
+            continue
+        if isinstance(message.metadata.get("answers"), list):
+            made, asked_in = [answer for answer in message.metadata["answers"] if answer.pop("settles", True)], []
+            texts = [choices.Choice(answer.get("question", ""), answer["choice"]).text for answer in made]
+        else:
+            asked, asked_in = _asked(conn, message.session_id, message.id)
+            picked, _unclear = choices.resolve(asked, message.content)
+            made, texts = [choice.as_record() for choice in picked], [choice.text for choice in picked]
+        if made:
+            answered[message.id] = " ".join(texts)
+        for number, (answer, text) in enumerate(zip(made, texts)):
+            source_id, before = f"choice:{message.id}:{number}", current.get(answer.get("question", ""))
+            if conn.execute("SELECT 1 FROM events WHERE source_id = ?", (source_id,)).fetchone() or (
+                    before and before.payload.get("choice") == answer["choice"]):
+                continue
+            payload = {"message": redact.redact_text(text), "said_by": "user", **redact.redact_value(answer)}
+            if before and before.payload.get("status") != "verified":
+                payload["supersedes"] = [before.id]  # The same question, answered differently now.
+            found.append({"payload": payload, "messages": [*asked_in, message.id], "source_id": source_id})
+    return found, answered
+
+
+def unclear_answer(conn: sqlite3.Connection, session: str, prompt: str) -> str:
+    """Tell the agent to settle an answer that TRACE cannot match to one question. The agent knows what it asked."""
+    if not enabled() or not prompt.strip():
+        return ""
+    last = conn.execute("SELECT id FROM transcript_messages WHERE session_id = ? AND role = 'user' ORDER BY id DESC LIMIT 1",
+                        (session,)).fetchone()
+    asked, _ids = _asked(conn, session, last["id"] if last else None)
+    if not asked or not choices.resolve(asked, prompt)[1]:
+        return ""
+    return (f"{synthetic.SYNTHETIC_LABEL} - ANSWER] The user's reply points at something you offered, and TRACE cannot tell for "
+            "certain which question it answers, so it saved no decision. If more than one reading fits, ask the user before you act. "
+            "Then save each choice as its own decision with record_event: the question, the chosen option in full, and why.")
+
+
 def save_finished_turns(conn: sqlite3.Connection, project: Path, session: str) -> list[int]:
     """Save the decisions stated in this chat's finished turns, and count the turns that changed the project."""
     progress = _progress(conn)
@@ -176,17 +232,20 @@ def save_finished_turns(conn: sqlite3.Connection, project: Path, session: str) -
     saved, tasks = [], progress.get("tasks", 0)
     for turn in _turns(recent):
         changed = changes(conn, project, turn[0].timestamp, turn[-1].timestamp)
-        tasks += bool(changed)
+        found, answered = _answers(conn, turn)
         # An agent explains and proposes a lot. Its statement counts once the project really changed.
         said = [m for m in turn if m.role == "user" or changed]
-        for item in suggestions.pending(conn, said):
+        found += [{"payload": {"message": item["text"], "said_by": item["said_by"]}, "messages": [item["message_id"]],
+                   "source_id": suggestions.SOURCE + item["id"]} for item in suggestions.pending(conn, said)
+                  if transcript.query_coverage(item["text"], answered.get(item["message_id"], "")) < 0.5]
+        for item in found:
             if len(saved) >= room:
-                break
+                return saved  # The turn is read again after the review, and what was saved is skipped then.
             saved.append(episodic.record_event(
-                conn, type="decision", repo=project.name, project_root=project, source_id=suggestions.SOURCE + item["id"],
-                payload={"message": item["text"], "status": "observed", "review": _WAITING, "said_by": item["said_by"],
-                         **({"changed": changed} if changed else {})},
-                evidence=_links(project, item["message_id"], changed)))
+                conn, type="decision", repo=project.name, project_root=project, source_id=item["source_id"],
+                payload={**item["payload"], "status": "observed", "review": _WAITING, **({"changed": changed} if changed else {})},
+                evidence=_links(project, item["messages"], changed)))
+        tasks += bool(changed)
         store.set_monitor_cursors(conn, _SCOPE, {_chat(session): turn[-1].id, "tasks": tasks})
     return saved
 
@@ -214,6 +273,8 @@ def with_evidence(conn: sqlite3.Connection, project: Path | None, payload: dict,
     payload = {key: value for key, value in payload.items() if key not in ("review", "changed")}
     if not enabled() or payload.get("status") == "hypothesis":
         return payload, evidence
+    if choices.is_reference(decision_text(payload)) and len(decision_text(payload)) < 80:
+        raise ValueError("write out what was chosen and for which question. A later chat cannot see what \"option 2\" was")
     open_ids = [event.id for event in waiting(conn, task_id)]
     replaced = payload.get("supersedes") or []
     if len(open_ids) >= LIMIT and not set(open_ids) & set(replaced if isinstance(replaced, list) else [replaced]):
@@ -225,7 +286,7 @@ def with_evidence(conn: sqlite3.Connection, project: Path | None, payload: dict,
     payload["review"] = _WAITING
     if changed:
         payload["changed"] = changed
-    return payload, evidence or (_links(project, message.id, changed) if message and project else None)
+    return payload, evidence or (_links(project, [message.id], changed) if message and project else None)
 
 
 def decision_text(payload: dict) -> str:

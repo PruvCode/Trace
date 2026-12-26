@@ -265,6 +265,8 @@ These used the same method, with `python -m research.phase6.decision_checks`, on
 | Five plainly stated decisions are saved without asking | Passed | Passed | Passed |
 | The changed file and function are attached | Passed | Passed | Passed |
 | The agent is told to ask the user, and not again after the review | Passed | Passed | Passed |
+| "Option 2" for several questions is saved with each question | Passed | Passed | Not checked |
+| An unclear "option 2" is handed to the agent | Passed | Passed | Not available |
 | Silent after uninstall | Passed | Passed | Passed |
 
 ### Earlier checks and other clients

@@ -285,6 +285,86 @@ def test_the_introduction_returns_after_the_host_shortens_the_chat(root, tmp_pat
     assert "INTRODUCTION]" in ask("3")
 
 
+FOUR = "\n\n".join(f"{q}\n1. {a}\n2. {b}" for q, a, b in (
+    ("Which database?", "SQLite", "Postgres"), ("Which login method?", "Sessions", "JWT"),
+    ("Which host?", "AWS", "Fly.io"), ("Which cache?", "Redis", "No cache")))
+
+
+def texts(root):
+    return [event.payload["message"] for event in waiting(root)]
+
+
+def test_the_same_short_answer_is_saved_as_four_different_choices(root):
+    turn(root, "Plan the service", FOUR)
+    assert "ANSWER]" not in turn(root, "option 2, option 2, option 2, option 1", number="2", change=lambda: edit(root))
+    assert texts(root) == ["Which database? → Postgres", "Which login method? → JWT", "Which host? → Fly.io", "Which cache? → Redis"]
+    login = waiting(root)[1]
+    assert (login.payload["choice"], login.payload["not_chosen"]) == ("JWT", ["Sessions"])
+    assert login.payload["changed"]["files"] == ["queue_store.py"]
+    with closing(store.connect(project.db_path(root))) as conn:  # Both the question and the answer are the evidence.
+        said = [conn.execute("SELECT content FROM transcript_messages WHERE id = ?", (link["message_id"],)).fetchone()[0]
+                for link in login.evidence if link["type"] == "transcript"]
+    assert said == [FOUR, "option 2, option 2, option 2, option 1"]
+
+
+@pytest.mark.parametrize("reply", ["Let's use option 2", "option 2, option 2, option 2"])
+def test_an_unclear_answer_is_left_to_the_agent_that_asked(root, reply):
+    turn(root, "Plan the service", FOUR)
+    told = turn(root, reply, number="2")
+    assert "ANSWER]" in told and "record_event" in told and "ask the user before you act" in told
+    assert waiting(root) == [] and "ANSWER]" not in turn(root, "Tidy the readme", number="3")
+
+
+def test_the_same_reply_in_another_chat_means_another_thing(root):
+    turn(root, "Database?", "Which database?\n1. SQLite\n2. Postgres", session="one")
+    turn(root, "Host?", "Which host?\n1. AWS\n2. Fly.io", session="two")
+    turn(root, "option 2", session="one", number="2")
+    turn(root, "option 2", session="two", number="2")
+    assert texts(root) == ["Which database? → Postgres", "Which host? → Fly.io"]
+
+
+def test_a_changed_answer_replaces_the_old_one_and_a_rule_beside_it_is_kept(root):
+    ask = "Which database?\n1. SQLite\n2. Postgres"
+    turn(root, "Database?", ask)
+    turn(root, "Option 2. Never log the customer email address.", ask, number="2")
+    assert len(texts(root)) == 1 and "→ Postgres" in texts(root)[0] and "Never log the customer email" in texts(root)[0]
+    turn(root, "1", number="3")
+    assert texts(root) == ["Which database? → SQLite"]
+
+
+def test_four_answers_with_little_room_are_finished_after_the_review(root):
+    for number in range(3):
+        turn(root, CHOICES[number], number=str(number))
+    turn(root, "Plan the service", FOUR, number="7")
+    turn(root, "2 2 2 1", number="8")
+    assert len(waiting(root)) == 5
+    with closing(store.connect(project.db_path(root))) as conn:
+        decisions.review(conn, root, [event.id for event in waiting(root)], reply="keep all")
+    turn(root, "Tidy the readme", number="9")
+    assert texts(root) == ["Which host? → Fly.io", "Which cache? → Redis"]
+
+
+def test_answers_in_claude_codes_question_window_are_saved(root, tmp_path):
+    log = tmp_path / "s.jsonl"
+    log.write_text("{}\n")
+    common = {"cwd": str(root), "session_id": "s", "prompt_id": "1", "transcript_path": str(log)}
+    native.dispatch("claude", "UserPromptSubmit", root, {**common, "hook_event_name": "UserPromptSubmit", "prompt": "Plan it"})
+    asked = [{"question": "Which database?", "options": [{"label": "SQLite"}, {"label": "Postgres"}]},
+             {"question": "Shall I run the tests?", "options": [{"label": "Yes"}, {"label": "No"}]}]
+    row = {"type": "user", "uuid": "u1", "timestamp": "2030-01-01T00:00:00Z", "isSidechain": False,
+           "toolUseResult": {"questions": asked, "answers": {"Which database?": "Postgres", "Shall I run the tests?": "Yes"}}}
+    with log.open("a") as file:
+        file.write(json.dumps(row) + "\n" + json.dumps({**row, "uuid": "u2", "isSidechain": True}) + "\n")
+    native.dispatch("claude", "Stop", root, {**common, "hook_event_name": "Stop", "last_assistant_message": "Done."})
+    assert texts(root) == ["Which database? → Postgres"]  # Permission to run the tests is not a design decision.
+
+
+def test_the_agent_must_write_out_what_was_chosen(root, tools):
+    with pytest.raises(Exception, match="write out what was chosen"):
+        tools.record_event(type="decision", message="The user picked option 2")
+    tools.record_event(type="decision", message="Which database? Postgres (option 2), because many workers write at the same time.")
+
+
 def test_nothing_is_saved_when_automatic_decisions_are_off(root, monkeypatch):
     monkeypatch.setenv("TRACE_AUTO_DECISIONS", "0")
     turn(root, CHOICE, change=lambda: edit(root))
