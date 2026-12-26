@@ -142,7 +142,7 @@ These used real agent programs with a **local stand-in model**. They show what i
 | Codex CLI 0.180.0 | Passed all 11 checks |
 | Claude Code 2.1.357 | Passed all 11 checks |
 | OpenCode 2.4.3 | Passed, with one gap: memory is chosen from the first message of a chat. Later topics and resumed chats get no new automatic memory. |
-| Antigravity | Not re-tested. Its CLI needs a signed-in account |
+| Antigravity | Not re-tested for 0.1.7. CLI 1.6.4 passed its own checks on 2026-12-26, on the code after 0.1.7 |
 
 On 2026-12-24, for 0.1.7, Codex 0.180.0-alpha.5, Claude Code 2.1.355 and OpenCode 2.4.3 also passed checks for folder changes and for memory passing between all three. Codex and Claude Code passed the `auto` checks: new projects, scratch folders, isolation and revoking. Source: [universal-agents.md](../docs/universal-agents.md).
 
@@ -196,7 +196,7 @@ Raise the first five early. They matter most to someone deciding whether to inst
 7. Automatic context is small: up to 4 items and 3,000 characters in the hook-based agents. The right item can be missed. OpenCode has different limits (see the FAQ).
 8. Without a local model, reworded questions are often missed.
 9. OpenCode picks memory once per chat.
-10. Antigravity delivery uses a field its host marks as deprecated. It could stop working.
+10. In 0.1.7, Antigravity replies are not saved and delivery uses a deprecated field. This is fixed after 0.1.7, checked on the CLI only.
 11. There is no automatic clean-up. The database keeps growing.
 12. There is no team sync.
 13. Fully automatic setup is for macOS and Linux only, and for Codex and Claude Code only. Everything else uses setup per project.
@@ -242,7 +242,7 @@ Do not say TRACE beats any of these. The repository has no fair, current, head-t
 - Offer encryption, or document how to use an encrypted disk.
 - Test with stronger models, more tasks, default settings and an outside reviewer.
 - Close out the triaged code scanning alerts on GitHub.
-- Replace the deprecated Antigravity field.
+- Check the Antigravity desktop app and IDE.
 - Find a second maintainer.
 
 ## 8. Hard questions and the facts to use

@@ -8,7 +8,7 @@ one of these options.
 | --- | --- | --- |
 | Codex | `--agent codex` | Prompt and stop hooks |
 | Claude Code | `--agent claude` | Prompt and stop hooks |
-| Antigravity | `--agent antigravity` | Before a request in a single workspace |
+| Antigravity | `--agent antigravity` | Before a request, in a single workspace. Replies are saved when the agent stops |
 | OpenCode | `--agent opencode` | Local plugin and capture service |
 
 For other clients, run `trace mcp` and register the printed command.

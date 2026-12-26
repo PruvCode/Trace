@@ -191,10 +191,11 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
 
     if host == "antigravity":
         roots = payload.get("workspacePaths")
-        if (event != "PreInvocation" or not isinstance(roots, list) or len(roots) != 1
-                or not _workspace_matches(project, roots[0], exact=True)):
-            return {}
         session = _identifier(payload.get("conversationId"))
+        if (event not in ("PreInvocation", "Stop") or not isinstance(roots, list) or len(roots) != 1
+                or not _workspace_matches(project, roots[0], exact=True)
+                or payload.get("rootConversationId", session) != session):  # A subagent's own conversation.
+            return {}
         prompt = _text(payload.get("lastUserInput"))
         turn = None
     else:
@@ -217,6 +218,12 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
     role = "assistant" if stopped else "user"
     content = _text(payload.get("last_assistant_message")) if stopped else prompt
     try:
+        if host == "antigravity":
+            turn, reply, reply_id = dialogue.antigravity_turn(session, payload)
+            if stopped:
+                content, turn = reply, reply_id
+            elif (turn or payload.get("invocationNum")) and dialogue.is_saved(db, host, session, role, content, turn):
+                return {}  # The hook runs before every model call. This message already got its memory.
         # Before the reply, so the conversation stays in order.
         (dialogue.capture_mid_turn if stopped else dialogue.open_turn)(db, host, session, turn, payload)
         if dialogue.capture(db, host, session, role, content, turn):
@@ -234,18 +241,16 @@ def dispatch(host: str, event: str, project: Path, payload: dict) -> dict:
     except (OSError, ValueError, sqlite3.Error, TraceUserError) as exc:
         shared = None  # The next message in this session shares this one too.
         print(f"TRACE could not share memory with the main checkout ({type(exc).__name__})", file=sys.stderr)
-    if stopped or host == "antigravity":  # Antigravity has no hook for finished replies.
-        semantic.index_conversations_later(shared or db)
     if stopped:
+        semantic.index_conversations_later(shared or db)
         return {}
-    # An Antigravity hook message is ephemeral: it is not kept in the chat, so every request needs the memory.
-    context = (dialogue.recall if host == "antigravity" else dialogue.deliver)(db, session, prompt)
+    context = dialogue.deliver(db, session, prompt)
     if dialogue.names_trace(prompt):
         context = f"{context}\n\n{dialogue.availability(db, session)}".strip()
     if not context:
         return {}
     if host == "antigravity":
-        return {"injectSteps": [{"ephemeralMessage": context}]}
+        return {"injectSteps": [{"systemMessage": {"systemMessage": context}}]}
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}
 
 

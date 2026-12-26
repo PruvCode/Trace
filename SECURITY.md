@@ -46,6 +46,8 @@ Private reporting is enabled. Only you and the maintainers can see the report.
   project's capture settings before using sensitive data.
 - TRACE reads Claude Code's session log for the current chat, to save messages
   sent while Claude is working and to notice when the chat was shortened.
+- TRACE reads Antigravity's log for the current chat, to save finished replies, tell messages
+  apart and notice when the chat was shortened.
 - Secret redaction is best effort. For example, a bare AWS secret key or Azure
   key with no label is not caught.
 - TRACE labels stored text as untrusted and shows hidden characters. A model can still act on instructions

@@ -68,11 +68,24 @@ A Claude Code chat belongs to the folder it started in, even when the agent late
 | --- | --- | --- |
 | Codex | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply when supplied. | `.codex/hooks.json` and `.codex/config.toml`. CLI 0.180.0 checked on macOS. Trust the project, review the hooks in `/hooks` or desktop settings, and restart. [Hooks](https://learn.chatgpt.com/docs/hooks) · [MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | Claude Code | `UserPromptSubmit` captures the prompt and injects prior-session context. `Stop` captures the final reply. | `.claude/settings.local.json` and `.mcp.json`. Version 2.1.357 checked on macOS. TRACE also reads the current chat's session log (see below). Approve the project and its MCP server through Claude Code. [Hooks](https://code.claude.com/docs/en/hooks) · [MCP](https://code.claude.com/docs/en/mcp) |
-| Google Antigravity | `PreInvocation` captures user prompts and can supply ephemeral context. Repeated prompt text in one conversation is captured once. There is no hook for finished replies, so replies are not saved. Use a local project with one mounted workspace path. | `.agents/hooks.json` and `.agents/mcp_config.json`. See the Windows App and native CLI results below. [Hooks](https://antigravity.google/docs/hooks) · [MCP](https://antigravity.google/docs/mcp) |
+| Google Antigravity | `PreInvocation` captures the prompt and injects prior-session context, once per message. After `Stop`, TRACE reads the finished reply from the chat log (see below). Subagent conversations are skipped. Use a local project with one mounted workspace path. | `.agents/hooks.json` and `.agents/mcp_config.json`. CLI 1.6.4 checked on macOS. [Hooks](https://antigravity.google/docs/hooks) · [MCP](https://antigravity.google/docs/mcp) |
 | OpenCode 1.x and 2.x | A read-only monitor saves messages. A plugin adds memory chosen from the first message of a chat. | `opencode.json` and TRACE's local plugin. Version 2.4.3 checked on macOS. See the [compatibility matrix](#compatibility-matrix). [Plugin configuration](https://opencode.ai/docs/plugins/) · [V2 hook migration](https://opencode.ai/v2/docs/build/plugins/migrate-v1/) |
 | Other local MCP clients | Search and record through explicit tool calls. | Run bootstrap, then the full `trace mcp` path that it prints. Copy the executable and argument list to the client's stdio settings. No automatic hooks are registered. |
 
 ### Antigravity verification
+
+- **macOS CLI 1.6.4, 2026-12-26.** `python -m research.phase6.antigravity_checks`
+  runs the real program with its own home folder and a local stand-in model. It
+  passed: messages and finished replies are saved once, a new chat and a new topic
+  get matching memory, the chat does not get it twice, a shortened chat gets it
+  again, and pausing and uninstalling stop saving.
+
+TRACE delivers memory in Antigravity's `systemMessage` field, which stays in the
+chat. The desktop app, the IDE and hosted sessions have not been checked with this
+version. If you set TRACE up with 0.1.7 or earlier, update and run setup again to
+add the `Stop` hook.
+
+Earlier checks, on the code before this change:
 
 - **Windows App 2.34.0, signed in.** In a disposable single-folder project,
   explicit MCP calls recorded and retrieved a synthetic decision with Git
@@ -86,10 +99,9 @@ A Claude Code chat belongs to the folder it started in, even when the agent late
   hook response format. Signed-in model recall was verified in the App.
 
 These checks used audit revision
-`9763372cdbdb67323a612ca751ee2d08b23a5c04`. TRACE's Antigravity adapter uses
-the host's deprecated `ephemeralMessage` field for automatic delivery. The host does
-not keep that message in the chat, so TRACE sends matching memory with every request. Other
-App versions, IDE sessions, and hosted sessions need their own verification.
+`9763372cdbdb67323a612ca751ee2d08b23a5c04`. TRACE 0.1.7 and earlier used the
+deprecated `ephemeralMessage` field, sent memory with every request and did not
+save replies.
 
 ### Storage, search, and automatic delivery
 
@@ -98,7 +110,7 @@ tool can search it even when an older item is absent from automatic
 context, provided the MCP connection is enabled. Native capture saves
 supported activity through a hook or monitor. Automatic delivery builds a
 separate bounded context for the next eligible request. The native hooks
-use up to four context items and 3,000 characters. In Codex and Claude Code, each
+use up to four context items and 3,000 characters. In Codex, Claude Code and Antigravity, each
 request is checked again, and memory the chat already has is not sent twice. Unrelated recent
 sessions can displace older material. For a specific record, use a focused
 query with `search_events`, `search_context`, `expand_memory`, or the CLI.
@@ -131,6 +143,10 @@ from bounded event payloads and use native host outputs for recall.
 TRACE also reads Claude Code's own session log for the current chat. It does this
 to save messages you send while Claude is working, which no hook reports, and to
 notice when Claude has shortened the chat. TRACE only reads the log. It does not change it.
+
+TRACE reads Antigravity's log for the current chat in the same way. It saves the finished
+reply from it, because the `Stop` hook does not include one, and uses it to tell messages
+apart and to notice a shortened chat. Tool output and the model's thinking in that log are not saved.
 
 ## Manage an installation
 
@@ -234,7 +250,7 @@ These used the same method, with `python -m research.phase6.workspace_checks`, o
 
 With `auto`, Codex learns about TRACE from the memory it receives or when a request names TRACE Memory. Project setup
 also introduces TRACE through its MCP server. Approve that server in the host, or its tools and introduction are missing.
-Antigravity was not checked, because its CLI needs a signed-in Google account.
+Antigravity was not part of these checks. See [its own](#antigravity-verification).
 
 `python -m research.phase6.cross_agent_checks` sets up Codex, Claude Code and OpenCode in one project. A message saved by
 each one reached a new chat in the other two.
@@ -248,6 +264,7 @@ each one reached a new chat in the other two.
 | OpenCode 2.1.4 and 2.2.5, managed service | Capture, context delivery, evidence through MCP and teardown passed |
 | Antigravity App 2.34.0 on Windows | Signed-in check: prompt capture, context in a new chat, and MCP recording and search passed. Not repeated on 2026-12-23 |
 | Antigravity CLI 1.5.9 on Windows | Prompt capture and MCP registration passed. Not repeated on 2026-12-23 |
+| Antigravity CLI 1.6.4 on macOS | Checked on 2026-12-26 with a local stand-in model. See [above](#antigravity-verification) |
 | Other versions of these hosts | Not checked. Automatic memory is not promised on other Antigravity versions |
 | Other MCP clients | TRACE's tools work over stdio. Nothing is automatic |
 | Code indexing | Python, JavaScript, TypeScript, Apps Script and Astro scripts. Go, Rust, Java, C, C++, Markdown and SQL have partial support |

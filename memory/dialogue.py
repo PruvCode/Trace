@@ -18,6 +18,9 @@ MAX_CONTEXT_CHARS = 3_000
 _NAMED = re.compile(r"\btrace[\s_-]*(?:memory|recall)\b", re.I)
 _STATUS = f"{synthetic.SYNTHETIC_LABEL} - STATUS]"
 MAX_TURN_LOG_BYTES = 64 * 1024 * 1024
+_ANTIGRAVITY_LOGS = ("transcript_full.jsonl", "transcript.jsonl")
+# How each host's log records that it replaced older messages with a summary.
+_COMPACTED = re.compile(rb'"compact_boundary"|"type":\s*"CHECKPOINT"')
 _BRIEF_LINE = re.compile(r"^- (?:\[[^\]\n]*?(?:#(\d+))?\] )?(.*)$", re.M)
 
 
@@ -26,7 +29,61 @@ def _source_id(host: str, session: str, role: str, turn: str) -> str:
     return f"{host}:hook:{hashlib.sha256(identity.encode()).hexdigest()}"
 
 
+def _antigravity_log(session: str, payload: dict) -> Path | None:
+    """This chat's own log. Prefer the full one, because the other shortens long messages."""
+    raw = payload.get("transcriptPath")
+    if not isinstance(raw, str) or not Path(raw).is_absolute():
+        return None
+    path = Path(raw)
+    folder = (session.removeprefix("antigravity:"), ".system_generated", "logs")
+    if path.name not in _ANTIGRAVITY_LOGS or path.parent.parts[-3:] != folder:
+        return None
+    return next((log for name in _ANTIGRAVITY_LOGS if (log := path.with_name(name)).is_file()), None)
+
+
+def antigravity_turn(session: str, payload: dict) -> tuple[str | None, str, str | None]:
+    """The last message's identity, then the finished reply to it and that reply's identity.
+
+    Antigravity's hooks carry neither message IDs nor replies. Only its chat log has them.
+    """
+    turn, reply, reply_id = None, "", None
+    log = _antigravity_log(session, payload)
+    try:
+        handle = log.open("rb") if log else None
+    except OSError:
+        handle = None
+    if handle is None:
+        return turn, reply, reply_id
+    with handle:
+        handle.seek(max(0, log.stat().st_size - MAX_TURN_LOG_BYTES))
+        for line in handle:
+            if b'"USER_INPUT"' not in line and b'"PLANNER_RESPONSE"' not in line:
+                continue
+            try:
+                row = json.loads(line)
+                kind, step = row["type"], f"{row['step_index']}:{row['created_at']}"
+            except (ValueError, KeyError, TypeError, RecursionError):
+                continue  # A line cut short, or one that only quotes the marker.
+            if kind == "USER_INPUT":
+                turn, reply, reply_id = step, "", None
+            elif kind == "PLANNER_RESPONSE":
+                # Text sent along with a tool call is progress, not the finished reply.
+                text = row.get("content")
+                done = row.get("status") == "DONE" and not row.get("tool_calls") and isinstance(text, str)
+                reply, reply_id = (text, step) if done else ("", None)
+    return turn, reply, reply_id
+
+
+def is_saved(db: Path, host: str, session: str, role: str, content: str, turn: str | None) -> bool:
+    source_id = _source_id(host, session, role, turn or redact.redact_text(content))
+    with closing(store.connect(db)) as conn:
+        store.ensure_capture_schema(conn)
+        return conn.execute("SELECT 1 FROM transcript_messages WHERE source_id = ?", (source_id,)).fetchone() is not None
+
+
 def _session_log(host: str, session: str, payload: dict) -> Path | None:
+    if host == "antigravity":
+        return _antigravity_log(session, payload)
     raw = payload.get("transcript_path")
     if host != "claude" or not isinstance(raw, str) or not Path(raw).is_absolute():
         return None
@@ -53,7 +110,7 @@ def _compacted(log: Path, start: int) -> bool:
     try:
         with log.open("rb") as handle:
             handle.seek(max(start, log.stat().st_size - MAX_TURN_LOG_BYTES))
-            return any(b'"compact_boundary"' in line for line in handle)
+            return any(_COMPACTED.search(line) for line in handle)
     except OSError:
         return False
 
@@ -64,7 +121,7 @@ def capture_mid_turn(db: Path, host: str, session: str, turn: str | None, payloa
     No prompt hook fires for those messages; only the host's own log has them. A turn that
     began while capture was paused was never opened, so nothing in it is read.
     """
-    log = _session_log(host, session, payload)
+    log = _session_log(host, session, payload) if host == "claude" else None
     if turn is None or log is None:
         return False
     with closing(store.connect(db)) as conn:

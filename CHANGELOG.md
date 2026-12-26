@@ -1,5 +1,14 @@
 # TRACE changelog
 
+## Unreleased
+
+- Save Antigravity's finished replies. TRACE reads them from the chat log that Antigravity names, only for the current chat.
+- Send each memory to an Antigravity chat once instead of with every request, and again if the chat is shortened.
+- Deliver memory to Antigravity through its supported `systemMessage` field. The old field is deprecated.
+- Save a message you send to Antigravity again in the same words. Leave the separate chats of its subagents alone.
+
+If you use Antigravity, run setup again after updating. This adds the hook that saves replies.
+
 ## [v0.1.7](https://github.com/PruvCode/Trace/releases/tag/v0.1.7) · Beta
 
 - Tell the agent when TRACE is running. The MCP server now introduces itself, automatic memory announces itself
