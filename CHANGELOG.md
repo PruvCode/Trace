@@ -5,8 +5,10 @@
 - Save decisions without being asked. When a turn ends, TRACE saves decisions that were plainly stated, with the message,
   the files and definitions changed in that turn, and its commits. A decision an agent stated by itself counts only if
   the project really changed. Agents are also told to record decisions while they work.
-- Save what a short answer stands for. "Option 2" becomes the question and the full option the agent offered, and several
-  answers each go to their own question. If it is not certain which one was meant, TRACE asks the agent to settle it.
+- Save what a short answer stands for. "Option 2", "build it" or "the free one" becomes the question and the full option.
+  TRACE compares the reply, what the agent said next, and what changed, so the same words can mean a different option for
+  each question. If it is not certain which one was meant, the agent gets the possible options and settles it.
+- Leave permission for a step, such as "merge it", out of the saved decisions.
 - Read answers given in Claude Code's question window, which were not saved before.
 - Ask for a review before decisions pile up. At most five wait. The more tasks were finished, the earlier TRACE tells
   the agent to ask you which to keep, reword or drop. Until then they are marked unconfirmed.

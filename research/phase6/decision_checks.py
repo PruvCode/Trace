@@ -67,7 +67,8 @@ def run(host: live_checks.Host) -> dict:
             db.execute("UPDATE transcript_messages SET content = ? WHERE id = (SELECT max(id) FROM transcript_messages"
                        " WHERE role = 'assistant')", (QUESTIONS,))
         unclear, _ = host.ask(project, "option 2", resume=session)
-        out["7 an unclear answer is handed to the agent"] = "- ANSWER] The user's reply points at something" in unclear
+        out["7 an unclear answer is handed to the agent"] = "- ANSWER] The user's reply points at something" in unclear and all(
+            offer in unclear.replace("\\u2192", "→") for offer in ("Which database? → Postgres", "Which host? → Fly.io"))
         with closing(sqlite3.connect(project / ".agent-memory/memory.db")) as db, db:
             db.execute("UPDATE transcript_messages SET content = ? WHERE id = (SELECT max(id) FROM transcript_messages"
                        " WHERE role = 'assistant')", (QUESTIONS,))

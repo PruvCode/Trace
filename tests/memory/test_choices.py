@@ -1,5 +1,6 @@
 """A short answer is saved as the choice it stands for, or not at all."""
 
+import choice_cases
 import pytest
 
 from memory import choices
@@ -114,3 +115,32 @@ def test_the_question_window_names_its_own_questions():
         ("Which database? → Postgres: Many writers", ("SQLite",)), ("Which host? → Our own server", ("AWS",))]
     for broken in (None, [], {}, {"questions": [1, {"question": 2}], "answers": {}}, {"questions": [{}], "answers": []}):
         assert choices.from_question_tool(broken) == []
+
+
+@pytest.mark.parametrize("case", [*choice_cases.TUNED, *choice_cases.SEEN, *choice_cases.FRESH], ids=lambda case: case[0])
+def test_conversations_written_the_way_people_write(case):
+    _title, message, reply, after, changed, wanted = case
+    found = [choice.text.lower() for choice in choices.resolve(message, reply, after, "\n".join(changed))[0]]
+    assert sum(1 + text.count(" + ") for text in found) == len(wanted) and all(any(want.lower() in text for text in found) for want in wanted)
+
+
+def test_what_the_agent_did_overrules_a_number_that_was_read_wrongly():
+    message = "Which theme should be the default?\n1. Dark\n2. Light"
+    assert [c.choice for c in choices.resolve(message, "option 2", "The site opens in the light theme.")[0]] == ["Light"]
+    found, possible = choices.resolve(message, "option 2", "The site opens in the dark theme.")
+    assert not found and possible == [f"Which theme should be the default? → {name}" for name in ("Dark", "Light")]
+
+
+def test_a_rejected_option_is_never_saved_as_chosen():
+    message = "Which log level should production use?\n1. info\n2. warn"
+    for reply in ("not info", "don't use info", "anything instead of info"):
+        assert not [c for c in choices.resolve(message, reply, "Okay.")[0] if c.choice == "info"]
+
+
+def test_conversations_that_were_not_used_for_building_it():
+    right = 0
+    for title, message, reply, after, changed, wanted in choice_cases.UNSEEN:
+        found = [choice.text.lower() for choice in choices.resolve(message, reply, after, "\n".join(changed))[0]]
+        assert all(any(want.lower() in text for want in wanted) for text in found), title  # A miss is fine. A wrong one is not.
+        right += sum(any(want.lower() in text for text in found) for want in wanted)
+    assert right >= 15

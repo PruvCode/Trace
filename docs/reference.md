@@ -257,16 +257,30 @@ You do not have to file decisions. There are two ways they get saved while you w
   requests". It works offline with fixed patterns, so it misses some decisions and saves some that are not.
   What an agent stated by itself is saved only if files changed in that turn.
 
-**Short answers.** "Option 2" is read together with the agent's last message. TRACE saves the question and the full
-option, for example `Which login method? → JWT`, links both messages, and keeps the options you did not pick. When the
-agent asked several questions, each answer goes to its own one: by number ("1. option 2, 2. option 1"), by topic
-("option 2 for the database"), by name ("JWT"), or in order if there are exactly as many answers as questions. "Yes" is
-saved with the one design question it answers. In Claude Code, answers from its question window are read from the chat log.
+**Short answers.** People answer an agent with "option 2", "build it" or "the free one". TRACE treats such a reply like a
+search: the options in the agent's message are the candidates, and it combines several clues.
 
-If the match is not certain, such as "option 2" after four questions, TRACE saves nothing and tells the agent to
-settle it, ask you if needed, and record the full choice. `record_event` refuses a decision that only says
-"option 2". A new answer to the same question replaces the old one unless that one is verified. This part works on numbered
-or lettered options. OpenCode has no message at that moment, so there the agent only has its instruction to record choices.
+1. **Number, order or name** in your reply, such as "2 for the first" or "the latter".
+2. **Words and meaning** you share with one option, such as "the smaller download".
+3. **What the agent said next**, such as "I set up Postgres, JWT and Fly.io".
+4. **What changed** in that turn: files, functions and commit titles.
+
+The last two separate replies that look the same. If you say "option 2" three times after four questions, the three whose
+second option shows up in the agent's work are saved. They also stop a wrong save: if you say "option 2" and the agent
+does option 1, nothing is saved. Options can be numbered, lettered, bullets, rows of a table, or two alternatives in a sentence.
+
+TRACE saves the question, the full option, the options you did not pick and the agent's reason if it gave one, and links
+both messages. "Yes" is saved with the one design question it answers. Permission for a step, such as "merge it", is not
+a decision and is not saved. A new answer to the same question replaces the old one unless that one is verified. In
+Claude Code, answers from its question window are read from the chat log.
+
+If your reply points at an option and the match is not certain, TRACE lists the possible options to the agent. It is told
+to ask you if more than one fits, and to record the full choice. `record_event` refuses a decision that only says
+"option 2". OpenCode gives TRACE no chance to do this at that moment, so there the agent only has its instruction to record choices.
+
+*How well it works:* in 20 conversations written for a final test and not used while building it, TRACE saved 15 of 18
+choices and no wrong one. It missed three alternatives in one sentence, a plain "ok" to a recommendation, and "rate
+limiting" as the answer to "I can add A, and I can add B". The conversations are in `tests/memory/choice_cases.py`.
 
 TRACE adds the evidence it can check: the message, up to eight changed files, the functions and classes on the changed
 lines, and up to three commits. It judges by time, so another program that changed a file in the same minutes is

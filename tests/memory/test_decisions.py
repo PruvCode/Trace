@@ -307,6 +307,33 @@ def test_the_same_short_answer_is_saved_as_four_different_choices(root):
     assert said == [FOUR, "option 2, option 2, option 2, option 1"]
 
 
+def test_what_happened_next_tells_which_questions_a_short_answer_meant(root):
+    turn(root, "Plan the service", FOUR)
+    asked = turn(root, "option 2, option 2, option 2", "I set up Postgres, JWT and Fly.io. Which cache do you want?", number="2")
+    assert "It could be any of these:" in asked and "- Which cache? → No cache" in asked
+    assert texts(root) == ["Which database? → Postgres", "Which login method? → JWT", "Which host? → Fly.io"]
+
+
+def test_an_answer_can_belong_to_an_earlier_message(root):
+    turn(root, "Database?", "Which database?\n1. SQLite\n2. Postgres")
+    turn(root, "Is the build green?", "Yes, every test passes.", number="2")
+    turn(root, "then use option 2", "Moved to Postgres.", number="3")
+    assert texts(root) == ["Which database? → Postgres"]
+
+
+def test_a_choice_the_agent_recorded_itself_is_not_saved_twice(root, tools):
+    turn(root, "Database?", "Which database?\n1. SQLite\n2. Postgres")
+    turn(root, "option 2", "Moved to Postgres.", number="2",
+         change=lambda: tools.record_event(type="decision", message="Jobs are stored in Postgres."))
+    assert len(waiting(root)) == 1
+
+
+def test_permission_to_do_a_step_takes_no_place_in_the_review(root):
+    turn(root, "Finish it", "All tests pass. Should I push the branch and merge it?")
+    turn(root, "Merge it", "Merged.", number="2")
+    assert waiting(root) == []
+
+
 @pytest.mark.parametrize("reply", ["Let's use option 2", "option 2, option 2, option 2"])
 def test_an_unclear_answer_is_left_to_the_agent_that_asked(root, reply):
     turn(root, "Plan the service", FOUR)
