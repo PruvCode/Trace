@@ -53,8 +53,8 @@ class Host(live_checks.Host):
         elif self.mode == "project":
             self.trace(project, "install", "--agent", self.name)
         else:
-            answers = ["auto", self.name, str(project), "", "", ""]
-            subprocess.run([str(self.python), "-I", "-c", CONSENT, str(project)], input="\n".join(answers) + "\nno\n",
+            answers = ["auto", self.name, str(project), "", "", "no"]  # No exclusions, a container, no model download.
+            subprocess.run([str(self.python), "-I", "-c", CONSENT, str(project)], input="\n".join(answers) + "\n",
                            text=True, env=self.env, cwd=project, check=True, capture_output=True, timeout=60)
         if self.name == "codex":
             with (Path(self.env["CODEX_HOME"]) / "config.toml").open("a", encoding="utf-8") as handle:

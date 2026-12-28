@@ -70,17 +70,18 @@ uvx --from trace-recall trace doctor
 
 Type the full command. Setup does not add TRACE to your `PATH`, and on macOS plain `trace` runs a different Apple tool. The full path that setup prints works too.
 
-[Release checks](https://github.com/PruvCode/Trace/actions/runs/51378520937) cover macOS, Linux (x64 and ARM64) and Windows x64. [Upgrade, remove or install another way](#upgrade-or-remove).
+[Release checks](https://github.com/PruvCode/Trace/actions/runs/51623773045) cover macOS, Linux (x64 and ARM64) and Windows x64. [Upgrade, remove or install another way](#upgrade-or-remove).
 
 ## Supported agents
 
 | | Codex | Claude Code | OpenCode | Antigravity | Other MCP clients |
 | --- | --- | --- | --- | --- | --- |
 | Saves your messages | Yes | Yes | Yes | Yes | No |
-| Saves the agent's replies | Yes | Yes | Yes | Yes, after 0.1.7 | No |
+| Saves the agent's replies | Yes | Yes | Yes | Yes | No |
 | Adds memory to a new chat | Yes | Yes | Yes | Yes | No |
 | Adds memory for new topics later in a chat | Yes | Yes | No | Yes | No |
-| Does not send the same memory twice | Yes | Yes | Yes | Yes, after 0.1.7 | Not automatic |
+| Does not send the same memory twice | Yes | Yes | Yes | Yes | Not automatic |
+| Warns when code changed after a decision | Yes | Yes | Yes | Yes | In search results |
 | Search and record through MCP tools | Yes | Yes | Yes | Yes | Yes |
 | Last checked | 0.180.0 | 2.1.357 | 2.4.3 | CLI 1.6.4 | Tools only |
 
@@ -88,9 +89,11 @@ We ran Codex, Claude Code and OpenCode on macOS on 2026-12-23. These were the re
 
 On 2026-12-24 we also checked that each of the three receives what the other two saved in the same project, and that chats stay in their project when the agent changes folder.
 
+On 2026-12-28 we changed the code after a decision was made in another agent. All four were then told to check the current code. An OpenCode chat that is already open can keep the memory it started with.
+
 OpenCode picks memory from the first message of a chat. Later topics and resumed chats do not get new memory automatically, but its tools can still search.
 
-We checked the Antigravity CLI the same way on 2026-12-26, on the code that follows 0.1.7. Version 0.1.7 itself does not save its replies and sends memory with every request. We have not repeated the check in the Antigravity desktop app or IDE. [Host details](https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md)
+We checked the Antigravity CLI the same way on 2026-12-26. It needs 0.1.8: earlier versions do not save its replies and send memory with every request. We have not repeated the check in the Antigravity desktop app or IDE. [Host details](https://github.com/PruvCode/Trace/blob/main/docs/universal-agents.md)
 
 ## Before and after
 

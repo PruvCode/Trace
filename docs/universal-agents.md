@@ -213,7 +213,7 @@ as a build artifact for each platform.
 
 ## Compatibility matrix
 
-[Release checks](https://github.com/PruvCode/Trace/actions/runs/51378520937) install the package
+[Release checks](https://github.com/PruvCode/Trace/actions/runs/51623773045) install the package
 with Python 3.11–3.13 on Linux x64 and ARM64, macOS Intel and Apple silicon, and Windows x64.
 Python 3.14 installed in one separate check, but it is not in the test matrix.
 
@@ -257,7 +257,7 @@ each one reached a new chat in the other two.
 
 ### Decision checks on 2026-12-26
 
-These used the same method, with `python -m research.phase6.decision_checks`, on the unreleased version after 0.1.7.
+These used the same method, with `python -m research.phase6.decision_checks`, on the code released as 0.1.8.
 
 | Check | Codex CLI 0.180.0-alpha.5.1 | Claude Code 2.1.358 | OpenCode 2.4.3 |
 |---|---|---|---|
@@ -268,6 +268,20 @@ These used the same method, with `python -m research.phase6.decision_checks`, on
 | "Option 2" for several questions is saved with each question | Passed | Passed | Not checked |
 | An unclear "option 2" is handed to the agent | Passed | Passed | Not available |
 | Silent after uninstall | Passed | Passed | Passed |
+
+### Freshness checks on 2026-12-28
+
+`python -m research.phase6.freshness_checks` runs two real agent programs in one project. One makes a decision, the code
+then changes, and the other asks about it. The checks passed if the decision arrived without a warning before the change
+and with one after it. This was the code released as 0.1.8, with Codex CLI 0.163.0, Claude Code 2.1.358 and OpenCode 2.4.3.
+
+| Order | `auto` | Project setup |
+|---|---|---|
+| Claude Code, then Codex | Passed | Passed |
+| Codex, then Claude Code | Passed | Passed |
+| Claude Code, then OpenCode | Not available | Passed |
+
+Antigravity CLI 1.6.4 was checked separately with a decision recorded by hand, and was warned too.
 
 ### Earlier checks and other clients
 

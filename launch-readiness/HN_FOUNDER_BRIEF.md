@@ -2,13 +2,13 @@
 
 **This is not text to post.** It holds facts and talking points. Write the title, the post and every comment yourself, in your own words. Do not paste from this file, and do not ask an AI to write or polish what you post. Hacker News asks for this directly (see section 1).
 
-Prepared 2026-12-23 and updated 2026-12-24 for 0.1.7, from the repository, the live HN pages and each alternative's own public pages. Short answers with file references are in [TECHNICAL_FAQ.md](TECHNICAL_FAQ.md).
+Prepared 2026-12-23 and updated 2026-12-28 for 0.1.8, from the repository, the live HN pages and each alternative's own public pages. Short answers with file references are in [TECHNICAL_FAQ.md](TECHNICAL_FAQ.md).
 
 ## 0. Settle these before posting
 
 | Item | Why it matters |
 | --- | --- |
-| **0.1.7 is prepared, not published.** PyPI serves 0.1.6. | In 0.1.6 an agent can say TRACE is not in use while TRACE saves every message. Messages are also lost, or with `auto` saved in the wrong project, after the agent changes folder. Release first. |
+| **0.1.8 is prepared, not published.** PyPI serves 0.1.7. | From 0.1.2 to 0.1.7, automatic memory delivers decisions as current after the code changed. Release first. |
 | **Nobody outside the project has tested it in a recorded trial.** | Run the [five-person beta](BETA_TEST_PROTOCOL.md) first. The bugs fixed in 0.1.7 came from real use, not from the test suite. |
 | **Plain `trace` on macOS runs Apple's tool.** | The README gives the full command. People will still type the short one. |
 | **Code scanning shows 152 open alerts on `main`** (2026-12-24). 20 are marked critical and 131 high. | GitHub shows them to people with write access, not to the public. The four critical ones in shipped code start a program with a fixed argument list and no shell. The other 16 are in tests, research and packaging scripts. See [SECURITY_REPORT.md](SECURITY_REPORT.md). |
@@ -142,7 +142,7 @@ These used real agent programs with a **local stand-in model**. They show what i
 | Codex CLI 0.180.0 | Passed all 11 checks |
 | Claude Code 2.1.357 | Passed all 11 checks |
 | OpenCode 2.4.3 | Passed, with one gap: memory is chosen from the first message of a chat. Later topics and resumed chats get no new automatic memory. |
-| Antigravity | Not re-tested for 0.1.7. CLI 1.6.4 passed its own checks on 2026-12-26, on the code after 0.1.7 |
+| Antigravity | CLI 1.6.4 passed its own checks on 2026-12-28, on the code released as 0.1.8 |
 
 On 2026-12-24, for 0.1.7, Codex 0.180.0-alpha.5, Claude Code 2.1.355 and OpenCode 2.4.3 also passed checks for folder changes and for memory passing between all three. Codex and Claude Code passed the `auto` checks: new projects, scratch folders, isolation and revoking. Source: [universal-agents.md](../docs/universal-agents.md).
 
@@ -192,18 +192,18 @@ Raise the first five early. They matter most to someone deciding whether to inst
 3. **Recalled text goes to your model provider**, as part of the agent's request.
 4. **Prompt injection is reduced, not solved.** Most recalled text is framed as untrusted data. The "engineering brief" lists matching past user messages as active constraints and tells the model to follow the requirements in them. It now warns that text repeated from files or pages is untrusted, but pasted hostile text can still appear there, and a model can ignore the warning.
 5. **Beta, with one maintainer.**
-6. Decisions are saved only when a person or agent records or accepts them. `trace decisions` only suggests.
+6. Decisions that are plainly stated are saved without asking, and wait for the user's review. At most five wait. Less direct wording is missed.
 7. Automatic context is small: up to 4 items and 3,000 characters in the hook-based agents. The right item can be missed. OpenCode has different limits (see the FAQ).
 8. Without a local model, reworded questions are often missed.
 9. OpenCode picks memory once per chat.
-10. In 0.1.7, Antigravity replies are not saved and delivery uses a deprecated field. This is fixed after 0.1.7, checked on the CLI only.
+10. Antigravity was checked on the CLI only, not in the desktop app or IDE.
 11. There is no automatic clean-up. The database keeps growing.
 12. There is no team sync.
 13. Fully automatic setup is for macOS and Linux only, and for Codex and Claude Code only. Everything else uses setup per project.
 14. Cloud sessions and Claude Cowork cannot reach local memory.
 15. With `auto`, agents get memory but no TRACE lookup tools. Those need project setup.
 
-**Serious bugs found and fixed in 0.1.6 and 0.1.7.** Useful if someone asks how you test:
+**Serious bugs found and fixed in 0.1.6, 0.1.7 and 0.1.8.** Useful if someone asks how you test:
 
 - Recall stopped after a chat's first turn.
 - Codex saved nothing in linked Git worktrees.
@@ -211,6 +211,7 @@ Raise the first five early. They matter most to someone deciding whether to inst
 - About 19 provider key formats were not redacted when pasted alone.
 - The agent was not told TRACE was running, and could deny using it.
 - Messages were lost, or with `auto` saved in another project, after the agent changed folder.
+- Automatic memory called a freshness check that did not exist and hid the error, so decisions about changed code arrived as current. A user, Jangwon Kim, found this.
 
 These are serious bugs for a memory tool. Say so plainly.
 
