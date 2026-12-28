@@ -1,6 +1,6 @@
 # TRACE changelog
 
-## Unreleased
+## [v0.1.8](https://github.com/PruvCode/Trace/releases/tag/v0.1.8) · Beta
 
 - Warn the agent when code changed after a decision was made. From 0.1.2 to 0.1.7 the automatic setup called a check
   that did not exist, hid the error and delivered such decisions as current. It also delivered replaced decisions as
