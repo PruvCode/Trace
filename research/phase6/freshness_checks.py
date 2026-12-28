@@ -126,7 +126,7 @@ def main() -> None:
     hosts = []
     for number, (name, binary) in enumerate(item.split("=", 1) for item in args.hosts):
         (root / str(number)).mkdir(parents=True)
-        hosts.append(Host(name, Path(binary).resolve(), args.python.absolute(), root / str(number), args.mode))
+        hosts.append(Host(name, Path(binary).absolute(), args.python.absolute(), root / str(number), args.mode))
     result = run(*hosts, root / "shop")
     print(json.dumps(result, indent=1, ensure_ascii=False))
     raise SystemExit(not result["passed"])
