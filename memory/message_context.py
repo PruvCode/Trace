@@ -22,6 +22,8 @@ Phase 11 remediation (D-P11-16/18):
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -252,7 +254,8 @@ def try_engineering_brief_block(
             )
         if brief.included:
             return synthetic_mod.render_brief_block(brief.text), list(brief.included)
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 - a request must still go through without its memory
+        print(f"TRACE could not add the engineering brief ({type(exc).__name__})", file=sys.stderr)
         return "", []
     return "", []
 
@@ -432,20 +435,24 @@ def main(argv: list[str] | None = None) -> int:
             ).ensure_running()
         except Exception as exc:  # noqa: BLE001 - memory must never break OpenCode
             capture = {"status": "error", "message": f"{type(exc).__name__}"}
+    problems = io.StringIO()  # The plugin reads stderr as one JSON record.
     try:
         task_aware = os.environ.get("TRACE_TASK_AWARE") != "0"
-        result = get_message_start_context(
-            args.db,
-            opencode_db_path=args.opencode_db,
-            project_dir=args.project_dir,
-            session_id=args.session_id,
-            query=query if task_aware else None,
-            use_bound_task=task_aware,
-            continuation=args.continuation,
-        )
+        with contextlib.redirect_stderr(problems):
+            result = get_message_start_context(
+                args.db,
+                opencode_db_path=args.opencode_db,
+                project_dir=args.project_dir,
+                session_id=args.session_id,
+                query=query if task_aware else None,
+                use_bound_task=task_aware,
+                continuation=args.continuation,
+            )
     except Exception:
         return 0
     stats = dict(result.get("stats", {}))
+    if problems.getvalue():
+        stats["problems"] = problems.getvalue()[:400].splitlines()
     stats["items"] = len(result.get("items", []))
     stats["chars"] = len(result.get("text", "")) if result.get("text") else 0
     if capture:

@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from memory import context_engine, context_manager, decisions, dialogue, store, source_files
+from memory import context_engine, context_manager, decisions, dialogue, store, source_files, synthetic
 from memory.local_directory import local_directory
 from memory.opencode_files import atomic_write_text, require_local_paths
 from memory.opencode_service import LockHandle
@@ -395,7 +395,10 @@ def handle(host, payload):
     card = {"code": block}
     with closing(store.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
-        fresh, _ = context_manager.filter_delta(conn, root, session, epoch, [card])
+        # ``deliver`` already left out what this chat knows. A memory it sends again changed since, for example became
+        # current again, and an identical older block must not hide that.
+        fresh = [card] if block.startswith(synthetic.SYNTHETIC_LABEL) else context_manager.filter_delta(
+            conn, root, session, epoch, [card])[0]
         if not fresh:
             return _reply(event, notice)
         context_manager.record_delivered(conn, root, session, epoch, fresh)

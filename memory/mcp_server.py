@@ -33,6 +33,7 @@ from memory import decisions as decisions_mod
 from memory import entity_graph
 from memory import episodic as episodic_mod
 from memory import evidence as evidence_mod
+from memory import freshness as freshness_mod
 from memory import git_events as git_events_mod
 from memory import redact as redact_mod
 from memory import rules as rules_mod
@@ -359,6 +360,21 @@ def review_decisions(user_reply: str, keep: list[int] | None = None, drop: list[
         return decisions_mod.review(conn, root, keep or (), drop or (), reword, reply=user_reply)
 
 
+def _event_records(conn: sqlite3.Connection, events: list) -> list[dict]:
+    """Stored events, each marked when the code it is about changed or cannot be compared."""
+    checked = freshness_mod.assess(conn, _project_root(), [event for event in events if event.source == "agent"])
+    records = []
+    for event in events:
+        record = redact_mod.redact_value(event.as_record())
+        state = checked.get(event.id)
+        if state is not None and state.state != freshness_mod.NOT_APPLICABLE:
+            record["freshness"] = redact_mod.redact_text(state.reason) or state.state
+            if state.label:
+                record["needs_revalidation"] = True
+        records.append(record)
+    return records
+
+
 @server.tool(annotations=LOCAL_READ)
 @_user_errors
 def search_events(
@@ -380,20 +396,17 @@ def search_events(
     try:
         if store_mod.has_task_schema(conn):
             store_mod.ensure_evidence_schema(conn)
-        return [
-            redact_mod.redact_value(event.as_record())
-            for event in episodic_mod.search_events(
-                conn,
-                type=type,
-                query=query,
-                symbol=symbol,
-                file=file,
-                commit=commit,
-                limit=limit,
-                task_id=task_id,
-                natural=True,
-            )
-        ]
+        return _event_records(conn, episodic_mod.search_events(
+            conn,
+            type=type,
+            query=query,
+            symbol=symbol,
+            file=file,
+            commit=commit,
+            limit=limit,
+            task_id=task_id,
+            natural=True,
+        ))
     finally:
         conn.close()
 
@@ -553,10 +566,7 @@ def expand_memory(
         return {"reference": reference.strip(), "evidence": get_evidence(reference.strip())}
     conn = _connect(refresh=False)
     try:
-        events = [
-            redact_mod.redact_value(ev.as_record())
-            for ev in episodic_mod.search_events(conn, query=query, limit=limit, natural=True)
-        ]
+        events = _event_records(conn, episodic_mod.search_events(conn, query=query, limit=limit, natural=True))
         msgs = [
             redact_mod.redact_value(m.as_record())
             for m in transcript_mod.search_messages(conn, query=query, limit=limit, natural=True)

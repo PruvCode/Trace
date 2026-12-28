@@ -22,7 +22,9 @@ _ANTIGRAVITY_LOGS = ("transcript_full.jsonl", "transcript.jsonl")
 # How each host's log records that it replaced older messages with a summary.
 _COMPACTED = re.compile(rb'"compact_boundary"|"type":\s*"CHECKPOINT"')
 _INTRODUCED = "introduction"
-_BRIEF_LINE = re.compile(r"^- (?:\[[^\]\n]*?(?:#(\d+))?\] )?(.*)$", re.M)
+_BRIEF_LINE = re.compile(r"^- (?:\[((?:STALE|FRESHNESS UNKNOWN) - )?[^\]\n]*?(?:#(\d+))?\]:? )?(.*)$", re.M)
+# What a chat was last told about one memory. SAID means the chat made the decision itself.
+_SAID, _PLAIN, _STALE, _UNKNOWN = 0, 1, 2, 3
 
 
 def _source_id(host: str, session: str, role: str, turn: str) -> str:
@@ -216,7 +218,7 @@ def _assemble(db: Path, session: str, query: str) -> tuple[str, dict]:
         max_items=4, max_chars=MAX_CONTEXT_CHARS, project_root=project_root, notes_first=True,
     )
     # The brief may already quote a matching message, or the decision that is nearly all it says.
-    quoted = [text for _number, text in _BRIEF_LINE.findall(brief_block)]
+    quoted = [text for _warning, _number, text in _BRIEF_LINE.findall(brief_block)]
 
     def is_new(text: str) -> bool:
         text = " ".join(text.split())
@@ -310,7 +312,7 @@ def _key(text: str) -> str:
 def already_in_chat(conn: sqlite3.Connection, session: str, saved: dict[int, str]) -> None:
     """Do not send decisions back to the chat they were just made in."""
     store.set_monitor_cursors(conn, _delivered_scope(session),
-                              {_key(f"{number}|{' '.join(text.split())}"): 0 for number, text in saved.items()})
+                              {_key(f"{number}|{' '.join(text.split())}"): _SAID for number, text in saved.items()})
 
 
 def deliver(db: Path, session: str, query: str) -> str:
@@ -322,29 +324,41 @@ def deliver(db: Path, session: str, query: str) -> str:
     def item_key(item: dict) -> str:
         return _key(f"{item.get('event_id')}|{item['text']}")
 
-    def brief_keys() -> list[str]:  # The same fact has the same key in the brief and in the history.
-        return [_key(f"{number or None}|{text}") for number, text in _BRIEF_LINE.findall(brief_block)]
+    def item_told(item: dict) -> int:
+        return {"stale": _STALE, "unknown": _UNKNOWN}.get(item.get("checked"), _PLAIN)
+
+    def brief_told() -> dict[str, int]:  # The same fact has the same key in the brief and in the history.
+        told = {_key(f"{number or None}|{text}"): _STALE if warning.startswith("STALE") else _UNKNOWN if warning else _PLAIN
+                for warning, number, text in _BRIEF_LINE.findall(brief_block)}
+        # A block without list lines is one memory: compare it with the last one that was sent.
+        return told or {"brief": int(_key(brief_block)[:12], 16)}
 
     with closing(store.connect(db)) as conn:
         store.ensure_capture_schema(conn)
         seen = store.get_all_monitor_cursors(conn, _delivered_scope(session))
-    if all(k in seen for k in brief_keys()):
-        brief_block = ""
-    skip = {*seen, *brief_keys()}
+
+    def known(key: str, told: int) -> bool:
+        """The chat has this memory, and what it was told about its freshness is still true."""
+        return seen.get(key) in (told, _SAID)
+
+    sent = brief_told() if brief_block else {}
+    if all(known(key, told) for key, told in sent.items()):
+        brief_block, sent = "", {}
     if result.get("notes"):
         if _key(result["notes"]) in seen:
             result = {**result, "notes": "", "items": []}
     else:
-        result = {**result, "items": [item for item in result["items"] if item_key(item) not in skip]}
+        result = {**result, "items": [
+            item for item in result["items"] if item_key(item) not in sent and not known(item_key(item), item_told(item))]}
     block = _render(brief_block, result)
     if not block:
         return ""
-    sent = brief_keys()
     if block != brief_block:
-        sent += [_key(result["notes"])] if result.get("notes") else [item_key(item) for item in result["items"]]
+        sent |= {_key(result["notes"]): _PLAIN} if result.get("notes") else {
+            item_key(item): item_told(item) for item in result["items"]}
     try:
         with closing(store.connect(db)) as conn:
-            store.set_monitor_cursors(conn, _delivered_scope(session), dict.fromkeys(sent, 1))
+            store.set_monitor_cursors(conn, _delivered_scope(session), sent)
     except sqlite3.Error:
         pass  # At worst the next request repeats this memory.
     return block

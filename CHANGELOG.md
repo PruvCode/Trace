@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Warn the agent when code changed after a decision was made. From 0.1.2 to 0.1.7 the automatic setup called a check
+  that did not exist, hid the error and delivered such decisions as current. It also delivered replaced decisions as
+  active. Claude Code and Codex with automatic memory were affected. Thanks to Jangwon Kim for reporting this and
+  finding the cause.
+- Put the warning on the same line as the decision in every format, so a shortened block cannot lose it. A check that
+  fails or has nothing to compare with now reads "freshness unknown", never current. See
+  [Is a memory still current?](docs/reference.md#is-a-memory-still-current).
+- Tell an open chat again when a decision it already received becomes stale, or current again.
+- Compare the files that changed with an automatically saved decision, and keep the link to the code when you confirm it.
+- Show freshness in `search_events`, `expand_memory` and code lookup.
 - Save decisions without being asked. When a turn ends, TRACE saves decisions that were plainly stated, with the message,
   the files and definitions changed in that turn, and its commits. A decision an agent stated by itself counts only if
   the project really changed. Agents are also told to record decisions while they work.

@@ -148,7 +148,8 @@ on `trace lookup` to synthesize a compact engineering brief when needed.
 New agent findings linked to a working file can use a saved content hash.
 When a unique symbol is known, edits to unrelated functions can leave that
 finding current. Reindexing can identify a move to a single identical file.
-Older records without snapshots still use their prior freshness checks.
+Older records without snapshots are stale if their file is newer or gone, and unknown otherwise. See
+[Is a memory still current?](reference.md#is-a-memory-still-current).
 
 ## Memory query fallback
 

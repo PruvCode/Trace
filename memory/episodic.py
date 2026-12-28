@@ -181,7 +181,7 @@ def record_event(
     conn.execute("SAVEPOINT record_event")
     try:
         event_id, inserted = _insert_event(conn, event, task_id, links)
-        if inserted and event["file"]:
+        if inserted:
             from memory import freshness
             freshness.capture(conn, project_root, event_id, event)
     except BaseException:

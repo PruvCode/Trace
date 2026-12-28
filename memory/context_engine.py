@@ -118,6 +118,12 @@ class MemoryItem:
     estimated_rendering_cost: int = 0
     atoms: list[RequirementAtom] = field(default_factory=list)
     content_hash: str = ""
+    freshness_reason: str = ""
+
+    @property
+    def freshness_label(self) -> str:
+        """Empty when the memory can be delivered without a warning."""
+        return freshness.LABELS.get(self.status, "")
 
     def __post_init__(self) -> None:
         if not self.content_hash:
@@ -284,13 +290,11 @@ def compile_memory_items(
     stats: dict[str, Any] = {
         "omitted_superseded": 0,
         "omitted_unverified": 0,
+        "omitted_stale": 0,
         "stale": [],
     }
 
-    try:
-        superseded = episodic.superseded_ids(conn)
-    except Exception:
-        superseded = set()
+    superseded = set(episodic.superseded_map(conn))
     superseded_str = tuple(f"event:{sid}" for sid in sorted(superseded))
 
     seen_ids: set[int] = set()
@@ -307,6 +311,7 @@ def compile_memory_items(
     except Exception:
         decisions = []
 
+    applicable: list[tuple[episodic.Event, str, int]] = []
     for ev in decisions:
         if ev.id in seen_ids:
             continue
@@ -324,14 +329,14 @@ def compile_memory_items(
         ov = eb._overlap(query, f"{text} {ev.file or ''} {ev.symbol or ''}")
         if query and ov == 0:
             continue
-        state = "current"
-        if project_root and ev.file:
-            try:
-                state = freshness.check_event_freshness(ev, project_root)
-            except Exception:
-                state = "current"
-            if state in ("stale", "deleted", "moved"):
-                stats["stale"].append(f"decision #{ev.id} ({ev.file}: {state})")
+        applicable.append((ev, text, ov))
+
+    checked = freshness.assess(conn, project_root, [ev for ev, _text, _ov in applicable])
+    for ev, text, ov in applicable:
+        payload = ev.payload or {}
+        state = checked[ev.id]
+        if state.label:
+            stats["stale"].append(f"decision #{ev.id} {state.reason}")
         is_rej = bool(eb._REJECTED.search(text)) and not bool(
             re.search(r"\b(must|always|approved|replaced|default[s]?\s+(?:on|off))\b", text, re.I)
         )
@@ -352,7 +357,8 @@ def compile_memory_items(
             provenance=sid,
             source_location=f"{ev.file or ''}:{ev.symbol or ''}".strip(":"),
             created_at=str(ev.timestamp or ""),
-            status=state,
+            status=state.state,
+            freshness_reason=state.reason,
             supersedes=tuple(f"event:{x}" for x in (payload.get("supersedes") or [])),
             mandatory=True,
             exact_literals=lits,
@@ -396,10 +402,10 @@ def compile_memory_items(
 
     active_user_msgs, tx_superseded = eb._filter_superseded_user_messages(cued_user)
     stats["omitted_superseded"] += tx_superseded
-    for mid, text in active_user_msgs:
-        ov = eb._overlap(query, text)
-        if query and ov == 0:
-            continue
+    applicable_msgs = [(mid, text, ov) for mid, text in active_user_msgs if (ov := eb._overlap(query, text)) or not query]
+    doubts = eb.restated_doubts(conn, project_root, [mid for mid, _text, _ov in applicable_msgs],
+                                [ev for ev in decisions if ev.id not in superseded])
+    for mid, text, ov in applicable_msgs:
         is_rej = bool(eb._REJECTED.search(text)) and not bool(
             re.search(r"\b(must|always|approved|replaced|default[s]?\s+(?:on|off))\b", text, re.I)
         )
@@ -426,7 +432,8 @@ def compile_memory_items(
             provenance=sid,
             source_location=sid,
             created_at="",
-            status="current",
+            status=doubts[mid].state if mid in doubts else freshness.NOT_APPLICABLE,
+            freshness_reason=doubts[mid].reason if mid in doubts else "",
             supersedes=superseded_str[:0],
             mandatory=True,
             exact_literals=lits,
@@ -448,6 +455,7 @@ def compile_memory_items(
         )
     except Exception:
         findings = []
+    applicable = []
     for ev in findings:
         if ev.id in seen_ids or ev.id in superseded:
             continue
@@ -461,6 +469,18 @@ def compile_memory_items(
         ov = eb._overlap(query, f"{text} {ev.file or ''} {ev.symbol or ''}")
         if query and ov == 0:
             continue
+        applicable.append((ev, text, ov))
+
+    checked = freshness.assess(conn, project_root, [ev for ev, _text, _ov in applicable])
+    for ev, text, ov in applicable:
+        state = checked[ev.id]
+        if state.state == freshness.STALE:
+            # A finding describes the code, so it is worth nothing once that code changed.
+            stats["omitted_stale"] += 1
+            stats["stale"].append(f"finding #{ev.id} left out, {state.reason}")
+            continue
+        if state.label:
+            stats["stale"].append(f"finding #{ev.id} {state.reason}")
         sid = f"event:{ev.id}"
         items.append(MemoryItem(
             stable_id=sid,
@@ -475,7 +495,8 @@ def compile_memory_items(
             provenance=sid,
             source_location=f"{ev.file or ''}:{ev.symbol or ''}".strip(":"),
             created_at=str(ev.timestamp or ""),
-            status="current",
+            status=state.state,
+            freshness_reason=state.reason,
             mandatory=False,
             exact_literals=extract_exact_literals(text),
             estimated_rendering_cost=_est_tokens(text),
@@ -488,14 +509,20 @@ def compile_memory_items(
 # ---------------- Stage F3: Deduplication & F1/F2 Budget Optimizer ----------------
 
 
+def _item_key(item: MemoryItem) -> str:
+    return eb._canonical_key(" ".join(a.text for a in item.atoms) if item.atoms else item.semantic_content)
+
+
 def deduplicate_items(items: list[MemoryItem]) -> list[MemoryItem]:
-    """Deduplicate items only when normalized semantics, authority, and status match."""
+    """Deduplicate items only when normalized semantics, authority, and status match.
+
+    When the same words are also stored with a freshness warning, only the warned item is kept."""
+    warned = {_item_key(it) for it in items if it.freshness_label}
+    items = [it for it in items if it.freshness_label or _item_key(it) not in warned]
     kept: list[MemoryItem] = []
     seen: list[tuple[str, str, str, tuple[str, ...]]] = []
     for it in items:
-        key_text = eb._canonical_key(
-            " ".join(a.text for a in it.atoms) if it.atoms else it.semantic_content
-        )
+        key_text = _item_key(it)
         dup = False
         for prev_txt, prev_auth, prev_stat, prev_lits in seen:
             if prev_auth != it.authority or prev_stat != it.status:
@@ -707,6 +734,14 @@ def _collect_atoms(items: list[MemoryItem]) -> tuple[list[RequirementAtom], list
     return req, forb, pres, lits, evids
 
 
+def _texts(item: MemoryItem) -> list[str]:
+    return [a.text for a in item.atoms] or [item.semantic_content]
+
+
+def _labelled(item: MemoryItem, name: str) -> str:
+    return f"{item.freshness_label}; {name}" if item.freshness_label else name
+
+
 def render_items(
     renderer: str,
     items: list[MemoryItem],
@@ -735,10 +770,13 @@ def render_items(
             exclude_session_id=exclude_session_id,
         ).text
 
-    req, forb, pres, lits, evids = _collect_atoms(items)
+    # Memory that may no longer match the code never joins the active requirements.
+    unsure = [it for it in items if it.freshness_label]
+    req, forb, pres, lits, evids = _collect_atoms([it for it in items if not it.freshness_label])
+    evids += [it.provenance for it in unsure if it.provenance not in evids]
 
     if mode == "r1":
-        lines = ["ACTIVE HISTORICAL REQUIREMENTS"]
+        lines = ["ACTIVE HISTORICAL REQUIREMENTS" if len(unsure) < len(items) else "HISTORICAL REQUIREMENTS"]
         if req:
             lines.append("REQUIRED:")
             lines.extend(f"- {a.text}" for a in req)
@@ -748,6 +786,9 @@ def render_items(
         if pres:
             lines.append("PRESERVE:")
             lines.extend(f"- {a.text}" for a in pres)
+        if unsure:
+            lines.append("VERIFY AGAINST THE CURRENT CODE BEFORE RELYING ON:")
+            lines.extend(f"- [{it.freshness_label}] {text}" for it in unsure for text in _texts(it))
         if lits:
             lines.append(f"EXACT IDENTIFIERS: {', '.join(lits[:16])}")
         if stale_notes:
@@ -759,11 +800,7 @@ def render_items(
     if mode == "r2":
         lines = ["Project Memory Notes (derived from verified history):"]
         for it in items:
-            if it.atoms:
-                summary = "; ".join(a.text for a in it.atoms)
-            else:
-                summary = it.semantic_content
-            lines.append(f"- [{it.authority}] {summary} ({it.provenance})")
+            lines.append(f"- [{_labelled(it, it.authority)}] {'; '.join(_texts(it))} ({it.provenance})")
         if stale_notes:
             lines.append(f"Notes warnings: {'; '.join(stale_notes)}")
         return "\n".join(lines)
@@ -772,8 +809,8 @@ def render_items(
         lines = ["EVIDENCE-LINKED MEMORY"]
         for it in items:
             loc = f" @ {it.source_location}" if it.source_location and it.source_location != it.provenance else ""
-            body = "; ".join(a.text for a in it.atoms) if it.atoms else it.semantic_content
-            lines.append(f"- [{it.provenance}{loc} | {it.authority} | {it.status}] {body}")
+            state = it.freshness_label or it.status.replace("_", " ")
+            lines.append(f"- [{it.provenance}{loc} | {it.authority} | {state}] {'; '.join(_texts(it))}")
         return "\n".join(lines)
 
     if mode == "r4":
@@ -784,12 +821,15 @@ def render_items(
             "identifiers": lits[:16],
             "evidence": evids,
         }
+        if unsure:
+            payload["check_first"] = [{"text": "; ".join(_texts(it)), "warning": it.freshness_label, "reason": it.freshness_reason,
+                                       "evidence": it.provenance} for it in unsure]
         return json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
 
     # R5 — Verbatim protected context
     lines = ["VERBATIM PROTECTED HISTORICAL CONTEXT"]
     for it in items:
-        lines.append(f"- [{it.provenance} | {it.authority}]: {it.semantic_content}")
+        lines.append(f"- [{_labelled(it, f'{it.provenance} | {it.authority}')}]: {it.semantic_content}")
     return "\n".join(lines)
 
 
@@ -906,7 +946,8 @@ class RecoveryLedger:
                 )
             cost = max(1, it.estimated_rendering_cost)
             self.recovery_tokens_spent += cost
-            out.append({"id": it.stable_id, "authority": it.authority, "content_hash": it.content_hash, "text": it.semantic_content})
+            out.append({"id": it.stable_id, "authority": it.authority, "content_hash": it.content_hash,
+                        "freshness": it.status, "text": it.semantic_content})
         return {"status": "expanded", "items": out, "tokens_spent": self.recovery_tokens_spent}
 
 
@@ -1026,7 +1067,7 @@ def deliver_context(
 
     if gate.route == "DEFER_TO_RECOVERY":
         # Conservative fallback: compile unfiltered mandatory constraints so no binding constraint is lost
-        fallback_items, _ = compile_memory_items(
+        fallback_items, stats = compile_memory_items(
             conn, project_root, query="", exclude_session_id=exclude_session_id, task_id=task_id
         )
         deduped = deduplicate_items([it for it in fallback_items if it.mandatory])
