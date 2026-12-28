@@ -19,6 +19,7 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+from memory.local_directory import local_directory
 from research.phase6 import live_checks
 
 DECISION = "Always stop payment retries after 3 attempts."
@@ -122,7 +123,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.hosts[0].startswith("opencode"):
         parser.error("start with claude or codex: OpenCode saves the last reply in the background")
-    root = args.scratch.resolve()
+    root = local_directory(args.scratch)
     hosts = []
     for number, (name, binary) in enumerate(item.split("=", 1) for item in args.hosts):
         (root / str(number)).mkdir(parents=True)

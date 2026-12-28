@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from memory import source_files
+from memory.local_directory import local_directory
 
 CURRENT, STALE, UNKNOWN, NOT_APPLICABLE = "current", "stale", "unknown", "not_applicable"
 # Shown on the same line as the memory, so that shortening a block can never keep a claim and lose its warning.
@@ -211,7 +212,7 @@ def assess(conn, root, events) -> dict[int, Assessment]:
         return result
     result.update({e.id: Assessment(UNKNOWN, "the freshness check failed") for e in linked})
     try:
-        root = Path(root).resolve() if root else None
+        root = local_directory(root) if root else None
         if root is None or not root.is_dir():
             return {**result, **{e.id: Assessment(UNKNOWN, "the project folder is unavailable") for e in linked}}
         ids = [e.id for e in linked]
@@ -297,11 +298,12 @@ def _compare_changed(root, name, digest, read):
 def _without_snapshot(root, event, path):
     """Events from before snapshots, or whose file could not be read then. Only the file's age is known."""
     try:
-        if source_files.regular_file(root, path, raise_missing=True) is None:
+        info = source_files.regular_file(root, path, raise_missing=True)
+        if info is None:
             return UNKNOWN, f"freshness unknown: {path} is unavailable"
         recorded = datetime.fromisoformat(event.timestamp)
         recorded = recorded if recorded.tzinfo else recorded.replace(tzinfo=timezone.utc)
-        if (root / path).stat().st_mtime > recorded.timestamp() + 1:
+        if info.st_mtime > recorded.timestamp() + 1:
             return STALE, f"may be stale: {path} changed after this was recorded"
     except FileNotFoundError:
         return "deleted", f"may be stale: {path} no longer exists"
