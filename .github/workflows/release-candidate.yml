@@ -37,11 +37,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-15-intel]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
         python: ['3.11', '3.12', '3.13']
         include:
-          # Apple silicon machines are scarce, and GitHub cancels a job that waits 15 minutes for one.
-          # One machine checks every Python version, so a release waits for one instead of three.
+          # One runner per Mac architecture. Both run the complete version loop.
+          - os: macos-15-intel
+            python: all
+            versions: |
+              3.11
+              3.12
+              3.13
           - os: macos-latest
             python: all
             versions: |
@@ -81,13 +86,15 @@ jobs:
             "$python" scripts/release_candidate.py candidate --sbom-from performance.json
             "$python" scripts/verify_registry.py candidate sdist
             "$python" scripts/verify_registry.py candidate local
+            # Keep each interpreter's evidence before the next pass overwrites it.
+            mkdir -p "evidence/$python"
+            cp performance.json candidate/sbom.cdx.json "evidence/$python/"
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: evidence-${{ matrix.os }}-${{ matrix.python }}
-          path: |
-            performance.json
-            candidate/sbom.cdx.json
+          path: evidence/
+          if-no-files-found: error
   review:
     needs: [regression, installed]
     runs-on: ubuntu-latest
