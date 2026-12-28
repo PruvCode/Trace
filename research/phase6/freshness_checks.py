@@ -3,7 +3,7 @@
 Runs two real agent programs in one project against a loopback model. A pass shows the text that reached the model
 request. It does not show what a real model would do with it.
 
-    python -m research.phase6.freshness_checks claude=PATH codex=PATH --mode auto --python INSTALLED_PYTHON --scratch NEWDIR
+    python -m research.phase6.freshness_checks claude=PATH codex=PATH --mode auto --python INSTALLED_PYTHON
 """
 
 from __future__ import annotations
@@ -14,12 +14,12 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import tempfile
 import threading
 import time
 from contextlib import closing
 from pathlib import Path
 
-from memory.local_directory import local_directory
 from research.phase6 import live_checks
 
 DECISION = "Always stop payment retries after 3 attempts."
@@ -119,11 +119,10 @@ def main() -> None:
     parser.add_argument("hosts", nargs=2, help="NAME=PROGRAM, in the order they work")
     parser.add_argument("--mode", choices=("auto", "project"), default="auto")
     parser.add_argument("--python", type=Path, required=True)
-    parser.add_argument("--scratch", type=Path, required=True)
     args = parser.parse_args()
     if args.hosts[0].startswith("opencode"):
         parser.error("start with claude or codex: OpenCode saves the last reply in the background")
-    root = local_directory(args.scratch)
+    root = Path(tempfile.mkdtemp(prefix="trace-freshness-")).resolve()
     hosts = []
     for number, (name, binary) in enumerate(item.split("=", 1) for item in args.hosts):
         (root / str(number)).mkdir(parents=True)
