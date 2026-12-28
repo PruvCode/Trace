@@ -17,7 +17,7 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from memory import choices, episodic, git_events, redact, source_files, store, structural, suggestions, synthetic, task_library, transcript
+from memory import choices, episodic, freshness, git_events, redact, source_files, store, structural, suggestions, synthetic, task_library, transcript
 
 LIMIT = 5
 TITLE = f"{synthetic.SYNTHETIC_LABEL} - DECISION REVIEW]"
@@ -83,6 +83,11 @@ def _definitions(conn: sqlite3.Connection, project: Path, path: str) -> list[str
     return [name for name, first, last in found if any(first < end and last >= start for start, end in ranges)]
 
 
+# Agents and TRACE setup rewrite these on their own, so a change to one says nothing about a decision.
+_AGENT_SETTINGS = {".claude/settings.local.json", ".codex/config.toml", ".codex/hooks.json", ".mcp.json",
+                   ".agents/hooks.json", ".agents/mcp_config.json"}
+
+
 def changes(conn: sqlite3.Connection, project: Path | None, start: str, end: str | None = None) -> dict:
     """Files, definitions and commits that changed between two times. Another program may have made the change."""
     if project is None or not (project / ".git").exists():
@@ -106,6 +111,8 @@ def changes(conn: sqlite3.Connection, project: Path | None, start: str, end: str
     files = []
     for name in dict.fromkeys(listed):
         if any(part in source_files.SKIP_DIRS or part in (".agent-memory", ".trace-service") for part in Path(name).parts):
+            continue
+        if name in _AGENT_SETTINGS:
             continue
         try:
             info = source_files.regular_file(project, name)
@@ -272,6 +279,7 @@ def save_finished_turns(conn: sqlite3.Connection, project: Path, session: str) -
                 return saved  # The turn is read again after the review, and what was saved is skipped then.
             saved.append(episodic.record_event(
                 conn, type="decision", repo=project.name, project_root=project, source_id=item["source_id"],
+                timestamp=turn[-1].timestamp,
                 payload={**item["payload"], "status": "observed", "review": _WAITING, **({"changed": changed} if changed else {})},
                 evidence=_links(project, item["messages"], changed)))
         tasks += bool(changed)
@@ -371,7 +379,10 @@ def review(conn: sqlite3.Connection, project: Path, keep=(), drop=(), reword: di
             # The same evidence stays linked, so a dropped decision does not hide the conversation it came from.
             new = episodic.record_event(conn, autocommit=False, type="decision" if kept else "observation", repo=event.repo,
                                         task_id=event.task_id, payload=payload, evidence=event.evidence or None,
-                                        project_root=project)
+                                        project_root=project,
+                                        **({"file": event.file, "symbol": event.symbol, "commit": event.commit} if kept else {}))
+            if kept:
+                freshness.carry(conn, number, new)
             results.append({"decision": number, "result": payload["review"], "id": new})
     store.set_monitor_cursors(conn, _SCOPE, {"tasks": 0, "reviews": _progress(conn).get("reviews", 0) + 1})
     return results

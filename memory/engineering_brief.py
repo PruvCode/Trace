@@ -10,7 +10,8 @@ context for a fresh session:
   Assistant suggestions are never promoted to active constraints.
 - PREVIOUSLY REJECTED: failed/rejected attempt records and explicit user
   rejections from conversation history.
-- CURRENT STATE: verified findings whose linked source is still fresh.
+- CURRENT STATE: verified findings whose linked source is still fresh. Findings that cannot be
+  compared with their source are listed apart.
 - UNCERTAINTY: stale/deleted source-linked findings and conflicts.
   A decision/requirement stays active even when linked source changed
   (the code may violate the requirement); only source-derived facts go
@@ -24,6 +25,7 @@ alone exceeds the budget (flagged via over_budget).
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -329,6 +331,26 @@ def _only_questions(text: str) -> bool:
     return all(part.endswith("?") for part in re.split(r"(?<=[.!?])\s+", text.strip()))
 
 
+def restated_doubts(conn, root, message_ids, decisions) -> dict[int, freshness.Assessment]:
+    """User messages that a saved decision restates, when the code behind that decision changed or cannot be checked."""
+    wanted = set(message_ids)
+    linked = {ev.id: found for ev in decisions if (found := wanted & {
+        link.get("message_id") for link in ev.evidence or [] if link.get("type") == "transcript"})}
+    if not linked:
+        return {}
+    text = dict(conn.execute("SELECT id, content FROM transcript_messages WHERE id IN (SELECT value FROM json_each(?))",
+                             (json.dumps(sorted(set().union(*linked.values()))),)).fetchall())
+    checked = freshness.assess(conn, root, [ev for ev in decisions if ev.id in linked])
+    result: dict[int, freshness.Assessment] = {}
+    for ev in decisions:
+        for number in linked.get(ev.id, ()):
+            # An agent's own decision is linked to the message it worked on, which may say something else.
+            if checked[ev.id].label and transcript.query_coverage(_msg(ev.payload), text.get(number) or "") >= 0.8 and (
+                    number not in result or result[number].state != freshness.STALE):
+                result[number] = checked[ev.id]
+    return result
+
+
 def build_brief(
     conn,
     project_root,
@@ -345,6 +367,7 @@ def build_brief(
     items = []  # (rank_tuple, section, label, text, evidence_ref)
     seen_canonical: set[str] = set()
     stale_notes: list[str] = []
+    unchecked_notes: list[str] = []
     seen_ids: set[int] = set()
 
     # --- 1. Episodic decisions (ACTIVE CONSTRAINTS; evaluated first for canonical dedup) ---
@@ -382,6 +405,7 @@ def build_brief(
             if anchored_query and ov == 0:
                 continue
         decision_candidates.append((ev, text, status, ov))
+    checked = freshness.assess(conn, root, [ev for ev, _text, _status, _ov in decision_candidates])
 
     # Space is short, so project-wide decisions that share no words with the request go in by closest meaning.
     close = {}
@@ -422,18 +446,16 @@ def build_brief(
         review = ev.payload.get("review")
         rank = 2 if status == "verified" or review == "confirmed" else 3
         label = f"unconfirmed decision #{ev.id}" if review == "waiting" else f"decision #{ev.id}"
+        state = checked[ev.id]
+        if state.state == freshness.STALE:
+            source = f"linked source {state.detail} ({ev.file})" if ev.file else state.reason
+            stale_notes.append(f"decision #{ev.id} {source}; requirement retained — current code may differ")
+        elif state.label:
+            unchecked_notes.append(f"decision #{ev.id} {state.reason}")
+        if state.label:
+            label = f"{state.label}; {label}"
         items.append(((rank, -ov, -close.get(ev.id, 0.0), -ev.id), "constraints", label, text,
                       f"event:{ev.id}"))
-        if ev.file and root is not None:
-            try:
-                state, _note = freshness.check(conn, root, ev.id, ev.file) or (None, None)
-            except Exception:
-                state = None
-            if state in ("stale", "deleted", "moved"):
-                stale_notes.append(
-                    f"decision #{ev.id} linked source {state} ({ev.file}); "
-                    "requirement retained — current code may differ"
-                )
 
     try:
         conflicts = relevance.decision_conflicts(active_decisions_for_conflict)
@@ -486,6 +508,7 @@ def build_brief(
     if not query:
         selected_user = selected_user[-5:]
 
+    doubts = restated_doubts(conn, root, [mid for mid, _text, _ov in selected_user], events)
     for mid, text, ov in selected_user:
         excerpt = _user_requirement_excerpt(text, query=query)
         ckey = _canonical_key(excerpt)
@@ -495,13 +518,14 @@ def build_brief(
         if any(ckey in prev or prev in ckey for prev in seen_canonical if len(prev) >= 24 and len(ckey) >= 24):
             continue
         seen_canonical.add(ckey)
+        doubt = f"{doubts[mid].label}; " if mid in doubts else ""
         is_pure_rejection = bool(_REJECTED.search(text)) and not bool(
             re.search(r"\b(must|always|approved|replaced|default[s]?\s+(?:on|off))\b", text, re.I)
         )
         if is_pure_rejection:
-            items.append(((5, -ov, -mid), "rejected", "user rejection", excerpt, "transcript:user"))
+            items.append(((5, -ov, -mid), "rejected", f"{doubt}user rejection", excerpt, "transcript:user"))
         else:
-            items.append(((0, -ov, -mid), "constraints", "user requirement", excerpt, "transcript:user"))
+            items.append(((0, -ov, -mid), "constraints", f"{doubt}user requirement", excerpt, "transcript:user"))
 
     # --- 4. Current state: verified findings (type=observation) with fresh source ---
     try:
@@ -516,6 +540,7 @@ def build_brief(
         )
     except Exception:
         findings = []
+    finding_candidates = []
     for ev in findings:
         if ev.id in seen_ids:
             continue
@@ -528,20 +553,20 @@ def build_brief(
         ov = _overlap(query, f"{text} {ev.file or ''} {ev.symbol or ''}")
         if query and ((ev.file or ev.symbol or anchored_query) and ov == 0):
             continue
-        state = "current"
-        if ev.file and root is not None:
-            try:
-                state, _note = freshness.check(conn, root, ev.id, ev.file) or (None, None)
-            except Exception:
-                state = None
-        if state in ("stale", "deleted", "moved"):
-            stale_notes.append(f"finding #{ev.id} is {state} ({ev.file}); not presented as current fact")
+        finding_candidates.append((ev, text, ov))
+    checked = freshness.assess(conn, root, [ev for ev, _text, _ov in finding_candidates])
+    for ev, text, ov in finding_candidates:
+        state = checked[ev.id]
+        if state.state == freshness.STALE:
+            stale_notes.append(f"finding #{ev.id} is {state.detail} ({ev.file or state.reason}); not presented as current fact")
             continue
         ckey = _canonical_key(text)
         if ckey in seen_canonical:
             continue
         seen_canonical.add(ckey)
-        items.append(((4, -ov, -ev.id), "state", f"finding #{ev.id}",
+        if state.label:
+            unchecked_notes.append(f"finding #{ev.id} {state.reason}")
+        items.append(((4, bool(state.label), -ov, -ev.id), "state", f"{state.label}; finding #{ev.id}" if state.label else f"finding #{ev.id}",
                       _excerpt(text, 300), f"event:{ev.id}"))
 
     # --- 5. Previously rejected attempts ---
@@ -598,14 +623,16 @@ def build_brief(
             for _rank, _sec, label, text, ref in selected["rejected"]:
                 lines.append(f"- [{label}] {text}")
                 evidence.append(ref)
-        if selected["state"]:
-            lines.append("CURRENT STATE")
-            for _rank, _sec, label, text, ref in selected["state"]:
+        for title, unchecked in (("CURRENT STATE", False), ("NOT CHECKED AGAINST THE CURRENT CODE", True)):
+            found = [item for item in selected["state"] if item[0][1] is unchecked]
+            if found:
+                lines.append(title)
+            for _rank, _sec, label, text, ref in found:
                 lines.append(f"- [{label}] {text}")
                 evidence.append(ref)
-        if stale_notes:
+        if stale_notes or unchecked_notes:
             lines.append("UNCERTAINTY")
-            for note in stale_notes[:4]:
+            for note in [*stale_notes, *unchecked_notes][:4]:
                 lines.append(f"- {_excerpt(note, 300)}")
         lines.append("Evidence: " + (", ".join(evidence) if evidence else "none")
                      + f". Superseded excluded: {total_superseded}.")

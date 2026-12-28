@@ -293,12 +293,9 @@ def search_context(
         (e.id, e.file, e.symbol, e.task_id, _finding_text(e.payload)) for e in events if e.type == "decision"
     )
     candidates = []
+    checked = _freshness(conn, project_root, events)
     for order, event in enumerate(events):
-        try:
-            snapshot = snapshots.check(conn, project_root, event.id, event.file)
-            stale = snapshot[1] if snapshot else _staleness(project_root, event.file, event.timestamp)
-        except (OSError, RuntimeError):
-            stale = None
+        stale = checked[event.id].reason
         record = {
             "kind": "event", "id": event.id, "type": event.type, "timestamp": event.timestamp,
             "source": event.source, "file": event.file, "symbol": event.symbol,
@@ -492,6 +489,19 @@ def _staleness(project_root: Path | None, file: str | None, recorded: str | None
     return None
 
 
+def _freshness(conn: sqlite3.Connection, project_root: Path | None, events) -> dict[int, snapshots.Assessment]:
+    """What each finding says about code, compared with that code. A commit is history, so only its file's age counts."""
+    checked = snapshots.assess(conn, project_root, [event for event in events if event.source == "agent"])
+    for event in events:
+        if event.id not in checked:
+            try:
+                note = _staleness(project_root, event.file, event.timestamp)
+            except (OSError, RuntimeError):
+                note = None
+            checked[event.id] = snapshots.Assessment(snapshots.STALE, note) if note else snapshots.Assessment(snapshots.NOT_APPLICABLE)
+    return checked
+
+
 def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None, *, retired=()) -> list[dict]:
     """The most recent current findings (agent/person/git), chronological.
 
@@ -513,6 +523,8 @@ def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None,
         (r[0], r[3], r[5], None, _finding_text(r[2])) for r in rows if r[1] == "decision"
     )
     items: list[dict] = []
+    checked = _freshness(conn, project_root, episodic_mod.search_events(
+        conn, ids=[row[0] for row in rows], limit=store_mod.MAX_LIMIT)) if rows else {}
     for row in rows:
         try:
             event_type = row[1] or "event"
@@ -532,22 +544,21 @@ def _recent_findings(conn: sqlite3.Connection, project_root: Path | None = None,
                 labels.append("hypothesis, unverified")
             elif status == "verified":
                 labels.append("verified")
-            snapshot = snapshots.check(conn, project_root, row[0], row[3])
-            stale = snapshot[1] if snapshot else _staleness(project_root, row[3], row[4])
-            if stale:
-                labels.append(stale)
+            state = checked[row[0]]
+            if state.reason:
+                labels.append(state.reason)
             text, _ = _truncate(redact_mod.redact_text(text), MAX_ITEM_CHARS)
             item = {
                 "kind": "finding",
                 "role": f"{event_type} ({'; '.join(labels)})" if labels else str(event_type),
-                "text": text,
+                "text": text, "checked": state.state,
             }
-            if stale:
-                item.update(uncertain=True, freshness="stale")
+            if state.label:
+                item.update(uncertain=True, freshness=state.state)
             if row[0] in conflicts:
                 item.update(uncertain=True, event_id=row[0], conflicts_with=conflicts[row[0]])
             items.append(item)
-        except (IndexError, TypeError, AttributeError, OSError):
+        except (IndexError, KeyError, TypeError, AttributeError, OSError):
             continue
     items.sort(key=lambda item: item.get("freshness") == "stale")
     items = items[:MAX_FINDINGS]
@@ -660,6 +671,7 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
         (e.id, e.file, e.symbol, e.task_id, _finding_text(e.payload))
         for e in selected.values() if e.type == "decision"
     )
+    assessed = _freshness(conn, project, selected.values())
     for event in selected.values():
         refs = []
         states = []
@@ -671,15 +683,11 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
             states.append("unknown")
         if event.commit and event.file:
             states.append(checked.get((event.commit, event.file), "unknown"))
-        else:
-            try:
-                snapshot = snapshots.check(conn, project, event.id, event.file)
-                if snapshot:
-                    states.append("stale" if snapshot[0] in ("deleted", "moved") else snapshot[0])
-                elif _staleness(project, event.file, event.timestamp):
-                    states.append("stale")
-            except (OSError, RuntimeError, ValueError):
-                pass
+        if assessed[event.id].state != snapshots.NOT_APPLICABLE:
+            states.append(assessed[event.id].state)
+        if assessed[event.id].state == snapshots.CURRENT:
+            # The agent went on editing after a commit it is linked to, and that newer code is unchanged.
+            states = ["current" if state == "stale" else state for state in states]
         freshness = "stale" if "stale" in states else ("current" if states and set(states) == {"current"} else "unknown")
         status = event.payload.get("status")
         text = _truncate(redact_mod.redact_text(_finding_text(event.payload).strip()), MAX_ITEM_CHARS)[0]
@@ -704,7 +712,8 @@ def _scoped_findings(conn, project, task_id, query, *, exact=None, file=None, re
         item = {
             "kind": "finding", "role": label, "event_id": event.id, "task_id": event.task_id,
             "freshness": freshness, "evidence": refs or None,
-            "text": text, "uncertain": status == "hypothesis" or freshness == "stale",
+            "checked": assessed[event.id].state,
+            "text": text, "uncertain": status == "hypothesis" or freshness == "stale" or bool(assessed[event.id].label),
         }
         if event.id in conflicts:
             item.update(uncertain=True, conflicts_with=conflicts[event.id])

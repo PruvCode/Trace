@@ -9,7 +9,7 @@ import sqlite3
 from threading import local as _thread_local
 
 from memory.entity_graph import exact_nodes
-from memory import context_optimizer, entity_history, episodic, file_index, query_intelligence, redact, retrieval_candidates, retrieval_confidence, search_routing, source_files, store
+from memory import context_optimizer, entity_history, episodic, file_index, freshness, query_intelligence, redact, retrieval_candidates, retrieval_confidence, search_routing, source_files, store
 
 _LAST = _thread_local()
 
@@ -487,6 +487,10 @@ def _card(conn, project, node, code_chars, retired, sources):
         card["decisions"] = [row["id"] for row in decisions]
         card["decision_text"] = [
             _truncate(redact.redact_text(_finding_text(row["payload"])), MAX_DECISION_CHARS)[0] for row in decisions]
+        checked = freshness.assess(conn, project, episodic.search_events(conn, ids=card["decisions"]))
+        doubts = {str(number): redact.redact_text(state.reason) for number, state in checked.items() if state.label}
+        if doubts:
+            card["decisions_to_recheck"] = doubts
     return card
 
 

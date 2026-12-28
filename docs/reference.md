@@ -38,7 +38,8 @@ instead, or use the full path that setup prints.
   labeled; superseded ones stay searchable (`superseded_by` in
   `search_events`). A finding linked to a `file` is flagged
   "may be stale" when that file changed or disappeared after it was
-  recorded; unrelated changes never flag it. Earlier transcript messages
+  recorded; unrelated changes never flag it. See
+  [Is a memory still current?](#is-a-memory-still-current). Earlier transcript messages
   carry no lifecycle: they are shown as history, labeled by session.
 - Natural-language event and transcript searches rank qualified partial
   matches. For example, `session timeout bug` can find `timeout for sessions`.
@@ -343,6 +344,30 @@ it cannot establish a comparison. The startup block keeps superseded claims
 out and shows up to two references per finding. Explicit expansion still
 shows the original evidence with its supersession label. Freshness reflects
 the files at context assembly or expansion time.
+
+## Is a memory still current?
+
+Each time TRACE delivers a decision or finding, it compares the code that memory is about with your files on disk.
+Uncommitted changes count, and each branch or worktree is judged by its own files.
+
+| State | Meaning | What the agent reads |
+|---|---|---|
+| Current | Everything TRACE can compare is unchanged | The memory without a warning |
+| Stale | A linked file changed, moved or is gone | `STALE - check current code` on the same line as the decision |
+| Unknown | There is nothing to compare with, or the check failed | `FRESHNESS UNKNOWN - check current code` on the same line |
+| Not applicable | The memory names no file | The memory without a warning |
+
+A stale decision is still delivered, because it may hold while the code moved away from it. A stale finding only
+describes old code, so the brief leaves it out. Putting the file back makes the memory current again, and a chat hears
+about each change. Confirming a decision does not make it current.
+
+TRACE compares the saved copy of a linked file, or of one function when the decision names a unique symbol. For a
+decision it saved by itself, it compares up to eight files changed in that turn. If there were more, the state
+is unknown unless one of the eight changed. It cannot tell whether a change matters to the decision. Memories saved before TRACE kept snapshots
+are stale if their file is newer or gone, and unknown otherwise. In OpenCode, a chat that is already open can keep the
+memory it started with.
+
+If a check fails, TRACE prints the kind of error to standard error, without saved text or paths.
 
 ## Browse the code graph
 
